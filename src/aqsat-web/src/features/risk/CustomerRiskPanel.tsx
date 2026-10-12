@@ -150,6 +150,24 @@ function AssessmentCard({ assessment }: { assessment: RiskAssessmentDto }) {
         <span className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${decision.chip}`}>
           تصمیم: {decision.label}
         </span>
+        {/* Phase 2B — advisory ML probability-of-default beside the rule engine's decision (docs
+            Phase 2A §33: ML never replaces the rule engine). Informational only: score/level/
+            decision always come from the rules. Absent entirely when no model is deployed
+            (ProbabilityOfDefault stays null — fail-soft). */}
+        {assessment.probabilityOfDefault != null && (
+          <span
+            title={`مدل ${assessment.modelVersion} — فقط کمکی؛ تصمیم نهایی را موتور قوانین می‌گیرد.`}
+            className={`rounded-full border px-3 py-1 text-[12px] font-semibold tabular-nums ${
+              assessment.probabilityOfDefault < 0.1
+                ? "border-(--mint)/40 bg-(--mint)/10 text-(--mint)"
+                : assessment.probabilityOfDefault < 0.3
+                  ? "border-(--amber)/40 bg-(--amber)/10 text-(--amber)"
+                  : "border-(--ember)/40 bg-(--ember)/10 text-(--ember)"
+            }`}
+          >
+            ریسک پیش‌فرض (ML): {fa((assessment.probabilityOfDefault * 100).toFixed(1))}٪
+          </span>
+        )}
         <span className="ms-auto text-[11px] text-(--ice-3)">
           {toJalaliDateTimeDisplay(assessment.calculatedAtUtc)} — {assessment.source}
         </span>
