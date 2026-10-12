@@ -9,9 +9,13 @@
          writes pd-model.zip + pd-model.sidecar.json for the API to load. Runs on a dev machine with
          DB access — NEVER on shared hosting (training is CPU-bound and the app only ever infers).
          Full Infrastructure reference is intended here: the extractor needs EF Core + the real
-         RLS-safe scope iteration, unlike the decrypt tool which compiles one pure file. -->
+         RLS-safe scope iteration, unlike the decrypt tool which compiles one pure file.
+         InvariantGlobalization must stay false: Microsoft.Data.SqlClient resolves the "en-us"
+         culture while opening a connection and throws CultureNotFoundException in invariant mode,
+         so the tool could not touch any database with it on (found 2026-10-12 on the first real
+         training run). Dev machines have ICU; nothing here ships. -->
     <AssemblyName>aqsat-pd-trainer</AssemblyName>
-    <InvariantGlobalization>true</InvariantGlobalization>
+    <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
