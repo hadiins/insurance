@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Offline operator tool: trains the Phase-2B PD model from historical installments/payments and
+         writes pd-model.zip + pd-model.sidecar.json for the API to load. Runs on a dev machine with
+         DB access — NEVER on shared hosting (training is CPU-bound and the app only ever infers).
+         Full Infrastructure reference is intended here: the extractor needs EF Core + the real
+         RLS-safe scope iteration, unlike the decrypt tool which compiles one pure file. -->
+    <AssemblyName>aqsat-pd-trainer</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Aqsat.Infrastructure\Aqsat.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -28,7 +28,8 @@ public sealed class RiskAssessmentService(
     AppDbContext dbContext,
     RiskFeatureCalculator featureCalculator,
     IFieldEncryptor fieldEncryptor,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    Ml.PdInferenceService? pdInference = null)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -110,6 +111,22 @@ public sealed class RiskAssessmentService(
             Source = source,
             CalculatedAt = now,
         };
+
+        // Phase 2B — advisory PD beside the rule engine, NEVER replacing it (docs Phase 2A §33 /
+        // CLAUDE.md "AI/ML never replaces the rule engine"). The score/level/decision above were
+        // computed by the rule engine and are untouched. When a PD model is deployed, Predict
+        // returns a calibrated probability we record on the snapshot for the dashboard; when no
+        // model is loaded it returns null (fail-soft) and the row stays exactly as Phase 2A wrote
+        // it — ModelVersion "rules-2a", ScoreSource "rule-engine", ProbabilityOfDefault null.
+        var pd = pdInference?.Predict(features);
+        if (pd is not null)
+        {
+            assessment.ProbabilityOfDefault = pd.ProbabilityOfDefault;
+            // ScoreSource deliberately stays "rule-engine" — the engine still decides. We only
+            // annotate which model produced the advisory PD so a stale deployed model is visible.
+            assessment.ModelVersion = $"rules-2a+{pd.ModelVersion}";
+        }
+
         dbContext.RiskAssessments.Add(assessment);
 
         foreach (var warning in BuildWarnings(customer.FullName, previous, assessment, features, settings))

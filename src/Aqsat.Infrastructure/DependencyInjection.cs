@@ -173,6 +173,22 @@ public static class DependencyInjection
         services.AddScoped<Aqsat.Infrastructure.Risk.RiskQueryService>();
         services.AddScoped<Aqsat.Infrastructure.Risk.NetworkRiskQueryService>();
         services.AddScoped<Aqsat.Infrastructure.Risk.RiskReviewService>();
+
+        // Phase 2B — advisory Probability-of-Default layer, beside the rule engine (never replacing
+        // it). The inference service is a process-wide singleton that lazily loads a pre-trained
+        // model on first use (PdInferenceService.Load); with no model files deployed it stays in
+        // rule-engine-only mode and every Predict returns null, so registration can never break
+        // issuance. The extractor is scoped (needs the per-request DbContext) and is used only by the
+        // OFFLINE trainer tool, never on the request path.
+        var pdModelPath = configuration["Risk:Pd:ModelPath"]
+            ?? Path.Combine(AppContext.BaseDirectory, "pd-model.zip");
+        var pdNormalizationPath = configuration["Risk:Pd:NormalizationPath"]
+            ?? Path.Combine(AppContext.BaseDirectory, "pd-model.sidecar.json");
+        services.AddSingleton(sp => new Aqsat.Infrastructure.Risk.Ml.PdInferenceService(
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Aqsat.Infrastructure.Risk.Ml.PdInferenceService>>(),
+            pdModelPath,
+            pdNormalizationPath));
+        services.AddScoped<Aqsat.Infrastructure.Risk.Ml.PdTrainingDataExtractor>();
         services.AddHangfire(config => config
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
