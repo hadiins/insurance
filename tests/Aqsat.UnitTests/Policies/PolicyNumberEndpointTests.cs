@@ -175,6 +175,76 @@ public class PolicyNumberEndpointTests : IClassFixture<WebApplicationFactory<Pro
         Assert.Empty(warnings!.Warnings);
     }
 
+    [Fact]
+    public async Task Duplicate_number_held_only_by_a_soft_deleted_policy_is_rejected_with_400()
+    {
+        var (client, salisLineId, _) = await SeedAsync();
+        var number = $"1110/576210/405/{Guid.NewGuid():N}"[..30];
+
+        var first = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
+            number, salisLineId, null, "مشتری اول", null, null,
+            Vehicle: new VehicleInput("۱۱الف۱۱۱", null, null, null, null, null), Property: null,
+            new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1), new DateOnly(2027, 1, 1),
+            9_000_000m, 500_000m, null, null, false));
+        first.EnsureSuccessStatusCode();
+        var firstResult = await first.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
+
+        // Soft-delete the row directly — this is the production incident (2026-10-12): an abandoned
+        // wizard draft burned its number, but the unfiltered unique index still counts it while
+        // every EF read hides it behind the global IsDeleted filter.
+        await using (var verify = TestDbContextFactory.Create())
+        {
+            AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
+            var policy = await verify.Policies.SingleAsync(p => p.Id == firstResult!.PolicyId);
+            policy.IsDeleted = true;
+            await verify.SaveChangesAsync();
+        }
+
+        var second = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
+            number, salisLineId, null, "مشتری دوم", null, null,
+            Vehicle: new VehicleInput("۲۲ب۲۲۲", null, null, null, null, null), Property: null,
+            new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1), new DateOnly(2027, 1, 1),
+            9_000_000m, 500_000m, null, null, false));
+
+        // Before the fix this slipped past the filtered pre-check, hit the unique index, and the
+        // filtered re-check inside the DbUpdateException handler found nothing — an unhandled 500.
+        Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
+        var problem = await second.Content.ReadFromJsonAsync<ProblemDetailsDto>();
+        Assert.Contains("حذف شده", problem!.Title);
+    }
+
+    [Fact]
+    public async Task Suggestion_never_reuses_the_serial_burned_by_a_soft_deleted_policy()
+    {
+        var (client, salisLineId, _) = await SeedAsync();
+
+        // 2026-04-01 is Jalali 1405 — matches the "405" year segment of the number below.
+        var issueDate = new DateOnly(2026, 4, 1);
+        var createResponse = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
+            "1110/576210/405/000247", salisLineId, null, "مشتری ثالث", null, null,
+            Vehicle: new VehicleInput("۱۱الف۱۱۱", null, null, null, null, null), Property: null,
+            issueDate, issueDate, issueDate.AddYears(1),
+            9_000_000m, 500_000m, null, null, false));
+        createResponse.EnsureSuccessStatusCode();
+        var created = await createResponse.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
+
+        await using (var verify = TestDbContextFactory.Create())
+        {
+            AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
+            var policy = await verify.Policies.SingleAsync(p => p.Id == created!.PolicyId);
+            policy.IsDeleted = true;
+            await verify.SaveChangesAsync();
+        }
+
+        var suggestion = await client.GetFromJsonAsync<PolicyNumberSuggestionDto>(
+            $"/api/policies/number-suggestion?insuranceLineId={salisLineId}&issueDate={issueDate:yyyy-MM-dd}");
+
+        // The index keeps 000247 consumed even though its row is deleted — offering it again would
+        // fail at the very end of the wizard instead of at the form.
+        Assert.Equal("000248", suggestion!.SuggestedSerial);
+        Assert.Equal("000247", suggestion.LastSerial);
+    }
+
     private async Task<(HttpClient Client, Guid SalisLineId, Guid AtashLineId)> SeedAsync()
     {
         await using var seedContext = TestDbContextFactory.Create();

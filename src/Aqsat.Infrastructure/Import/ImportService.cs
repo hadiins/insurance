@@ -210,8 +210,12 @@ public sealed class ImportService(AppDbContext dbContext, IWorkbookReader workbo
             // has no SeqNo — that field belongs to Installment (§3.5's cartable/reminder context).
             // Task 6/7 import policies, not installments (schedule generation is Task 8), so
             // PolicyNumber alone is the dedupe key here, matching the Check's own wording exactly
-            // ("import the same file twice — second run reports 100% duplicates").
+            // ("import the same file twice — second run reports 100% duplicates"). IgnoreQueryFilters
+            // keeps that key aligned with the (unfiltered) unique index: a soft-deleted policy still
+            // owns its number, so such a row must classify as Duplicate, not fall through to the
+            // index and land as a generic database failure.
             var alreadyExists = await dbContext.Policies.AsNoTracking()
+                .IgnoreQueryFilters()
                 .AnyAsync(p => p.PolicyNumber == parsed.PolicyNumber, ct);
             if (alreadyExists)
             {

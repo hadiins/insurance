@@ -53,7 +53,12 @@ public sealed class PolicyNumberSuggestionService(AppDbContext dbContext)
         // docs/TASK-24-POLICY-NUMBER.md §3 — serial is shared across every line within the same
         // agency+year, never scoped to a single line. PnSerial stays a string (leading zeros), so
         // the numeric max is taken in memory rather than via a SQL CAST EF cannot translate anyway.
+        // IgnoreQueryFilters: the unique index on (AgencyId, PolicyNumber) is NOT filtered, so a
+        // soft-deleted policy keeps its serial consumed forever. Counting only live rows made the
+        // suggestion re-propose a burned number, which the wizard would then reject at its very
+        // last step (production incident 2026-10-12).
         var candidates = await dbContext.Policies.AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(p => p.PnIsParsed && p.PnYear == year && p.PnSerial != null)
             .Select(p => new { p.PnSerial, p.IssueDate })
             .ToListAsync(ct);

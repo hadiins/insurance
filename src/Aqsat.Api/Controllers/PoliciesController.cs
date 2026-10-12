@@ -85,14 +85,19 @@ public sealed class PoliciesController(
 
         // docs/TASK-24-POLICY-NUMBER.md §6 — "تنها خطای مسدودکننده: شمارهٔ تکراری در همان
         // نمایندگی" — the unique index would also catch this, but only as a raw SQL exception with
-        // no link to the existing policy for the agent to go look at.
+        // no link to the existing policy for the agent to go look at. IgnoreQueryFilters is
+        // deliberate: IX_Policies_AgencyId_PolicyNumber is NOT filtered, so a soft-deleted policy
+        // keeps its number forever — checking only live rows let the insert hit the index and
+        // surface as an unhandled 500 (production incident 2026-10-12, serial burned by an
+        // abandoned wizard draft).
         var duplicate = await dbContext.Policies.AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(p => p.PolicyNumber == policyNumber)
-            .Select(p => new { p.Id })
+            .Select(p => new { p.Id, p.IsDeleted })
             .FirstOrDefaultAsync(ct);
         if (duplicate is not null)
         {
-            return ValidationProblem($"این شماره قبلاً برای بیمه‌نامهٔ دیگری ثبت شده است: {duplicate.Id}");
+            return ValidationProblem(DuplicateNumberMessage(duplicate.Id, duplicate.IsDeleted));
         }
 
         var line = await dbContext.InsuranceLines.AsNoTracking()
@@ -399,13 +404,16 @@ public sealed class PoliciesController(
             // The duplicate pre-check above raced another tab issuing the same number — the unique
             // index caught it at the database. Disposing the transaction rolls the vehicle/property
             // rows back too; re-check so the agent gets the same linked message as the slow path.
+            // IgnoreQueryFilters for the same reason as the pre-check: the unfiltered index counts
+            // soft-deleted rows, so the conflicting row may be one the filtered read cannot see.
             var racedDuplicate = await dbContext.Policies.AsNoTracking()
+                .IgnoreQueryFilters()
                 .Where(p => p.PolicyNumber == policyNumber)
-                .Select(p => new { p.Id })
+                .Select(p => new { p.Id, p.IsDeleted })
                 .FirstOrDefaultAsync(ct);
             if (racedDuplicate is not null)
             {
-                return ValidationProblem($"این شماره قبلاً برای بیمه‌نامهٔ دیگری ثبت شده است: {racedDuplicate.Id}");
+                return ValidationProblem(DuplicateNumberMessage(racedDuplicate.Id, racedDuplicate.IsDeleted));
             }
 
             throw;
@@ -415,6 +423,14 @@ public sealed class PoliciesController(
 
         return Ok(new CreatePolicyResultDto(policy.Id, policy.PolicyNumber, customerId));
     }
+
+    /// <summary>A live duplicate links to the policy so the agent can inspect it; a soft-deleted
+    /// one has no page to link to (every detail view hides deleted rows), so the message says so
+    /// instead of offering a link that would 404.</summary>
+    private static string DuplicateNumberMessage(Guid existingId, bool existingDeleted) =>
+        existingDeleted
+            ? "این شماره قبلاً استفاده شده و بیمه‌نامهٔ مرتبط حذف شده است؛ شمارهٔ دیگری انتخاب کنید."
+            : $"این شماره قبلاً برای بیمه‌نامهٔ دیگری ثبت شده است: {existingId}";
 
     /// <summary>Server-side completion of the wizard. A policy becomes Active only when its schedule,
     /// verification and required receipt evidence all exist; the frontend button is never the guard.</summary>
