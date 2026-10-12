@@ -64,6 +64,13 @@ public class RiskSettings
     // ---- Issuance gate (owner decision 2026-09-03): how the DECISION affects the wizard ----
     public IssuanceGateMode IssuanceGateMode { get; set; } = IssuanceGateMode.Informational;
 
+    // ---- Phase 2B — advisory ML layer (per-agency switch, owner decision 2026-10-12) ----
+
+    /// <summary>Phase 2B: when false, assessments skip the PD model entirely (ProbabilityOfDefault
+    /// stays null) — the rule engine is unaffected either way. On by default so deploying a model
+    /// "just works"; the switch exists so an agency can opt out of ML annotations.</summary>
+    public bool MlPdEnabled { get; set; } = true;
+
     public byte[] RowVersion { get; set; } = default!;
 }
 

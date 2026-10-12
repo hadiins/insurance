@@ -241,6 +241,9 @@ public class RiskEndpointTests : IClassFixture<WebApplicationFactory<Program>>
         var defaults = await get.Content.ReadFromJsonAsync<RiskSettingsDto>();
         Assert.Equal("Informational", defaults!.IssuanceGateMode);
         Assert.Equal(0.30m, defaults.PaymentHistoryWeight);
+        // Phase 2B ML switch: a fresh agency is ON — deploying a model must "just work" without
+        // anyone hunting for a hidden toggle.
+        Assert.True(defaults.MlPdEnabled);
 
         // Weights that no longer sum to 1.00 are refused with the Persian reason (rule 15/16).
         var broken = defaults with { PaymentHistoryWeight = 0.10m };
@@ -280,6 +283,7 @@ public class RiskEndpointTests : IClassFixture<WebApplicationFactory<Program>>
         {
             IssuanceGateMode = "SoftBlock",
             BouncedChequeHighThreshold = 3,
+            MlPdEnabled = false,
         });
         put.EnsureSuccessStatusCode();
 
@@ -287,6 +291,9 @@ public class RiskEndpointTests : IClassFixture<WebApplicationFactory<Program>>
         var updated = await reread.Content.ReadFromJsonAsync<RiskSettingsDto>();
         Assert.Equal("SoftBlock", updated!.IssuanceGateMode);
         Assert.Equal(3, updated.BouncedChequeHighThreshold);
+        // Phase 2B per-agency ML switch must round-trip too — turning PD off is an owner decision
+        // the settings page persists like any other field.
+        Assert.False(updated.MlPdEnabled);
     }
 
     [Fact]

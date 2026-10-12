@@ -98,6 +98,7 @@ export interface RiskSettingsDto {
   debtGrowthWarningPercent: number;
   creditLimitUtilizationWarningPercent: number;
   issuanceGateMode: "Informational" | "SoftBlock" | "HardBlock";
+  mlPdEnabled: boolean;
 }
 
 export const RISK_LEVEL_STYLES: Record<RiskLevelKey, { chip: string; text: string; label: string }> = {

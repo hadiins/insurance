@@ -89,7 +89,8 @@ public sealed record RiskSettingsDto(
     int ScoreDropWarningPoints,
     decimal DebtGrowthWarningPercent,
     decimal CreditLimitUtilizationWarningPercent,
-    string IssuanceGateMode);
+    string IssuanceGateMode,
+    bool MlPdEnabled);
 
 public sealed record UpdateRiskSettingsRequest(
     decimal? PaymentHistoryWeight,
@@ -117,7 +118,8 @@ public sealed record UpdateRiskSettingsRequest(
     int? ScoreDropWarningPoints,
     decimal? DebtGrowthWarningPercent,
     decimal? CreditLimitUtilizationWarningPercent,
-    string? IssuanceGateMode);
+    string? IssuanceGateMode,
+    bool? MlPdEnabled);
 
 public static class RiskLabels
 {

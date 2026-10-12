@@ -157,6 +157,26 @@ export function RiskSettingsPage() {
         </div>
       </Section>
 
+      <Section
+        title="لایهٔ هوش مصنوعی (مدل احتمال نکول)"
+        hint="PD فقط کنار موتور قوانین نمایش داده می‌شود و هرگز جایگزین تصمیم قانونی نمی‌شود"
+      >
+        <label className="flex cursor-pointer items-start gap-2.5 text-[12.5px] leading-relaxed text-(--ice-2)">
+          <input
+            type="checkbox"
+            checked={form.mlPdEnabled}
+            onChange={(e) => set("mlPdEnabled", e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-(--mint)"
+          />
+          <span>
+            محاسبهٔ احتمال نکول (PD) برای این نمایندگی فعال باشد
+            <span className="mt-0.5 block text-[11px] text-(--ice-3)">
+              در صورت خاموشی، ستون احتمال نکول در ارزیابی‌ها خالی می‌ماند؛ امتیاز و تصمیم همیشه از موتور قوانین است.
+            </span>
+          </span>
+        </label>
+      </Section>
+
       <div className="mt-5 flex items-center gap-3">
         <button
           type="button"

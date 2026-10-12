@@ -72,6 +72,13 @@ public sealed class RiskSettingsController(
             settings.IssuanceGateMode = parsedGate;
         }
 
+        // Phase 2B per-agency ML switch — plain bool, no cross-field validation: the rule engine
+        // must behave identically whether PD inference is on or off.
+        if (request.MlPdEnabled is { } mlPd)
+        {
+            settings.MlPdEnabled = mlPd;
+        }
+
         // Sum == 1 alone admits nonsense like two negative weights offset by >1 ones; a negative
         // weight flips its factor's contribution to the score. Each weight is a share of one.
         if (settings.PaymentHistoryWeight is < 0 or > 1 || settings.CurrentDebtWeight is < 0 or > 1
@@ -166,7 +173,8 @@ public sealed class RiskSettingsController(
         s.ScoreDropWarningPoints,
         s.DebtGrowthWarningPercent,
         s.CreditLimitUtilizationWarningPercent,
-        s.IssuanceGateMode.ToString());
+        s.IssuanceGateMode.ToString(),
+        s.MlPdEnabled);
 
     private ActionResult ValidationProblem(string message) => BadRequest(new ProblemDetails
     {

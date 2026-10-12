@@ -13,6 +13,11 @@ public sealed class RiskSettingsConfiguration : IEntityTypeConfiguration<RiskSet
 
         builder.Property(s => s.RowVersion).IsRowVersion();
 
+        // Existing agencies must keep the Phase 2B default (PD on) when the migration adds the
+        // column: without an explicit true default the SQL column would be created as 0 (CLR
+        // default) and every pre-existing row would silently opt out of ML.
+        builder.Property(s => s.MlPdEnabled).HasDefaultValue(true);
+
         builder.HasOne(s => s.Organization)
             .WithOne()
             .HasForeignKey<RiskSettings>(s => s.OrganizationId);

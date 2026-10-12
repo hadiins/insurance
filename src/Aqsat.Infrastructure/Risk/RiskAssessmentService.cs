@@ -118,7 +118,10 @@ public sealed class RiskAssessmentService(
         // returns a calibrated probability we record on the snapshot for the dashboard; when no
         // model is loaded it returns null (fail-soft) and the row stays exactly as Phase 2A wrote
         // it — ModelVersion "rules-2a", ScoreSource "rule-engine", ProbabilityOfDefault null.
-        var pd = pdInference?.Predict(features);
+        // Per-agency switch (RiskSettings.MlPdEnabled): when off, skip the model call entirely so
+        // ProbabilityOfDefault stays null exactly as if no model were ever deployed; the decision
+        // computed above by the rule engine is untouched either way.
+        var pd = settings.MlPdEnabled ? pdInference?.Predict(features) : null;
         if (pd is not null)
         {
             assessment.ProbabilityOfDefault = pd.ProbabilityOfDefault;

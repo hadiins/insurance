@@ -4541,6 +4541,11 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<decimal>("MediumMultiplier")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<bool>("MlPdEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<decimal>("OnTimeRatePositivePercent")
                         .HasColumnType("decimal(18,2)");
 
