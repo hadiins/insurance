@@ -6,6 +6,24 @@ Installment management & collection system for Iranian insurance agencies (بی�
 
 ---
 
+## Versioning — every change ships as a new version
+
+**From now on, every change to the software is a new version, and it MUST be accounted for when
+deploying to the monsterasp.net server (ins2.runasp.net).**
+
+- **Single source of the version:** `src/aqsat-web/package.json`. The frontend reads it at build
+  time (via `vite.config.ts` → `__APP_VERSION__`) and shows it on the login page, sidebar footer and
+  status bar; `deploy-ftp.ps1` feeds the SAME value into the backend (`-p:Version` /
+  `-p:InformationalVersion`) so `PlatformUpdatesController.CurrentVersion()` reports the real
+  version instead of `unknown`. Never hand-edit the version in two places.
+- **SemVer:** PATCH `x.y.Z` (fix) · MINOR `x.Y.0` (new feature) · MAJOR `X.0.0` (breaking). Bump
+  with `npm version <patch|minor|major> -m "v%s — <Persian summary>"` from `src/aqsat-web`, which
+  also keeps `package-lock.json` in sync (required — `deploy-ftp.ps1` runs `npm ci`).
+- **HARD RULE:** no deploy to the server without bumping the version AND adding a `CHANGELOG.md`
+  entry. See `CHANGELOG.md` for the format and the running history.
+
+---
+
 ## What agents actually asked for
 
 Requirements were collected from working agents (`niaz.md`). They ranked three things as decisive:
