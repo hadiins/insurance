@@ -155,6 +155,13 @@ public sealed class AgenciesManagementController(
 
         var stats = await statsService.GetLiveStatsAsync(id, TrendMonths, ct);
 
+        // Owner-set per-agency verification boundary (owner decision 2026-10-13) — read straight off
+        // OrgSettings (not RLS-scoped, so the owner session reads it directly). Null = unset.
+        var verificationStartDate = await dbContext.OrgSettings.AsNoTracking()
+            .Where(s => s.OrganizationId == id)
+            .Select(s => (DateOnly?)s.VerificationStartDate)
+            .FirstOrDefaultAsync(ct);
+
         return Ok(new AgencyProfileDto(
             agency.Id, agency.Code, agency.Name, agency.Province, agency.City, agency.InsurerName,
             agency.IsActive, agency.AgencyCode, userCount,
@@ -163,7 +170,8 @@ public sealed class AgenciesManagementController(
             stats.InquiryPaymentsTotal, stats.InquiryRevenueToman,
             stats.InquiryCallsTotal, stats.InquiryCallCostToman,
             stats.MonthlyTrend.Select(m => new AgencyMonthlyTrendDto(
-                m.Year, m.Month, m.PoliciesIssued, m.SmsSent, m.InquiryPayments, m.InquiryCalls, m.InquiryRevenueToman)).ToList()));
+                m.Year, m.Month, m.PoliciesIssued, m.SmsSent, m.InquiryPayments, m.InquiryCalls, m.InquiryRevenueToman)).ToList(),
+                verificationStartDate));
     }
 
     [HttpPut("{id:guid}")]
@@ -191,6 +199,22 @@ public sealed class AgenciesManagementController(
         agency.City = NormalizeOptional(request.City);
         agency.InsurerName = NormalizeOptional(request.InsurerName);
         agency.IsActive = request.IsActive;
+
+        // Owner-set per-agency verification boundary (owner decision 2026-10-13). Persisted on the
+        // agency's OrgSettings row (upserted — the row need not exist yet, exactly like
+        // AgencySettingsController's PUT). Omitted value leaves it untouched; the explicit clear
+        // flag resets it to null (unset). This is the ONLY writer of this boundary: an agency must
+        // never move it itself, or it could dodge verification for its newest policies.
+        if (request.VerificationStartDateClear || request.VerificationStartDate is not null)
+        {
+            var settings = await dbContext.OrgSettings.FirstOrDefaultAsync(s => s.OrganizationId == id, ct);
+            if (settings is null)
+            {
+                settings = new OrgSettings { OrganizationId = id };
+                dbContext.OrgSettings.Add(settings);
+            }
+            settings.VerificationStartDate = request.VerificationStartDateClear ? null : request.VerificationStartDate;
+        }
         await dbContext.SaveChangesAsync(ct);
 
         var userCount = await dbContext.UserOrgRoles.AsNoTracking()

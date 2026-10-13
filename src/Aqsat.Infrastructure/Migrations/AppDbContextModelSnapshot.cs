@@ -3197,6 +3197,9 @@ namespace Aqsat.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<DateOnly?>("VerificationStartDate")
+                        .HasColumnType("date");
+
                     b.HasKey("OrganizationId");
 
                     b.ToTable("OrgSettings");
@@ -3814,6 +3817,9 @@ namespace Aqsat.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("VerificationBypassedByOwner")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("VerificationSkippedHistorical")
                         .HasColumnType("bit");
 
                     b.HasKey("Id");

@@ -344,7 +344,24 @@ public sealed class PoliciesController(
             .AsNoTracking()
             .Select(s => (bool?)s.VerificationEnabled)
             .FirstOrDefaultAsync(ct) ?? true;
-        var requiresVerification = isInstallment && verificationEnabled;
+
+        // Owner-set per-agency verification boundary (owner decision 2026-10-13). An installment
+        // policy is HISTORICAL — skips verification and consumes no credit — only when BOTH its
+        // IssueDate and StartDate predate the boundary (AND, not OR: a policy that starts on/after
+        // the boundary is new even if it was dated earlier). This lets an agency backfill policies
+        // it issued before onboarding (نمایندگی فراهانی's 940 pre-onboarding policies) without
+        // paying for verification already done, while every policy dated on/after the boundary runs
+        // the full chain. Null boundary = unset = nothing is historical (pre-1.7.0 behavior), so a
+        // fresh agency never silently skips verification.
+        var verificationStartDate = await dbContext.OrgSettings.AsNoTracking()
+            .Where(s => s.OrganizationId == agencyId)
+            .Select(s => (DateOnly?)s.VerificationStartDate)
+            .FirstOrDefaultAsync(ct);
+        var isHistorical = verificationStartDate is { } vsd
+            && request.IssueDate < vsd
+            && request.StartDate < vsd;
+
+        var requiresVerification = isInstallment && verificationEnabled && !isHistorical;
 
         // Multi-insurer agencies issue through more than one insurer; the per-insurer remittance
         // liability view groups on this. Unspecified → the agency's own insurer (Organization.
@@ -367,7 +384,12 @@ public sealed class PoliciesController(
             ContractName = "صدور دستی",
             IsInstallment = isInstallment,
             RequiresVerification = requiresVerification,
+            // Two mutually-exclusive audit markers for the two reasons an installment policy can skip
+            // verification while the chain is ON: the owner switched the whole chain off
+            // (VerificationBypassedByOwner), or this policy predates the agency's owner-set boundary
+            // (VerificationSkippedHistorical). Cash/imported and chain-on new policies set neither.
             VerificationBypassedByOwner = isInstallment && !verificationEnabled,
+            VerificationSkippedHistorical = isInstallment && verificationEnabled && isHistorical,
             // Manual rows begin in the existing pending-confirmation state. They do not count as
             // active/earned policies until the wizard's server-side finalize endpoint accepts the
             // required schedule/verification/payment evidence.

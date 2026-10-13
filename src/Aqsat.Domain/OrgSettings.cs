@@ -76,6 +76,23 @@ public class OrgSettings
     /// 2026-09-02). Null/empty = the danger-zone OTP flow refuses to start.</summary>
     public string? DangerZoneManagerMobile { get; set; }
 
+    /// <summary>The date from which this agency's installment policies become subject to the
+    /// issuance-verification chain (اعتبارسنجی). Set by the PLATFORM OWNER per agency (owner
+    /// decision 2026-10-13), never by the agency itself — an agency that could move it forward
+    /// would bypass verification (and credit consumption) for its newest, riskiest policies.
+    ///
+    /// An installment policy is treated as HISTORICAL (skips verification, consumes no credit)
+    /// only when BOTH its IssueDate and StartDate are before this date (AND, not OR — a policy
+    /// straddling the boundary is new). This lets an agency backfill policies it issued before
+    /// onboarding (e.g. نمایندگی فراهانی's 940 pre-onboarding policies) without paying for
+    /// verification it already did in the past, while every policy dated on/after this day runs
+    /// the full chain.
+    ///
+    /// Null = the boundary is unset: every installment policy is subject to verification (the
+    /// behavior before this column existed), so a fresh agency never silently skips the chain.
+    /// Stored Gregorian (like every date in this system — see IranClock); the UI shows it Jalali.</summary>
+    public DateOnly? VerificationStartDate { get; set; }
+
     public byte[] RowVersion { get; set; } = default!;
 }
 

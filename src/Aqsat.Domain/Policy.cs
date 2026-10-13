@@ -43,6 +43,15 @@ public class Policy : AgencyOwnedEntity, IAuditableEntity
     /// "cash/imported, never in the chain's scope".</summary>
     public bool VerificationBypassedByOwner { get; set; }
 
+    /// <summary>Stamped at creation when an installment policy skips verification because it is
+    /// HISTORICAL — both its IssueDate and StartDate predate the agency's owner-set
+    /// VerificationStartDate (owner decision 2026-10-13). Audit marker only, same contract as
+    /// VerificationBypassedByOwner: no gate reads it; RequiresVerification=false already encodes the
+    /// decision. Lets an audit (and the owner's monthly "how many historical policies" report) tell
+    /// "backfilled pre-onboarding policy, deliberately outside the chain" apart from
+    /// "owner switch off" and from "cash/imported, never in scope".</summary>
+    public bool VerificationSkippedHistorical { get; set; }
+
     public DateOnly IssueDate { get; set; }
 
     /// <summary>Drives every due date: DueDate(n) = StartDate + n months, same day-of-month.</summary>

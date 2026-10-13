@@ -8,7 +8,16 @@ public sealed record CreateAgencyRequest(
 
 public sealed record CreateAgencyResultDto(AgencyDto Agency, string ManagerMobile, string RoleName);
 
-public sealed record UpdateAgencyRequest(string Name, string? Province, string? City, string? InsurerName, bool IsActive);
+public sealed record UpdateAgencyRequest(
+    string Name, string? Province, string? City, string? InsurerName, bool IsActive,
+    /// <summary>Owner-set per-agency verification boundary (owner decision 2026-10-13). Omitted
+    /// (null) leaves the stored value untouched; a value SETS it; and to CLEAR it back to "unset"
+    /// the caller sends <c>VerificationStartDateClear: true</c> (a plain null cannot distinguish
+    /// "don't change" from "clear" in JSON). Gregorian, like every date in this system.</summary>
+    DateOnly? VerificationStartDate = null,
+    /// <summary>When true, clears VerificationStartDate back to null (unset = every installment
+    /// policy subject to verification), ignoring VerificationStartDate.</summary>
+    bool VerificationStartDateClear = false);
 
 /// <summary>Lifetime totals in one list row, read from the AgencyStatsDaily rollup — this is what
 /// makes stat columns sortable across 60k agencies without touching any RLS-scoped table.</summary>
@@ -56,4 +65,8 @@ public sealed record AgencyProfileDto(
     int SmsSentTotal, decimal SmsCostToman,
     int InquiryPaymentsTotal, decimal InquiryRevenueToman,
     int InquiryCallsTotal, decimal InquiryCallCostToman,
-    IReadOnlyList<AgencyMonthlyTrendDto> MonthlyTrend);
+    IReadOnlyList<AgencyMonthlyTrendDto> MonthlyTrend,
+    /// <summary>Owner-set per-agency verification boundary (owner decision 2026-10-13). Null =
+    /// unset (every installment policy subject to verification). Installment policies dated before
+    /// BOTH IssueDate and StartDate skip verification. Gregorian; UI shows it Jalali.</summary>
+    DateOnly? VerificationStartDate = null);

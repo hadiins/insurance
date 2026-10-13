@@ -5,6 +5,7 @@ import { fa, money } from "../../lib/persian";
 import { useTabsStore } from "../../app/store/tabsStore";
 import { useTabKey } from "../shell/TabContext";
 import { Field } from "../../components/form";
+import { JalaliDateField } from "../../components/JalaliDateField";
 
 interface AgencyMonthlyTrendDto {
   year: number;
@@ -35,6 +36,7 @@ interface AgencyProfileDto {
   inquiryCallsTotal: number;
   inquiryCallCostToman: number;
   monthlyTrend: AgencyMonthlyTrendDto[];
+  verificationStartDate: string | null;
 }
 
 interface AgencyProfilePayload {
@@ -62,6 +64,12 @@ export function AgencyProfilePage() {
   const [city, setCity] = useState("");
   const [insurerName, setInsurerName] = useState("");
   const [isActive, setIsActive] = useState(false);
+  // Owner-set per-agency verification boundary (owner decision 2026-10-13). Empty string = unset
+  // (every installment policy subject to verification). verificationStartDateClear is sent on save
+  // only when the owner explicitly clears a previously-set date, so an untouched empty field never
+  // wipes a stored value.
+  const [verificationStartDate, setVerificationStartDate] = useState("");
+  const [verificationStartDateClear, setVerificationStartDateClear] = useState(false);
   const [provinces, setProvinces] = useState<string[]>([]);
   const [formChanged, setFormChanged] = useState(false);
 
@@ -78,6 +86,8 @@ export function AgencyProfilePage() {
         setCity(p.city ?? "");
         setInsurerName(p.insurerName ?? "");
         setIsActive(p.isActive);
+        setVerificationStartDate(p.verificationStartDate ?? "");
+        setVerificationStartDateClear(false);
         setFormChanged(false);
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : "خطا در بارگذاری پروندهٔ نمایندگی"));
@@ -103,6 +113,8 @@ export function AgencyProfilePage() {
         city: city.trim() || null,
         insurerName: insurerName.trim() || null,
         isActive,
+        verificationStartDate: verificationStartDate || null,
+        verificationStartDateClear,
       });
       const refreshed = await api.get<AgencyProfileDto>(`/platform/agencies/${profile.id}`);
       setProfile(refreshed);
@@ -244,6 +256,41 @@ export function AgencyProfilePage() {
           />
           <span className="text-[13.5px] text-(--ice)">نمایندگی فعال است</span>
         </label>
+
+        {/* Owner-set per-agency verification boundary (owner decision 2026-10-13). Installment
+            policies dated before BOTH their issue and start date skip verification (and consume no
+            credit) — so an agency can backfill policies it issued before onboarding. Empty = unset =
+            every installment policy subject to verification. */}
+        <div className="mb-4 max-w-xs">
+          <Field label="تاریخ شروع اعتبارسنجی (نمایندگی)">
+            <JalaliDateField
+              value={verificationStartDate}
+              onChange={(iso) => {
+                setVerificationStartDate(iso);
+                setVerificationStartDateClear(false);
+                setFormChanged(true);
+              }}
+            />
+          </Field>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-(--ice-3)">
+            بیمه‌نامه‌های اقساطی که تاریخ صدور <b>و</b> تاریخ شروع آن‌ها پیش از این تاریخ باشد،
+            اعتبارسنجی نمی‌شوند و اعتبار هم مصرف نمی‌کنند (برای وارد کردن بیمه‌نامه‌های پیش از
+            عضویت). خالی = همهٔ بیمه‌نامه‌های اقساطی مشمول اعتبارسنجی‌اند.
+          </p>
+          {verificationStartDate && (
+            <button
+              type="button"
+              onClick={() => {
+                setVerificationStartDate("");
+                setVerificationStartDateClear(true);
+                setFormChanged(true);
+              }}
+              className="mt-1.5 text-[11.5px] text-(--ember) underline-offset-2 hover:underline"
+            >
+              پاک‌کردن تاریخ (بازگشت به حالت پیش‌فرض)
+            </button>
+          )}
+        </div>
         <div className="mb-4 grid grid-cols-2 gap-3 text-[12.5px] text-(--ice-3) lg:grid-cols-3">
           <div>کد نمایندگی: <span className="text-(--ice-2)">{fa(profile.code)}</span></div>
           <div>کد شمارهٔ بیمه‌نامه: <span className="text-(--ice-2)">{profile.agencyCode ? fa(profile.agencyCode) : "—"}</span></div>
