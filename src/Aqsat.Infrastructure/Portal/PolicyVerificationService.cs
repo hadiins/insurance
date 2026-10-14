@@ -39,6 +39,7 @@ public sealed class PolicyVerificationService(
     IApiIrClient apiIrClient,
     ISmsSender smsSender,
     GatewayPaymentCoordinator coordinator,
+    AgencyCreditService creditService,
     IConfiguration configuration,
     ILogger<PolicyVerificationService> logger)
 {
@@ -326,6 +327,16 @@ public sealed class PolicyVerificationService(
             return new InquiryRunResult(true, null);
         }
 
+        // Credit gate (owner decision 2026-10-13, change 1): a real api.ir inquiry costs the agency one
+        // verification credit. Refuse up front when the balance is already zero, so the operator gets a
+        // clear "buy more credits" message instead of a wasted api.ir call. The authoritative, race-free
+        // spend is the atomic UPDATE in ConsumeForInquiryAsync below; this is the cheap pre-flight.
+        if (!await creditService.HasCreditsAsync(agencyId, ct))
+        {
+            return new InquiryRunResult(false,
+                "اعتبار اعتبارسنجی نمایندگی به پایان رسیده است. برای ادامهٔ اعتبارسنجی، از مالک پلتفرم اعتبار تهیه کنید.");
+        }
+
         var cheque = await apiIrClient.UnpaidChequeAsync(customer.NationalId!, agencyId, ct);
         var loans = await apiIrClient.ActiveLoansAsync(customer.NationalId!, agencyId, ct);
 
@@ -336,6 +347,29 @@ public sealed class PolicyVerificationService(
                 invitation.PolicyId, cheque is not null, loans is not null);
             return new InquiryRunResult(
                 false, "استعلام اعتباری از سرویس استعلام رد شد. کلید یا اعتبار api.ir را بررسی کنید و دوباره تلاش کنید.");
+        }
+
+        // Authoritative, race-free spend (owner decision 2026-10-13, change 1): the api.ir call above
+        // succeeded, so exactly one credit is due. Wrapped in the CreditReport's own transaction so
+        // the balance decrement, its ledger row and the report commit or roll back together — a
+        // failed save can never leave a spent-but-unrecorded credit behind. The atomic UPDATE inside
+        // refuses the spend (returns null) when a concurrent inquiry already drained the last credit;
+        // the chain then stays at FeePaid — retryable — with no half-spent state and no api.ir charge.
+        await using var creditTx = await dbContext.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable, ct);
+        var creditBalance = await creditService.ConsumeForInquiryAsync(
+            agencyId, invitation.PolicyId, invitation.CustomerId,
+            policy is not null
+                ? $"اعتبارسنجی بیمه‌نامهٔ {policy.PolicyNumber}"
+                : $"اعتبارسنجی مستقل مشتری {customer.FullName}",
+            ct);
+        if (creditBalance is null)
+        {
+            logger.LogWarning(
+                "Credit spend refused for agency {AgencyId} after a successful api.ir inquiry (concurrent drain); chain stays FeePaid.",
+                agencyId);
+            return new InquiryRunResult(false,
+                "اعتبار اعتبارسنجی این نمایندگی همین لحظه توسط درخواستی هم‌زمان به پایان رسید. پس از تهیهٔ اعتبار دوباره تلاش کنید.");
         }
 
         var report = new CreditReport
@@ -379,6 +413,10 @@ public sealed class PolicyVerificationService(
             OccurredAt = DateTimeOffset.UtcNow,
         });
         await dbContext.SaveChangesAsync(ct);
+
+        // The credit spend (balance decrement + ledger row) and the report + its audit row are now
+        // one committed unit — a crash anywhere before this line rolls all of them back together.
+        await creditTx.CommitAsync(ct);
 
         if (customer.Mobile is { Length: > 0 })
         {

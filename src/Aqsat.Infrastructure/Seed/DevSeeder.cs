@@ -3,8 +3,10 @@ using Aqsat.Application.Common;
 using Aqsat.Domain;
 using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Persistence;
+using Aqsat.Infrastructure.Portal;
 using Aqsat.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aqsat.Infrastructure.Seed;
 
@@ -149,6 +151,15 @@ public static class DevSeeder
         var agencyB = new Organization { Level = OrganizationLevel.Agency, ParentId = regional.Id, Code = $"4002-{suffix}", Name = "نمایندگی ۴۰۰۲", City = "مشهد", InsurerName = "شرکت بیمهٔ آزمایشی", IsActive = true };
         context.Organizations.AddRange(agencyA, agencyB);
         await context.SaveChangesAsync(ct);
+
+        // Verification credits (owner decision 2026-10-13, change 1): fixture agencies start with a
+        // granted block exactly like a real agency that has bought credits, so the chain's credit
+        // gate (PolicyVerificationService pre-flight + atomic spend) passes. "Fresh agency = zero"
+        // stays pinned by AgencyCreditServiceTests, which seed their own organizations outside this
+        // fixture. Uses the real GrantAsync so the balance row and its ledger entry always agree.
+        var creditGrantor = new AgencyCreditService(context, NullLogger<AgencyCreditService>.Instance);
+        await creditGrantor.GrantAsync(agencyA.Id, 1_000, Guid.NewGuid(), "اعتبار اولیهٔ فیکسچر تست", ct);
+        await creditGrantor.GrantAsync(agencyB.Id, 1_000, Guid.NewGuid(), "اعتبار اولیهٔ فیکسچر تست", ct);
 
         var managerRole = new Role { Name = $"Manager-{suffix}" };
         var staffRole = new Role { Name = $"Staff-{suffix}" };

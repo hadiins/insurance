@@ -73,6 +73,14 @@ export function AgencyProfilePage() {
   const [provinces, setProvinces] = useState<string[]>([]);
   const [formChanged, setFormChanged] = useState(false);
 
+  // Verification-credit grant (owner decision 2026-10-13, change 1). The owner sells a block of
+  // credits off-platform and records the sale here; each credit funds one real api.ir inquiry.
+  const [creditBalance, setCreditBalance] = useState<number | null>(null);
+  const [grantQty, setGrantQty] = useState("");
+  const [grantNote, setGrantNote] = useState("");
+  const [grantBusy, setGrantBusy] = useState(false);
+  const [grantMsg, setGrantMsg] = useState<string | null>(null);
+
   useEffect(() => {
     if (!payload?.agencyId) return;
     setProfile(null);
@@ -95,7 +103,36 @@ export function AgencyProfilePage() {
       .get<{ provinces: string[] }>("/platform/agencies/filters")
       .then((f) => setProvinces(f.provinces))
       .catch(() => setProvinces([]));
+    api
+      .get<{ balance: number }>(`/platform/agencies/${payload.agencyId}/credits`)
+      .then((c) => setCreditBalance(c.balance))
+      .catch(() => setCreditBalance(null));
   }, [payload?.agencyId]);
+
+  async function grantCredits() {
+    if (!profile) return;
+    const qty = Number(grantQty);
+    if (!Number.isInteger(qty) || qty <= 0) {
+      setGrantMsg("تعداد اعتبار باید یک عدد صحیح بزرگ‌تر از صفر باشد.");
+      return;
+    }
+    setGrantBusy(true);
+    setGrantMsg(null);
+    try {
+      const res = await api.post<{ balance: number }>(`/platform/agencies/${profile.id}/credits/grant`, {
+        quantity: qty,
+        note: grantNote.trim() || null,
+      });
+      setCreditBalance(res.balance);
+      setGrantQty("");
+      setGrantNote("");
+      setGrantMsg(`${qty} اعتبار اعطا شد؛ ماندهٔ جدید ${res.balance}.`);
+    } catch (err) {
+      setGrantMsg(err instanceof ApiError ? err.message : "اعطای اعتبار ناموفق بود.");
+    } finally {
+      setGrantBusy(false);
+    }
+  }
 
   useEffect(() => {
     setDirty(tabKey, formChanged);
@@ -304,6 +341,58 @@ export function AgencyProfilePage() {
         >
           {busy ? "در حال ذخیره…" : "ذخیرهٔ تغییرات"}
         </button>
+      </div>
+
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+        <div className="mb-1 flex items-center justify-between">
+          <div className="text-[12.5px] font-semibold text-(--ice-2)">اعتبار اعتبارسنجی</div>
+          <div className="text-[12.5px] text-(--ice-3)">
+            ماندهٔ فعلی:{" "}
+            <span className="font-bold text-(--ice)">{creditBalance === null ? "—" : fa(creditBalance)}</span> اعتبار
+          </div>
+        </div>
+        <p className="mb-3.5 text-[11px] leading-relaxed text-(--ice-3)">
+          هر یک اعتبار معادل یک استعلام اعتباری واقعی (api.ir) است. نمایندگی این اعتبارها را از شما
+          می‌خرد و به‌ازای هر مشتری جدید که نیاز به اعتبارسنجی داشته باشد یک اعتبار مصرف می‌شود.
+          مبلغ فروش را جداگانه و بیرون از پلتفرم دریافت کنید و فقط فروش را اینجا ثبت کنید.
+        </p>
+        <div className="mb-3 flex flex-wrap items-end gap-3">
+          <div className="w-40">
+            <Field label="تعداد اعتبار برای اعطا">
+              <input
+                type="number"
+                min={1}
+                value={grantQty}
+                onChange={(e) => setGrantQty(e.target.value)}
+                className={inputClass}
+                placeholder="مثلاً ۱۰۰"
+              />
+            </Field>
+          </div>
+          <div className="min-w-48 flex-1">
+            <Field label="یادداشت (اختیاری)">
+              <input
+                value={grantNote}
+                onChange={(e) => setGrantNote(e.target.value)}
+                className={inputClass}
+                placeholder="مثلاً خرید ۱۰۰ اعتبار — واریز ۱۴۰۴/…"
+              />
+            </Field>
+          </div>
+          <button
+            type="button"
+            onClick={grantCredits}
+            disabled={grantBusy}
+            className="rounded-(--r) border border-(--mint) bg-(--mint) px-5 py-2 text-[12.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {grantBusy ? "در حال اعطا…" : "اعطای اعتبار"}
+          </button>
+        </div>
+        {grantMsg && (
+          <div className="rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-3 py-2 text-[12px] text-(--mint)">
+            {grantMsg}
+          </div>
+        )}
       </div>
     </div>
   );

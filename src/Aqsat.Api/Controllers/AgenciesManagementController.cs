@@ -5,6 +5,8 @@ using Aqsat.Application.Common;
 using Aqsat.Domain;
 using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Persistence;
+using Aqsat.Infrastructure.Portal;
+using Aqsat.Infrastructure.Security;
 using Aqsat.Infrastructure.Stats;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,7 +24,8 @@ namespace Aqsat.Api.Controllers;
 [Route("api/platform/agencies")]
 [Authorize(Policy = Permissions.PlatformOwner)]
 public sealed class AgenciesManagementController(
-    AppDbContext dbContext, IPasswordHasher passwordHasher, AgencyStatsService statsService) : ControllerBase
+    AppDbContext dbContext, IPasswordHasher passwordHasher, AgencyStatsService statsService,
+    AgencyCreditService creditService, SecurityEventWriter securityEvents, ICurrentUserContext currentUser) : ControllerBase
 {
     /// <summary>No custom role has to exist yet — a fresh install has none besides the system owner
     /// role, so the first agency would otherwise be a dead end. Auto-created once, then reusable
@@ -222,6 +225,57 @@ public sealed class AgenciesManagementController(
 
         return Ok(new AgencyDto(agency.Id, agency.Code, agency.Name, agency.Province, agency.City,
             agency.InsurerName, agency.IsActive, userCount));
+    }
+
+    /// <summary>Owner grants (sells) a block of verification credits to one agency (owner decision
+    /// 2026-10-13, change 1). The money for the sale is collected off-platform; this only records
+    /// the credit movement — the balance row is created on first grant, and the ledger + a security
+    /// event give the owner a full audit trail of every sale. Platform.Owner only (class-level).</summary>
+    [HttpPost("{id:guid}/credits/grant")]
+    public async Task<ActionResult<GrantAgencyCreditsResultDto>> GrantCredits(
+        Guid id, GrantAgencyCreditsRequest request, CancellationToken ct)
+    {
+        var agency = await dbContext.Organizations.AsNoTracking()
+            .FirstOrDefaultAsync(o => o.Id == id && o.Level == OrganizationLevel.Agency && !o.IsDeleted, ct);
+        if (agency is null)
+        {
+            return NotFoundProblem("نمایندگی یافت نشد.");
+        }
+
+        if (request.Quantity <= 0)
+        {
+            return ValidationProblem("تعداد اعتبار باید بزرگ‌تر از صفر باشد.");
+        }
+
+        var newBalance = await creditService.GrantAsync(
+            id, request.Quantity, currentUser.UserId,
+            string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(), ct);
+
+        // Money moved into the platform's books (a credit sale) — the credit ledger alone is not the
+        // owner-facing trail; the security feed is where every other money-adjacent setting change
+        // lands, so this joins it. Agency name is enough context; the ledger row holds the rest.
+        await securityEvents.WriteAsync(
+            SecurityEventType.SensitiveSettingChanged, SecuritySeverity.Warning,
+            $"اعطای {request.Quantity} اعتبار اعتبارسنجی به نمایندگی «{agency.Name}» (کد {agency.Code}) — ماندهٔ جدید {newBalance}",
+            cancellationToken: ct);
+
+        return Ok(new GrantAgencyCreditsResultDto(newBalance));
+    }
+
+    /// <summary>Owner reads one agency's live credit balance + last-grant size, so the agency panel
+    /// can show it beside the grant form. Platform.Owner only; reads the agency's row by id.</summary>
+    [HttpGet("{id:guid}/credits")]
+    public async Task<ActionResult<AgencyCreditBalanceDto>> GetCredits(Guid id, CancellationToken ct)
+    {
+        var agencyExists = await dbContext.Organizations.AsNoTracking()
+            .AnyAsync(o => o.Id == id && o.Level == OrganizationLevel.Agency && !o.IsDeleted, ct);
+        if (!agencyExists)
+        {
+            return NotFoundProblem("نمایندگی یافت نشد.");
+        }
+
+        var dto = await creditService.GetBalanceDtoAsync(id, ct);
+        return Ok(new AgencyCreditBalanceDto(dto.Balance, dto.LastGrantQuantity, dto.EverGranted));
     }
 
     [HttpPost]

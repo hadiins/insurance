@@ -166,6 +166,7 @@ public static class DependencyInjection
             sp => sp.GetRequiredService<Aqsat.Infrastructure.Payments.ZarinPalPaymentGateway>());
         services.AddScoped<Aqsat.Infrastructure.Portal.PortalInvitationService>();
         services.AddScoped<Aqsat.Infrastructure.Portal.PolicyVerificationService>();
+        services.AddScoped<Aqsat.Infrastructure.Portal.AgencyCreditService>();
         services.AddScoped<Aqsat.Infrastructure.Portal.InstallmentPaymentLinkService>();
         services.AddScoped<Aqsat.Infrastructure.Customers.CustomerCreationService>();
         services.AddScoped<Aqsat.Infrastructure.Risk.RiskFeatureCalculator>();

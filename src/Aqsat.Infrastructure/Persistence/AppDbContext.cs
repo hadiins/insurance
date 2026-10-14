@@ -77,6 +77,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ManualReview> ManualReviews => Set<ManualReview>();
     public DbSet<CustomerCreditLimit> CustomerCreditLimits => Set<CustomerCreditLimit>();
 
+    // Verification-credit sales (owner decision 2026-10-13, change 1) — the agency buys a block of
+    // credits up front and each real api.ir inquiry consumes one, instead of the customer paying an
+    // inquiry fee through a gateway the owner does not yet hold. Both are keyed on OrganizationId
+    // (like OrgSettings/RiskSettings), NOT AgencyId, so they stay outside RLS: the owner grants to
+    // any agency and an agency reads only its own row by OrganizationId.
+    public DbSet<AgencyCreditBalance> AgencyCreditBalances => Set<AgencyCreditBalance>();
+    public DbSet<AgencyCreditTransaction> AgencyCreditTransactions => Set<AgencyCreditTransaction>();
+
     // Cross-agency risk sharing (Phase 2B-1) — status-only, derived, keyed by the cross-agency
     // NationalIdHash. All three are deliberately OUTSIDE the RLS security policy (same exemption
     // as AgencyStatsDaily below): cross-agency reads are the feature, gated by the platform

@@ -11,6 +11,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { ThemePalettePicker } from "./ThemePalettePicker";
 import { Toast } from "./Toast";
 import { NotificationBell } from "./NotificationBell";
+import { CreditChip } from "./CreditChip";
 import { MaintenanceBanner } from "../platform/MaintenanceBanner";
 import { SessionExpiryBanner } from "./SessionExpiryBanner";
 
@@ -64,6 +65,11 @@ export function Shell() {
         <img src="/credix-logo-light.png" alt="Credix" className="brand-logo-dark h-[23px] w-auto" />
         <span className="hidden text-[11.5px] text-(--ice-3) sm:inline">{todayJalaliLongDisplay()}</span>
         <span className="flex-1" />
+
+        {/* Verification-credit counter (owner decision 2026-10-13, change 1). Agency users only —
+            the platform owner GRANTS credits and never consumes them, so a balance chip in their
+            header would read as noise. A failed balance read renders nothing (never a fake zero). */}
+        {user && !user.permissions.includes("Platform.Owner") && <CreditChip />}
 
         <NotificationBell />
         <ThemeToggle />

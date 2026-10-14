@@ -2,6 +2,30 @@ namespace Aqsat.Api.Contracts;
 
 public sealed record AgencyDto(Guid Id, string Code, string Name, string? Province, string? City, string? InsurerName, bool IsActive, int UserCount);
 
+/// <summary>
+/// Live verification-credit balance for the header chip (owner decision 2026-10-13, change 1).
+/// <see cref="LastGrantQuantity"/> is the size of the most recent grant — the chip's color
+/// denominator — and <see cref="EverGranted"/> is false for a brand-new agency that has never been
+/// granted any, so the chip can show a locked «۰» rather than a misleading percentage.
+/// </summary>
+public sealed record AgencyCreditBalanceDto(int Balance, int LastGrantQuantity, bool EverGranted);
+
+/// <summary>One row of the append-only credit ledger — a grant, a consumed inquiry, or a refund.</summary>
+public sealed record AgencyCreditTransactionDto(
+    long Id, string Kind, int Delta, int BalanceAfter, string? Note,
+    Guid? PolicyId, Guid? CustomerId, Guid? GrantedByUserId, string OccurredAtUtc);
+
+/// <summary>Balance + recent ledger rows for the agency's credit history view.</summary>
+public sealed record AgencyCreditHistoryDto(int Balance, IReadOnlyList<AgencyCreditTransactionDto> Items);
+
+/// <summary>Owner's grant (sale) of a block of credits to one agency. Quantity must be &gt; 0; the
+/// controller validates and the money trail is recorded in SecurityEvents + the credit ledger.</summary>
+public sealed record GrantAgencyCreditsRequest(int Quantity, string? Note);
+
+/// <summary>Result of a grant — the agency's new balance after the credits landed.</summary>
+public sealed record GrantAgencyCreditsResultDto(int Balance);
+
+
 public sealed record CreateAgencyRequest(
     string Code, string Name, string? Province, string? City, string? InsurerName,
     string ManagerFullName, string ManagerMobile, string ManagerPassword, Guid? RoleId);
