@@ -18,11 +18,24 @@ public static class PolicyNumberParser
     private static readonly Regex AlternateSeparators = new(@"[\-\.\\]", RegexOptions.Compiled);
     private static readonly Regex InvisibleOrDirectional = new("[‌‎‏\\s]", RegexOptions.Compiled);
 
-    public static string Normalize(string raw)
+    public static string Normalize(string raw) => Normalize(raw, separator: null);
+
+    /// <summary>Separator-aware: besides the interchangeable `-`/`.`/`\` forms, the agency's own
+    /// configured separator is rewritten to `/` too, so Parse can always split on `/`. Without this,
+    /// a format configured with "-" (allowed — PolicyNumberFormat.Separator is the insurer's to
+    /// change, §4.2) never parses, because Normalize rewrote every "-" to "/" while Parse still
+    /// split on "-".</summary>
+    public static string Normalize(string raw, string? separator)
     {
         var latin = DigitNormalizer.ToLatin(raw);
         var noInvisible = InvisibleOrDirectional.Replace(latin, string.Empty);
-        return AlternateSeparators.Replace(noInvisible, "/");
+        var unified = AlternateSeparators.Replace(noInvisible, "/");
+        if (!string.IsNullOrEmpty(separator) && separator is not "/")
+        {
+            unified = unified.Replace(separator, "/", StringComparison.Ordinal);
+        }
+
+        return unified;
     }
 
     public static PolicyNumberParts Parse(string raw, PolicyNumberFormat format)
@@ -33,8 +46,8 @@ public static class PolicyNumberParser
         }
 
         var separator = string.IsNullOrEmpty(format.Separator) ? "/" : format.Separator;
-        var normalized = Normalize(raw);
-        var parts = normalized.Split(separator, StringSplitOptions.RemoveEmptyEntries);
+        var normalized = Normalize(raw, separator);
+        var parts = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
         if (parts.Length != 4)
         {

@@ -29,8 +29,15 @@ public sealed class LocksController(
     AppDbContext dbContext,
     ILockService lockService,
     ICurrentUserContext currentUser,
-    IHubContext<PresenceHub> presenceHub) : ControllerBase
+    IHubContext<PresenceHub> presenceHub,
+    ILogger<LocksController> logger) : ControllerBase
 {
+    /// <summary>The only entity kinds a lock may be taken on — the same set ForceRelease maps to a
+    /// PolicyId, and the set the concurrency UI actually locks. EntityType is client-supplied, so
+    /// without this an arbitrary string was persisted as a lock row that a later force-release could
+    /// not resolve.</summary>
+    private static readonly string[] SupportedEntityTypes = [nameof(Policy), nameof(Installment), nameof(Collateral)];
+
     [HttpPost("acquire")]
     public async Task<ActionResult<LockStatusDto>> Acquire(AcquireLockRequest request, CancellationToken ct)
     {
@@ -39,8 +46,13 @@ public sealed class LocksController(
             return ValidationProblem("مدت قفل باید مثبت باشد.");
         }
 
+        if (!TryNormalizeEntityType(request.EntityType, out var entityType))
+        {
+            return ValidationProblem($"نوع موجودیت «{request.EntityType}» برای قفل پشتیبانی نمی‌شود.");
+        }
+
         var status = await lockService.AcquireOrRenewAsync(
-            currentUser.ActiveOrganizationId, request.EntityType, request.EntityId,
+            currentUser.ActiveOrganizationId, entityType, request.EntityId,
             currentUser.UserId, currentUser.DisplayName, TimeSpan.FromMinutes(request.DurationMinutes), ct);
 
         return Ok(ToDto(status));
@@ -106,15 +118,38 @@ public sealed class LocksController(
         return NoContent();
     }
 
-    private async Task<Guid> ResolvePolicyIdAsync(string entityType, Guid entityId, CancellationToken ct) => entityType switch
+    /// <summary>Maps a lock's subject to the PolicyId every audit row must carry (CLAUDE.md rule 28).
+    /// An entity type outside the supported set can still exist in the table (rows written before
+    /// Acquire started validating) — releasing such a lock must not throw, or the audit row and the
+    /// holder notification below would be skipped after the release already committed. Guid.Empty is
+    /// the same File-less sentinel the agency-wide audit rows use.</summary>
+    private async Task<Guid> ResolvePolicyIdAsync(string entityType, Guid entityId, CancellationToken ct)
     {
-        nameof(Policy) => entityId,
-        nameof(Installment) => await dbContext.Installments.AsNoTracking()
-            .Where(i => i.Id == entityId).Select(i => i.PolicyId).FirstOrDefaultAsync(ct),
-        nameof(Collateral) => await dbContext.Collaterals.AsNoTracking()
-            .Where(c => c.Id == entityId).Select(c => c.PolicyId).FirstOrDefaultAsync(ct),
-        _ => throw new InvalidOperationException($"Cannot resolve a PolicyId for lock entity type '{entityType}'."),
-    };
+        switch (entityType)
+        {
+            case nameof(Policy):
+                return entityId;
+            case nameof(Installment):
+                return await dbContext.Installments.AsNoTracking()
+                    .Where(i => i.Id == entityId).Select(i => i.PolicyId).FirstOrDefaultAsync(ct);
+            case nameof(Collateral):
+                return await dbContext.Collaterals.AsNoTracking()
+                    .Where(c => c.Id == entityId).Select(c => c.PolicyId).FirstOrDefaultAsync(ct);
+            default:
+                logger.LogWarning(
+                    "Force-released a lock whose entity type {EntityType} is not supported; the audit row carries PolicyId = Guid.Empty.",
+                    entityType);
+                return Guid.Empty;
+        }
+    }
+
+    private static bool TryNormalizeEntityType(string? entityType, out string normalized)
+    {
+        var match = SupportedEntityTypes.FirstOrDefault(
+            type => string.Equals(type, entityType?.Trim(), StringComparison.OrdinalIgnoreCase));
+        normalized = match ?? string.Empty;
+        return match is not null;
+    }
 
     private static LockStatusDto ToDto(LockStatus status) =>
         new(status.AcquiredByMe, status.LockId, status.LockedByUserId, status.LockedByDisplayName, status.AcquiredAt, status.ExpiresAt);

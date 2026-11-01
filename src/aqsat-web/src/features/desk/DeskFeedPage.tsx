@@ -4,7 +4,7 @@ import { useTabKey } from "../shell/TabContext";
 import { useLiveReload } from "../shell/useLiveReload";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
-import { toJalaliDisplay, toJalaliDateTimeDisplay } from "../../lib/jalali";
+import { toJalaliDisplay, toJalaliDateTimeDisplay, todayIsoLocal } from "../../lib/jalali";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { RecordPaymentDialog } from "../today/RecordPaymentDialog";
@@ -85,11 +85,6 @@ const URGENCY_LABEL: Record<CountdownRowDto["urgency"], string> = {
   Future: "آینده",
 };
 
-function todayIso(): string {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString().slice(0, 10);
-}
-
 export function DeskFeedPage() {
   const tabKey = useTabKey();
   const tab = useTabsStore((s) => s.tabs.find((t) => t.key === tabKey));
@@ -112,7 +107,11 @@ export function DeskFeedPage() {
       api
         .get<ReminderLogDto[]>("/sms/log?take=20")
         .then(setLog)
-        .catch(() => setLog([]));
+        .catch((err) => {
+          // A failed SMS log must say so: an empty list here reads as "no reminders were sent".
+          setError(err instanceof ApiError ? err.message : "خطا در بارگذاری گزارش پیامک");
+          setLog(null);
+        });
       api
         .get<RiskWarningDto[]>("/risk/warnings?unreadOnly=true")
         .then((w) => {
@@ -137,7 +136,7 @@ export function DeskFeedPage() {
     rows === null
       ? null
       : mode === "reminders"
-        ? rows.filter((r) => r.dueDate === todayIso())
+        ? rows.filter((r) => r.dueDate === todayIsoLocal())
         : mode === "overdue"
           ? rows.filter((r) => r.urgency === "Overdue")
           : rows.filter((r) => r.urgency === "Overdue" || r.urgency === "Critical");

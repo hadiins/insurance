@@ -68,4 +68,30 @@ public class CommissionGeneratorTests
         Assert.Single(slices);
         Assert.DoesNotContain(slices, s => s.InstallmentId is null);
     }
+
+    /// <summary>
+    /// An agent may raise one installment's amount (InstallmentsController.Update). Re-deriving the
+    /// whole ledger — what that endpoint now does — must still satisfy the guard, because the last
+    /// slice carries the remainder. This is the regression test for the old single-slice
+    /// recomputation, which produced Σ = 635,000 against a 535,000 total (a 100,000 toman overpay).
+    /// </summary>
+    [Fact]
+    public void Regenerating_after_an_amount_edit_still_sums_to_total_commission()
+    {
+        // Same policy as the first test, but installment #1 was raised 1,000,000 -> 2,000,000.
+        var amounts = new List<decimal> { 2_000_000m };
+        amounts.AddRange(Enumerable.Repeat(1_000_000m, 8));
+        var installments = amounts.Select(a => (Guid.NewGuid(), a)).ToList();
+
+        var slices = CommissionGenerator.Generate(
+            netPremium: 10_700_000m, ratePercent: 5m, totalReceivable: 10_700_000m, downPayment: 1_700_000m,
+            installments: installments);
+
+        Assert.Equal(535_000m, slices.Sum(s => s.Amount));
+        Assert.Equal(85_000m, slices.Single(s => s.InstallmentId is null).Amount);
+        Assert.Equal(100_000m, slices.First(s => s.InstallmentId is not null).Amount);
+        // The raised installment consumes the rounding remainder, so the last slice is 0 rather
+        // than a negative or an overpayment.
+        Assert.Equal(0m, slices.Last(s => s.InstallmentId is not null).Amount);
+    }
 }

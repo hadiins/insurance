@@ -80,4 +80,75 @@ public class PolicyNumberParserTests
         Assert.Equal(1405, parts.Year);
         Assert.NotNull(parts.Note);
     }
+
+    // ---- Agency-configured separators (docs/TASK-24 §4.2) ----
+    // Separator is editable per agency (any non-empty string); "-" and "." are the realistic
+    // alternatives. Parse must read those numbers and Compose -> Parse must round-trip, otherwise
+    // every number stops populating Pn* and the suggestion service re-proposes serial 000001.
+
+    private static PolicyNumberFormat FormatWithSeparator(string separator) => new()
+    {
+        InsurerName = "پارسیان", Pattern = "{line}/{agency}/{year}/{serial}", Separator = separator,
+        LineCodeLength = 4, AgencyCodeLength = 6, YearDigits = 3, SerialLength = 6, IsStrict = false, IsActive = true,
+    };
+
+    [Theory]
+    [InlineData("-")]
+    [InlineData(".")]
+    [InlineData("،")]
+    public void Configured_separator_parses_the_matching_number(string separator)
+    {
+        var format = FormatWithSeparator(separator);
+
+        var parts = PolicyNumberParser.Parse($"1110{separator}576210{separator}405{separator}000001", format);
+
+        Assert.True(parts.IsParsed);
+        Assert.Equal("1110", parts.LineCode);
+        Assert.Equal("576210", parts.AgencyCode);
+        Assert.Equal(1405, parts.Year);
+        Assert.Equal("000001", parts.Serial);
+    }
+
+    [Theory]
+    [InlineData("-")]
+    [InlineData(".")]
+    [InlineData("،")]
+    public void Composed_number_round_trips_through_parse_for_any_configured_separator(string separator)
+    {
+        var format = FormatWithSeparator(separator);
+
+        var composed = PolicyNumberParser.Compose("1110", "576210", 1405, "000001", format);
+        var parts = PolicyNumberParser.Parse(composed, format);
+
+        Assert.Equal($"1110{separator}576210{separator}405{separator}000001", composed);
+        Assert.True(parts.IsParsed);
+        Assert.Equal("1110", parts.LineCode);
+        Assert.Equal(1405, parts.Year);
+        Assert.Equal("000001", parts.Serial);
+    }
+
+    [Fact]
+    public void Slash_separated_number_still_parses_under_a_custom_separator_format()
+    {
+        var parts = PolicyNumberParser.Parse("1110/576210/405/000001", FormatWithSeparator("-"));
+
+        Assert.True(parts.IsParsed);
+        Assert.Equal(1405, parts.Year);
+    }
+
+    [Fact]
+    public void Persian_digits_parse_under_a_dash_separator()
+    {
+        var parts = PolicyNumberParser.Parse("۱۱۱۰-۵۷۶۲۱۰-۴۰۵-۰۰۰۰۰۱", FormatWithSeparator("-"));
+
+        Assert.True(parts.IsParsed);
+        Assert.Equal("000001", parts.Serial);
+    }
+
+    [Fact]
+    public void Single_argument_Normalize_still_collapses_alternate_separators_to_slash()
+    {
+        // Kept for existing callers; Parse uses the separator-aware overload.
+        Assert.Equal("1110/576210/405/000001", PolicyNumberParser.Normalize("1110-576210-405-000001"));
+    }
 }

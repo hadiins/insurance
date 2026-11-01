@@ -1,4 +1,4 @@
-﻿using Aqsat.Api.Contracts;
+using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
 using Aqsat.Domain;
@@ -431,7 +431,8 @@ public sealed class CustomersController(
         return Ok(customers);
     }
 
-    /// <summary>Physically deletes a customer only when no direct business relationship exists.
+    /// <summary>Soft-deletes a customer only when no direct business relationship exists
+    /// (CLAUDE.md rule 7 — no hard deletes: `IsDeleted`/`DeletedAt`, never a physical row removal).
     /// Query filters are intentionally ignored for soft-deletable history so a hidden/deleted row
     /// cannot become an FK failure or an accidental deletion bypass.</summary>
     [HttpDelete("{id:guid}")]
@@ -450,7 +451,7 @@ public sealed class CustomersController(
             return Conflict(new ProblemDetails
             {
                 Status = StatusCodes.Status409Conflict,
-                Title = "این مشتری سابقه دارد و حذف فیزیکی آن مجاز نیست.",
+                Title = "این مشتری سابقه دارد و حذف آن مجاز نیست.",
             });
         }
 
@@ -466,10 +467,13 @@ public sealed class CustomersController(
         {
             AgencyId = agencyId, UserId = actorId, UserDisplayName = actorName,
             EntityType = nameof(Customer), EntityId = id, PolicyId = Guid.Empty,
-            Action = AuditAction.Deleted, Description = $"حذف فیزیکی مشتری بدون سابقه: {name}",
+            Action = AuditAction.Deleted, Description = $"حذف مشتری بدون سابقه: {name}",
             OccurredAt = deletedAt, IpAddress = CurrentRequestContext.IpAddress,
         });
-        dbContext.Customers.Remove(customer);
+        // Rule 7: the row stays, flagged — every read path's global query filter hides it from here
+        // on. Customer is not IAuditableEntity, so the explicit row above is its only audit record.
+        customer.IsDeleted = true;
+        customer.DeletedAt = deletedAt;
         await dbContext.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return NoContent();

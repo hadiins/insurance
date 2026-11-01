@@ -1,7 +1,9 @@
 namespace Aqsat.Api.Contracts;
 
 /// <summary>Operator-facing view of one portal invitation (docs/CUSTOMER-PORTAL-SPEC.md §3). Stage
-/// is the verification-chain stage — null/Empty for a plain inquiry-fee link that has not paid yet.</summary>
+/// is the verification-chain stage — null/Empty for a plain customer-file link. A plain link is
+/// settled at zero from creation since owner decision 2026-10-13, change 1: it carries status,
+/// never an inquiry fee.</summary>
 public sealed record PortalInvitationDto(
     Guid Id, Guid CustomerId, string Token, DateTimeOffset CreatedAtUtc, DateTimeOffset ExpiresAtUtc,
     string Status, decimal InquiryFeeToman, bool SmsSent, string? Stage = null);
@@ -18,7 +20,8 @@ public sealed record CustomerCreditReportDto(
 public sealed record CreatePortalInvitationRequest(Guid CustomerId);
 
 /// <summary>The PUBLIC, unauthenticated view of an invitation — deliberately minimal: customer's
-/// display name, the fee, status and expiry. No national ID, no agency internals, no token echo
+/// display name, the fee (zero since owner decision 2026-10-13, change 1 — nothing is collected
+/// through the platform), status and expiry. No national ID, no agency internals, no token echo
 /// beyond what the caller already holds. For a policy-verification link, Stage plus the
 /// stage-gated extras (contract text, installment schedule, down-payment amount) are filled in —
 /// the contract and installments only appear once the agency has approved, so the customer cannot
@@ -42,6 +45,10 @@ public sealed record PublicPortalPayResultDto(
 /// <summary>POST /api/portal/{token}/approve-contract result.</summary>
 public sealed record PublicPortalStageResultDto(string Stage);
 
+/// <summary>POST /api/policies/{policyId:guid}/verification/down-payment/paid-on request —
+/// postpones the advance-payment receipt date after the down payment has already been settled.</summary>
+public sealed record PostponeDownPaymentPaidOnRequest(DateOnly PaidOn);
+
 /// <summary>The operator-side view of one policy's verification chain (wizard step 3.5). Null
 /// invitation fields mean no chain was ever started for the policy.</summary>
 public sealed record PolicyVerificationDto(
@@ -55,7 +62,12 @@ public sealed record PolicyVerificationDto(
     /// 15/17, owner decision 2026-09-21).</summary>
     bool ExternalInquiryNotApplicable = false,
     /// <summary>The Persian reason behind ExternalInquiryNotApplicable — shown verbatim.</summary>
-    string? ExternalInquiryNotApplicableReason = null);
+    string? ExternalInquiryNotApplicableReason = null,
+    /// <summary>True when the chain started by REUSING a ≤30-day-old report instead of firing a
+    /// new inquiry (no credit spent, no api.ir call). The UI's «بازیافت» notice keys off THIS —
+    /// never off a zero fee, which since owner decision 2026-10-13 change 1 is the norm for every
+    /// credit-funded chain (rules 15/17).</summary>
+    bool ReusedPreviousReport = false);
 
 /// <summary>Structured api.ir credit data (UnpaidCheque + ActiveLoans). Every field nullable —
 /// RawSuccess=false means sandboxed or failed and the UI must say so, not render zeros as

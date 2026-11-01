@@ -22,6 +22,7 @@ const PLATE_TYPES: { code: number; label: string; border: string; letters: strin
   { code: 6, label: "معلولین و جانبازان", border: "border-blue-500", letters: ["ژ"] },
   { code: 7, label: "تشریفات / دیپلمات", border: "border-blue-500", letters: ["D", "S"] },
   { code: 8, label: "تجاری / منطقهٔ آزاد", border: "border-emerald-500", letters: null },
+  { code: 9, label: "موتورسیکلت", border: "border-purple-500", letters: null },
 ];
 
 const NORMAL_LETTERS = [
@@ -54,15 +55,37 @@ export function PlateField({
   const allowedLetters = lettersFor(value.plateType);
 
   function setPlateType(code: number) {
+    const isMoto = code === 9;
     const allowed = lettersFor(code);
     onChange({
       ...value,
       plateType: code,
-      letter: allowed.includes(value.letter) ? value.letter : "",
+      letter: isMoto ? "" : (allowed.includes(value.letter) ? value.letter : ""),
+      iranCode: isMoto ? "" : value.iranCode,
     });
   }
 
-  const plateInputs = (
+  const motorcycle = value.plateType === 9;
+
+  const plateInputs = motorcycle ? (
+    <>
+      <input
+        value={fa(value.twoDigit)}
+        onChange={(e) => {
+          const digits = onlyDigits(e.target.value, 3);
+          onChange({ ...value, twoDigit: digits });
+        }}
+        placeholder="۱۲۳"
+        className={`w-16 rounded-(--r) border-2 ${type.border} bg-(--fld) px-2 py-2 text-center text-[14px] tabular-nums text-(--ice) outline-none`}
+      />
+      <input
+        value={fa(value.threeDigit)}
+        onChange={(e) => onChange({ ...value, threeDigit: onlyDigits(e.target.value, 5) })}
+        placeholder="۴۵۶۷۸"
+        className={`w-20 rounded-(--r) border-2 ${type.border} bg-(--fld) px-2 py-2 text-center text-[14px] tabular-nums text-(--ice) outline-none`}
+      />
+    </>
+  ) : (
     <>
       <input
         value={fa(value.twoDigit)}
@@ -163,5 +186,9 @@ export function PlateField({
 }
 
 export function isPlateFilled(v: PlateParts): boolean {
+  // Motorcycle plates are letter-less: 3 + 5 digits, so only two structured fields are required.
+  if (v.plateType === 9) {
+    return Boolean(v.twoDigit && v.threeDigit);
+  }
   return Boolean(v.twoDigit && v.letter && v.threeDigit && v.iranCode);
 }

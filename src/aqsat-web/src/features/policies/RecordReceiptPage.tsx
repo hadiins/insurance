@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
-import { toJalaliDisplay } from "../../lib/jalali";
+import { toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { MoneyInput } from "../../components/MoneyInput";
 import { EmptyState } from "../../components/EmptyState";
@@ -263,7 +263,7 @@ function DownPaymentBox({
   cashBoxes: CashBoxDto[];
   bankAccounts: BankAccountDto[];
 }) {
-  const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10));
+  const [paidOn, setPaidOn] = useState(todayIsoLocal());
   const [methodType, setMethodType] = useState<MethodType>("Cash");
   const [cashBoxId, setCashBoxId] = useState("");
   const [bankAccountId, setBankAccountId] = useState("");
@@ -358,7 +358,7 @@ function FullPaymentBox({
   cashBoxes: CashBoxDto[];
   bankAccounts: BankAccountDto[];
 }) {
-  const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10));
+  const [paidOn, setPaidOn] = useState(todayIsoLocal());
   const [amountText, setAmountText] = useState(String(Math.round(amount)));
   const [methodType, setMethodType] = useState<MethodType>("Cash");
   const [cashBoxId, setCashBoxId] = useState("");

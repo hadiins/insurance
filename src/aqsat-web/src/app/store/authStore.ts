@@ -1,7 +1,19 @@
 import { create } from "zustand";
 import { api, ApiError, getActiveOrgId, getToken, setActiveOrgId, setToken } from "../../lib/api";
 import { clearPersistedWorkspace } from "../../lib/sessionStorage";
+import { emitDataChanged } from "../../lib/dataEvents";
+import { queryClient } from "../../lib/queryClient";
 import { clearSessionIdentity, isSessionExpiredResume, lastLoginMobile, rememberSession } from "../../lib/sessionExpiry";
+import { useTabsStore } from "./tabsStore";
+
+/** Ends the current workspace: the persisted tab list and drafts, the **in-memory** tabs store (a
+ * logout does not reload the page, so without this the next user would land inside the previous
+ * user's open records) and every cached server payload. */
+function resetWorkspace(): void {
+  clearPersistedWorkspace();
+  useTabsStore.getState().reset();
+  queryClient.clear();
+}
 
 export interface OrganizationMembership {
   organizationId: string;
@@ -46,7 +58,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // B12 — an expired session deliberately left the workspace in place for its owner to resume;
     // a DIFFERENT mobile logging in instead must never inherit those tabs and drafts.
     if (isSessionExpiredResume() && lastLoginMobile() !== mobile) {
-      clearPersistedWorkspace();
+      resetWorkspace();
     }
     rememberSession(mobile, response.expiresInMinutes);
     setToken(response.token);
@@ -56,7 +68,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: () => {
     setToken(null);
     setActiveOrgId(null);
-    clearPersistedWorkspace();
+    resetWorkspace();
     clearSessionIdentity();
     set({ user: null, status: "ready", error: null });
   },
@@ -87,6 +99,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   switchOrganization: async (organizationId) => {
     setActiveOrgId(organizationId);
+    // Everything on screen belongs to the agency we just left: drop the tab workspace and the
+    // cached server state, then tell the still-mounted pages to refetch under the new
+    // X-Organization-Id (most pages load once on mount, so without this they keep old rows).
+    resetWorkspace();
+    emitDataChanged();
     await get().loadMe();
   },
 }));

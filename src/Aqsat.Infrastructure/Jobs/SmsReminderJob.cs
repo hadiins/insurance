@@ -1,4 +1,4 @@
-﻿using Aqsat.Application.Common;
+using Aqsat.Application.Common;
 using Aqsat.Application.Sms;
 using Aqsat.Domain;
 using Aqsat.Domain.Enums;
@@ -73,6 +73,7 @@ public sealed class SmsReminderJob(
             var candidates = await dbContext.Installments
                 .AsNoTracking()
                 .Where(i => i.Status != InstallmentStatus.Settled
+                            && i.Policy.Status != PolicyStatus.Cancelled
                             && i.DueDate <= latestRelevantDue)
                 .Select(i => new
                 {
@@ -125,21 +126,13 @@ public sealed class SmsReminderJob(
                 // already-passed offset that was never sent is sent now, as a single catch-up.
                 // Cost stays bounded: idempotency is still keyed on (installment, offset), so each
                 // missed reminder costs at most one catch-up SMS and can never repeat.
-                var offset = daysUntilDue;
-                if (!offsets.Contains(offset))
-                {
-                    var missed = offsets
-                        .Where(o => o > daysUntilDue && !sentOffsets.Contains(o))
-                        .DefaultIfEmpty()
-                        .Min();
-                    if (missed == 0)
-                    {
-                        continue;
-                    }
-
-                    offset = missed;
-                }
-                else if (sentOffsets.Contains(offset))
+                // Selection lives in ReminderOffsetSelector (same file) so "nothing to send" is
+                // `null` and can never collide with a REAL offset again: `0` is a configured offset
+                // (the default "7,3,0" reminds ON the due date), so the old
+                // `DefaultIfEmpty().Min()` + `if (missed == 0) continue;` silently dropped the
+                // due-date reminder whenever that day was missed.
+                var offset = ReminderOffsetSelector.SelectReminderOffset(daysUntilDue, offsets, sentOffsets);
+                if (offset is null)
                 {
                     continue;
                 }
@@ -181,7 +174,7 @@ public sealed class SmsReminderJob(
                     InstallmentId = installment.Id,
                     RecipientType = ReminderRecipientType.Customer,
                     Mobile = mobile,
-                    OffsetDays = offset,
+                    OffsetDays = offset.Value,
                     TemplateKey = InstallmentReminderTemplate.Key,
                     Channel = ReminderChannel.Sms,
                     Status = sent ? ReminderSendStatus.Sent : ReminderSendStatus.Failed,
@@ -256,5 +249,41 @@ public static class InstallmentReminderTemplate
         return body.Contains("{PaymentLink}")
             ? body.Replace("{PaymentLink}", paymentLink)
             : $"{body}\nپرداخت آنلاین: {paymentLink}";
+    }
+}
+
+/// <summary>
+/// Pure offset selection for <see cref="SmsReminderJob"/> (extracted so it is unit-testable and so
+/// "nothing to send" has an unambiguous representation). The bug this replaces: the selector used
+/// <c>DefaultIfEmpty().Min()</c> and then treated <c>0</c> as "nothing missed" — but <c>0</c> is a
+/// real configured offset (the default <c>"7,3,0"</c> reminds ON the due date), so a missed
+/// due-date reminder, and the all-offsets-missed catch-up, were skipped forever.
+/// </summary>
+public static class ReminderOffsetSelector
+{
+    /// <summary>
+    /// The offset to send today, or <c>null</c> when this installment has nothing due:
+    /// <list type="bullet">
+    /// <item>today exactly matches a configured offset and it was not sent yet → that offset;</item>
+    /// <item>today matches a configured offset that WAS sent → null (idempotent, no second SMS);</item>
+    /// <item>today is past a configured offset → the smallest already-passed offset never sent
+    /// (a single catch-up; <c>0</c> included, which is the due-date reminder);</item>
+    /// <item>today is before every configured offset → null (nothing is due yet).</item>
+    /// </list>
+    /// </summary>
+    public static int? SelectReminderOffset(
+        int daysUntilDue, IReadOnlyCollection<int> offsets, IReadOnlySet<int> sentOffsets)
+    {
+        if (offsets.Contains(daysUntilDue))
+        {
+            return sentOffsets.Contains(daysUntilDue) ? null : daysUntilDue;
+        }
+
+        // `Select(o => (int?)o)` is what makes an empty sequence yield null instead of 0 — the
+        // whole point of this extraction.
+        return offsets
+            .Where(o => o > daysUntilDue && !sentOffsets.Contains(o))
+            .Select(o => (int?)o)
+            .Min();
     }
 }

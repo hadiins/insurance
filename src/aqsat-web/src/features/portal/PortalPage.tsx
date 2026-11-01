@@ -6,9 +6,12 @@ import { toJalaliDateTimeDisplay, toJalaliDisplay } from "../../lib/jalali";
 /// The PUBLIC customer portal (docs/CUSTOMER-PORTAL-SPEC.md §3) — standalone like /owner-setup,
 /// mounted before any auth check in App.tsx; the 43-char token in the URL is the credential.
 /// For a policy-verification link the page is the customer's half of the staged chain
-/// (owner decision 2026-09-01): pay the inquiry fee → wait for the agency's decision → read the
-/// contract and installment schedule, accept → pay the down payment. Each pay button opens a
-/// simulated gateway screen first (the user-confirmed Mock semantics); only its confirm click
+/// (owner decision 2026-09-01, funding reworked by 2026-10-13 change 1): watch the inquiry's
+/// status → wait for the agency's decision → read the contract and installment schedule, accept →
+/// pay the down payment. The customer never pays an inquiry fee through the platform — the
+/// agency's verification credit funds the inquiry and a new link is settled at zero from creation
+/// (legacy links minted earlier still show their payable fee until they expire). Pay buttons open
+/// a simulated gateway screen first (the user-confirmed Mock semantics); only its confirm click
 /// hits the POST endpoint.
 interface PortalInstallmentDto {
   seqNo: number;
@@ -172,7 +175,7 @@ export function PortalPage() {
       <div className="w-full max-w-md rounded-(--r-lg) border border-(--edge) bg-(--pane) p-6">
         <h1 className="mb-1 text-xl font-extrabold text-(--ice)">پورتال مشتری</h1>
         <div className="mb-4.5 text-[12.5px] text-(--ice-3)">
-          {isPolicyLink ? "بیمه‌نامهٔ اقساطی — تکمیل مراحل" : "پرداخت کارمزد استعلام بیمه"}
+          {isPolicyLink ? "بیمه‌نامهٔ اقساطی — تکمیل مراحل" : "استعلام اعتبار بیمه"}
         </div>
 
         {error && (
@@ -217,12 +220,16 @@ export function PortalPage() {
               <div className="mb-1 text-[10.5px] tracking-[0.16em] text-(--ice-3)">مشتری</div>
               <div className="text-[14px] font-semibold text-(--ice)">{info.customerDisplayName}</div>
             </div>
-            <div className="mb-4.5 flex items-baseline justify-between rounded-(--r) bg-(--fld) px-3 py-2.5">
-              <span className="text-[12.5px] text-(--ice-3)">کارمزد استعلام</span>
-              <span className="text-[15px] font-bold tabular-nums text-(--ice)">
-                {money(info.feeToman)} <span className="text-[11.5px] font-normal text-(--ice-3)">تومان</span>
-              </span>
-            </div>
+            {/* Only legacy links (minted before owner decision 2026-10-13 change 1) still carry a
+                payable fee — new links are settled at zero and hide this row entirely. */}
+            {info.feeToman > 0 && (
+              <div className="mb-4.5 flex items-baseline justify-between rounded-(--r) bg-(--fld) px-3 py-2.5">
+                <span className="text-[12.5px] text-(--ice-3)">کارمزد استعلام</span>
+                <span className="text-[15px] font-bold tabular-nums text-(--ice)">
+                  {money(info.feeToman)} <span className="text-[11.5px] font-normal text-(--ice-3)">تومان</span>
+                </span>
+              </div>
+            )}
             <div className="mb-4.5 text-[11.5px] text-(--ice-3)">
               اعتبار لینک تا {fa(toJalaliDateTimeDisplay(info.expiresAtUtc))}
             </div>
@@ -243,11 +250,21 @@ export function PortalPage() {
               </div>
             ) : info.status === "Paid" && isPolicyLink ? (
               <StageNotice stage={stage} onPayDownPayment={() => setPhase("downGateway")} />
+            ) : info.status === "Paid" ? (
+              // A standalone link is settled at zero from creation (owner decision 2026-10-13,
+              // change 1): the inquiry already ran on the agency's credit — there is nothing for
+              // the customer to pay, so this page only carries status and the SMS carries results.
+              <div className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-3 text-[12.5px] leading-relaxed text-(--ice-2)">
+                استعلام اعتباری شما توسط نمایندگی انجام شده یا در حال انجام است و پروندهٔ شما در حال بررسی
+                نمایندگی است. نتیجه از طریق پیامک اطلاع داده میشود؛ برای پیگیری همین صفحه را باز نگه دارید.
+              </div>
             ) : info.status === "Expired" ? (
               <div className="text-[13.5px] leading-relaxed text-(--ember)">
                 اعتبار این لینک به پایان رسیده است. لطفاً با نمایندگی خود تماس بگیرید.
               </div>
             ) : (
+              // Pending only ever reaches here on a legacy link minted before owner decision
+              // 2026-10-13 change 1 — new links are Paid at creation and never offer a fee button.
               <button type="button" onClick={() => setPhase("feeGateway")} className={PRIMARY_BTN}>
                 پرداخت کارمزد
               </button>

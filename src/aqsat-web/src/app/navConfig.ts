@@ -241,4 +241,3 @@ export const NAV: NavGroup[] = [
   },
 ];
 
-export const MENU = NAV.flatMap((g) => g.items);

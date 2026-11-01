@@ -55,6 +55,8 @@ interface PortalInvitationDto {
   status: "Pending" | "Paid" | "Expired";
   inquiryFeeToman: number;
   token: string;
+  /** backend: PortalInvitationDto.SmsSent — whether the link was actually texted to the customer */
+  smsSent: boolean;
 }
 
 interface CustomerCreditReportDto {
@@ -176,7 +178,8 @@ export function CustomerFilePage() {
       .catch((err) => setCreditReportError(err instanceof ApiError ? err.message : "خطا در بارگذاری گزارش اعتباری"));
   }
 
-  /// Retry only re-fires a paid-but-failed standalone inquiry — no second fee is ever charged.
+  /// Retry only re-fires a failed standalone inquiry (stage FeePaid) — no second charge and no
+  /// double credit spend ever come from a retry (owner decision 2026-10-13, change 1).
   async function retryStandaloneInquiries(invitationId: string) {
     setRetryBusy(true);
     setCreditReportError(null);
@@ -198,7 +201,9 @@ export function CustomerFilePage() {
         customerId: payload!.customerId,
       });
       setIssueMessage(
-        `لینک پورتال ساخته و برای مشتری پیامک شد:\n${window.location.origin}/portal/${created.token}`,
+        created.smsSent
+          ? `لینک پورتال ساخته و برای مشتری پیامک شد:\n${window.location.origin}/portal/${created.token}`
+          : `لینک پورتال ساخته شد (پیامک ارسال نشد — لینک را دستی به مشتری بدهید):\n${window.location.origin}/portal/${created.token}`,
       );
       loadInvitations();
     } catch (err) {
@@ -445,7 +450,7 @@ export function CustomerFilePage() {
                       </span>
                     ) : (
                       <span className="rounded-full border border-(--amber)/40 bg-(--amber)/10 px-3 py-1 text-[11.5px] font-semibold text-(--amber)">
-                        گزارش تازه نیست (بیش از ۳۰ روز) — در صدور جدید دوباره استعلام و کارمزد لازم است
+                        گزارش تازه نیست (بیش از ۳۰ روز) — در صدور جدید دوباره استعلام و مصرف اعتبار لازم است
                       </span>
                     )}
                   </div>
@@ -454,7 +459,7 @@ export function CustomerFilePage() {
                 <div className="mb-4.5">
                   {creditReport.failedStandaloneInvitationId ? (
                     <div className="rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2.5 text-[12.5px] leading-relaxed text-(--ember)">
-                      کارمزد پرداخت شد اما استعلام ناموفق بود. کارمزد دوباره گرفته نمیشود.
+                      استعلام انجام نشد — با «تلاش مجدد» دوباره اجرا میشود؛ بدون هیچ پرداختی.
                       <button
                         type="button"
                         onClick={() => void retryStandaloneInquiries(creditReport.failedStandaloneInvitationId!)}

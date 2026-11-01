@@ -534,6 +534,16 @@ try
         },
     });
 
+    // An unknown /api path must be a real 404, never the SPA shell. MapFallbackToFile below matches
+    // every non-file GET, so without this a removed/renamed endpoint (or a client on an older
+    // version) would answer 200 + text/html and the frontend's JSON parse would fail with no
+    // diagnosable status. This endpoint is a catch-all too, but its literal "api" segment makes it
+    // more specific than the fallback, while every real controller route (no catch-all, literals
+    // first) is more specific than this one — so controller routes still win.
+    string[] apiVerbs = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+    app.MapMethods("/api/{**rest}", apiVerbs, () =>
+        Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "این آدرس در سامانه وجود ندارد."));
+
     // Serves the SPA's entry point for any non-API GET — a plain static-file server would 404 a
     // hard refresh once Vite's build hashes the asset filenames. No-op if wwwroot is empty (dev,
     // where Vite's own dev server on :5173 handles this instead).

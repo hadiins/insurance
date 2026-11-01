@@ -1,4 +1,4 @@
-﻿using Aqsat.Api.Contracts;
+using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
 using Aqsat.Domain.Enums;
@@ -31,7 +31,9 @@ public sealed class NavBadgesController(AppDbContext dbContext, TimeProvider tim
         // Overdue, not "every open installment": a worklist where most rows are not yet due would
         // show a five-figure badge permanently and stop meaning anything.
         var installmentWorklist = await dbContext.Installments.AsNoTracking()
-            .CountAsync(i => i.Status != InstallmentStatus.Settled && i.SettlementDeadline < today, ct);
+            .CountAsync(i => i.Status != InstallmentStatus.Settled
+                && i.Policy.Status != Aqsat.Domain.Enums.PolicyStatus.Cancelled
+                && i.SettlementDeadline < today, ct);
 
         var cheques = await dbContext.PaymentCheques.AsNoTracking()
             .CountAsync(c => c.Status == CollateralStatus.Held || c.Status == CollateralStatus.AtBank, ct);

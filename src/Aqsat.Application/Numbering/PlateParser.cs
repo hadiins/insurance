@@ -41,6 +41,13 @@ public static class PlateParser
 
     private static readonly Regex Invisible = new("[‌‎‏]", RegexOptions.Compiled);
 
+    // Motorcycle plates are letter-less: 3 + 5 digits ("123-45678", dash or space separated).
+    // Tried before the car shapes — a pure-digit string must never fall into Forward's letter
+    // alternation by accident.
+    private static readonly Regex Motorcycle = new(
+        @"(?<![\d])(?<two>\d{3})[\s\-−–]*?(?<three>\d{5})(?![\d])",
+        RegexOptions.Compiled);
+
     public static PlateParts Parse(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
@@ -81,4 +88,29 @@ public static class PlateParser
     /// differently. Digits are normalized to Latin since the component may forward Persian digits.</summary>
     public static string Compose(string twoDigit, string letter, string threeDigit, string iranCode) =>
         $"{DigitNormalizer.ToLatin(twoDigit)}{letter}{DigitNormalizer.ToLatin(threeDigit)}-{DigitNormalizer.ToLatin(iranCode)}";
+
+    /// <summary>Motorcycle plates are letter-less: 3 + 5 digits composed as "123-45678". The two
+    /// structured fields are reused (TwoDigit = first 3, ThreeDigit = last 5) so no schema change
+    /// is needed — PlateThreeDigit's nvarchar(3) cap must be widened to 5 for this to land.</summary>
+    public static string ComposeMotorcycle(string firstThree, string lastFive) =>
+        $"{DigitNormalizer.ToLatin(firstThree)}-{DigitNormalizer.ToLatin(lastFive)}";
+
+    /// <summary>Tries the motorcycle shape first (no letters at all), then the car shapes — the
+    /// network-risk plate lookup and the import/backfill paths share this order.</summary>
+    public static PlateParts ParseWithMotorcycle(string? raw)
+    {
+        if (!string.IsNullOrWhiteSpace(raw))
+        {
+            var normalized = Invisible.Replace(DigitNormalizer.ToLatin(raw).Trim(), string.Empty);
+            var moto = Motorcycle.Match(normalized);
+            if (moto.Success)
+            {
+                var two = moto.Groups["two"].Value;
+                var three = moto.Groups["three"].Value;
+                return new PlateParts(raw, two, null, three, null, ComposeMotorcycle(two, three), true, null);
+            }
+        }
+
+        return Parse(raw);
+    }
 }

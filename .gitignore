@@ -45,3 +45,6 @@ deploy-ftp*.ps1
 .claude-flow/data/
 .claude-flow/logs/
 .claude-flow/sessions/
+
+# Test-run scratch (TEMP redirect for sandboxed test hosts) - local only
+.tmp-test/

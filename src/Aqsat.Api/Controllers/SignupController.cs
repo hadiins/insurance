@@ -129,6 +129,12 @@ public sealed class SignupController(
             InsurerName = NormalizeOptional(request.InsurerName),
             IsActive = false,
         };
+        // One unit of work: organization + manager + membership + its audit row. Without the
+        // transaction a failure after the organization insert left a pending agency with no manager
+        // (and two concurrent submissions for the same mobile could both pass the check-then-insert),
+        // while the audit row — the record that a signup ever happened — was written outside it.
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(ct);
+
         dbContext.Organizations.Add(agency);
         await dbContext.SaveChangesAsync(ct);
 
@@ -146,6 +152,8 @@ public sealed class SignupController(
         await dbContext.SaveChangesAsync(ct);
 
         WriteSignupAudit(agency, manager);
+
+        await transaction.CommitAsync(ct);
 
         return Created(string.Empty, new AgencySignupResultDto(
             "ثبت‌نام ثبت شد. پس از تأیید مالک سامانه می‌توانید با همین شمارهٔ همراه وارد شوید."));

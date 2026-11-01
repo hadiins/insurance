@@ -1,4 +1,4 @@
-﻿using Aqsat.Api.Contracts;
+using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
 using Aqsat.Application.Countdown;
@@ -32,6 +32,7 @@ public sealed class CountdownController(AppDbContext dbContext, TimeProvider tim
         var rows = await dbContext.Installments
             .AsNoTracking()
             .Where(i => i.Status != InstallmentStatus.Settled
+                && i.Policy.Status != PolicyStatus.Cancelled
                 && i.SettlementDeadline >= windowStart
                 && i.DueDate <= windowEnd)
             .OrderBy(i => i.SettlementDeadline)
@@ -81,7 +82,9 @@ public sealed class CountdownController(AppDbContext dbContext, TimeProvider tim
         var today = IranClock.Today(timeProvider);
 
         var overdue = await dbContext.Installments.AsNoTracking()
-            .CountAsync(i => i.Status != InstallmentStatus.Settled && i.SettlementDeadline < today, ct);
+            .CountAsync(i => i.Status != InstallmentStatus.Settled
+                && i.Policy.Status != PolicyStatus.Cancelled
+                && i.SettlementDeadline < today, ct);
 
         var dueRenewals = await dbContext.RenewalWatches.AsNoTracking()
             .CountAsync(w => w.Status == RenewalWatchStatus.Watching

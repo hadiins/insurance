@@ -50,7 +50,7 @@ public sealed class AgencySessionContextInterceptor : DbConnectionInterceptor, I
     {
         if (command.Connection is { } connection)
         {
-            StampIfChanged(connection);
+            StampIfChanged(connection, command.Transaction);
         }
         return result;
     }
@@ -61,7 +61,7 @@ public sealed class AgencySessionContextInterceptor : DbConnectionInterceptor, I
     {
         if (command.Connection is { } connection)
         {
-            await StampIfChangedAsync(connection, cancellationToken);
+            await StampIfChangedAsync(connection, command.Transaction, cancellationToken);
         }
         return result;
     }
@@ -71,7 +71,7 @@ public sealed class AgencySessionContextInterceptor : DbConnectionInterceptor, I
     {
         if (command.Connection is { } connection)
         {
-            StampIfChanged(connection);
+            StampIfChanged(connection, command.Transaction);
         }
         return result;
     }
@@ -82,7 +82,7 @@ public sealed class AgencySessionContextInterceptor : DbConnectionInterceptor, I
     {
         if (command.Connection is { } connection)
         {
-            await StampIfChangedAsync(connection, cancellationToken);
+            await StampIfChangedAsync(connection, command.Transaction, cancellationToken);
         }
         return result;
     }
@@ -92,7 +92,7 @@ public sealed class AgencySessionContextInterceptor : DbConnectionInterceptor, I
     {
         if (command.Connection is { } connection)
         {
-            StampIfChanged(connection);
+            StampIfChanged(connection, command.Transaction);
         }
         return result;
     }
@@ -103,7 +103,7 @@ public sealed class AgencySessionContextInterceptor : DbConnectionInterceptor, I
     {
         if (command.Connection is { } connection)
         {
-            await StampIfChangedAsync(connection, cancellationToken);
+            await StampIfChangedAsync(connection, command.Transaction, cancellationToken);
         }
         return result;
     }
@@ -149,7 +149,7 @@ public sealed class AgencySessionContextInterceptor : DbConnectionInterceptor, I
         StampedAgency.GetOrCreateValue(connection).Value = current;
     }
 
-    private static void StampIfChanged(DbConnection connection)
+    private static void StampIfChanged(DbConnection connection, DbTransaction? transaction)
     {
         var current = CurrentScope();
         var stamped = StampedAgency.GetOrCreateValue(connection);
@@ -158,12 +158,12 @@ public sealed class AgencySessionContextInterceptor : DbConnectionInterceptor, I
             return;
         }
 
-        using var command = CreateCommand(connection, current);
+        using var command = CreateCommand(connection, current, transaction);
         command.ExecuteNonQuery();
         stamped.Value = current;
     }
 
-    private static async Task StampIfChangedAsync(DbConnection connection, CancellationToken ct)
+    private static async Task StampIfChangedAsync(DbConnection connection, DbTransaction? transaction, CancellationToken ct)
     {
         var current = CurrentScope();
         var stamped = StampedAgency.GetOrCreateValue(connection);
@@ -172,7 +172,7 @@ public sealed class AgencySessionContextInterceptor : DbConnectionInterceptor, I
             return;
         }
 
-        await using var command = CreateCommand(connection, current);
+        await using var command = CreateCommand(connection, current, transaction);
         await command.ExecuteNonQueryAsync(ct);
         stamped.Value = current;
     }
@@ -180,9 +180,21 @@ public sealed class AgencySessionContextInterceptor : DbConnectionInterceptor, I
     private static (Guid? AgencyId, bool HierarchyRead) CurrentScope()
         => (AgencyContext.Current, AgencyContext.HierarchyRead);
 
-    private static DbCommand CreateCommand(DbConnection connection, (Guid? AgencyId, bool HierarchyRead) scope)
+    private static DbCommand CreateCommand(
+        DbConnection connection, (Guid? AgencyId, bool HierarchyRead) scope, DbTransaction? transaction = null)
     {
         var command = connection.CreateCommand();
+
+        // When a command is intercepted while an explicit transaction is pending, the connection's
+        // local transaction requires EVERY command on it to be enlisted — ADO.NET throws
+        // "ExecuteNonQuery requires the command to have a transaction..." otherwise. The stamp is a
+        // write (sp_set_session_context), so it must join the caller's transaction to both avoid that
+        // error and make the scope visible to the statements inside the same transaction.
+        if (transaction is not null)
+        {
+            command.Transaction = transaction;
+        }
+
         command.CommandText = "EXEC sp_set_session_context @key = N'AgencyId', @value = @agencyId; "
                             + "EXEC sp_set_session_context @key = N'AgencyHierarchyRead', @value = @hierarchyRead;";
 

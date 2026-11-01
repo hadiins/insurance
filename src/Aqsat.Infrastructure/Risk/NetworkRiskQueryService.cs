@@ -69,7 +69,7 @@ public sealed class NetworkRiskQueryService(AppDbContext dbContext, IFieldEncryp
         }
         else if (!string.IsNullOrWhiteSpace(plate))
         {
-            var parsed = PlateParser.Parse(plate);
+            var parsed = PlateParser.ParseWithMotorcycle(plate);
             if (!parsed.IsParsed || parsed.Normalized is null)
             {
                 throw new RiskAssessmentException("قالب پلاک شناخته نشد.");

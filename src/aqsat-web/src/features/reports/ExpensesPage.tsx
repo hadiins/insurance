@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useDraftState } from "../shell/useDraftState";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
-import { toJalaliDisplay } from "../../lib/jalali";
+import { toJalaliDisplay, todayIsoLocal, isoLocalDaysAgo } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { MoneyInput } from "../../components/MoneyInput";
 import { EmptyState } from "../../components/EmptyState";
@@ -56,8 +56,8 @@ interface ExpensesReportDto {
 
 type MethodType = "Cash" | "BankTransfer";
 
-const TODAY = new Date().toISOString().slice(0, 10);
-const MONTH_AGO = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+const TODAY = todayIsoLocal();
+const MONTH_AGO = isoLocalDaysAgo(30);
 
 /** «ثبت و گزارش هزینه‌ها» — Stage 7/7: the agency's own operating costs, feeding the P&L as a real
  * third expense line (never a discount, never a derived figure like default write-off). */

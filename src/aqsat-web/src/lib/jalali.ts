@@ -49,6 +49,52 @@ export function todayJalaliParts(): { jy: number; jm: number; jd: number } {
   return toJalaali(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
+/** Persian-digit Jalali date (no time) of an absolute UTC timestamp, in the viewer's local civil
+ * day — for date-only columns fed by a DateTimeOffset (e.g. first-reminder-at). Slicing the ISO
+ * string shows the UTC day, which is the previous day in Tehran for evening events. */
+export function utcTimestampToJalaliDisplay(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return toJalaliDisplay(
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
+  );
+}
+
+/** Local civil "HH:mm" of an absolute UTC timestamp — the presence chip's «تا ۱۴:۰۵». Slicing the
+ * ISO string shows the UTC wall clock, 3:30 behind Tehran. */
+export function localTimeDisplay(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return fa(`${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")}`);
+}
+
+/** Today's **local** civil date as ISO "YYYY-MM-DD" — for every business date default and every
+ * "today" filter. `new Date().toISOString().slice(0, 10)` is the UTC day, which is still YESTERDAY
+ * in Tehran between 00:00 and 03:30: a receipt recorded then would be dated a day early and move
+ * the settlement deadline (and the payment idempotency key) with it. */
+export function todayIsoLocal(): string {
+  const now = new Date();
+  return `${now.getFullYear().toString().padStart(4, "0")}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+/** First day of the current **local** civil month as ISO "YYYY-MM-DD" — the P&L "this month"
+ * range start. Constructing a local-midnight Date and calling toISOString() shifts the day back
+ * for any UTC-positive zone (Tehran): the same UTC-day trap todayIsoLocal exists for. */
+export function monthStartIsoLocal(): string {
+  const now = new Date();
+  return `${now.getFullYear().toString().padStart(4, "0")}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+}
+
+/** `days` days before the local today, same ISO "YYYY-MM-DD" shape — the "last 30 days" report
+ * defaults must move off the local day too, not off the UTC one. */
+export function isoLocalDaysAgo(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return `${d.getFullYear().toString().padStart(4, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 const JALALI_MONTHS = [
   "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
   "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa } from "../../lib/persian";
-import { isoToJalaliText, jalaliTextToIso, toJalaliDisplay } from "../../lib/jalali";
+import { isoToJalaliText, jalaliTextToIso, toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { EmptyState } from "../../components/EmptyState";
 import { TrendUpIcon } from "@phosphor-icons/react";
 
@@ -32,7 +32,7 @@ export function AgencyCommissionRateSettingsPage() {
 
   const [newLineId, setNewLineId] = useState("");
   const [newRatePercent, setNewRatePercent] = useState("");
-  const [newEffectiveFrom, setNewEffectiveFrom] = useState(isoToJalaliText(new Date().toISOString().slice(0, 10)));
+  const [newEffectiveFrom, setNewEffectiveFrom] = useState(isoToJalaliText(todayIsoLocal()));
 
   function reload() {
     api

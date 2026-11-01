@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
+import { todayIsoLocal } from "../../lib/jalali";
+import { ErrorState } from "../../components/ErrorState";
 import { INPUT_CLASS_SM } from "../../components/form";
 
 interface InsuranceLineDto {
@@ -97,15 +99,27 @@ export function MarketersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id]);
 
+  /** One place for a failed background load: the banner at the top of the page is its error state,
+   * so a failed fetch can never leave a section silently empty/stale (CLAUDE.md rule 15). */
+  function fail(fallback: string) {
+    return (err: unknown) => setError(err instanceof ApiError ? err.message : fallback);
+  }
+
   function reload() {
-    api.get<MarketerDto[]>("/marketers").then(setMarketers).catch(() => {});
+    api.get<MarketerDto[]>("/marketers").then(setMarketers).catch(fail("خطا در بارگذاری فهرست بازاریاب‌ها"));
   }
 
   useEffect(() => {
     reload();
-    api.get<InsuranceLineDto[]>("/insurance-lines").then(setLines).catch(() => {});
-    api.get<CashBoxDto[]>("/settings/cash-and-bank/cash-boxes").then(setCashBoxes).catch(() => {});
-    api.get<BankAccountDto[]>("/settings/cash-and-bank/bank-accounts").then(setBankAccounts).catch(() => {});
+    api.get<InsuranceLineDto[]>("/insurance-lines").then(setLines).catch(fail("خطا در بارگذاری رشته‌های بیمه"));
+    api
+      .get<CashBoxDto[]>("/settings/cash-and-bank/cash-boxes")
+      .then(setCashBoxes)
+      .catch(fail("خطا در بارگذاری صندوق‌ها"));
+    api
+      .get<BankAccountDto[]>("/settings/cash-and-bank/bank-accounts")
+      .then(setBankAccounts)
+      .catch(fail("خطا در بارگذاری حساب‌های بانکی"));
   }, []);
 
   useEffect(() => {
@@ -114,8 +128,14 @@ export function MarketersPage() {
       setCommissions(null);
       return;
     }
-    api.get<MarketerRateDto[]>(`/marketers/${selected.id}/rates`).then(setRates).catch(() => {});
-    api.get<CommissionSummaryDto>(`/marketers/${selected.id}/commissions`).then(setCommissions).catch(() => {});
+    api
+      .get<MarketerRateDto[]>(`/marketers/${selected.id}/rates`)
+      .then(setRates)
+      .catch(fail("خطا در بارگذاری نرخ‌های پورسانت"));
+    api
+      .get<CommissionSummaryDto>(`/marketers/${selected.id}/commissions`)
+      .then(setCommissions)
+      .catch(fail("خطا در بارگذاری پورسانت‌ها"));
   }, [selected]);
 
   async function createMarketer() {
@@ -144,10 +164,13 @@ export function MarketersPage() {
       await api.post(`/marketers/${selected.id}/rates`, {
         insuranceLineId: newRateLine,
         ratePercent: Number(newRatePercent),
-        effectiveFrom: new Date().toISOString().slice(0, 10),
+        effectiveFrom: todayIsoLocal(),
       });
       setNewRatePercent("");
-      api.get<MarketerRateDto[]>(`/marketers/${selected.id}/rates`).then(setRates).catch(() => {});
+      api
+        .get<MarketerRateDto[]>(`/marketers/${selected.id}/rates`)
+        .then(setRates)
+        .catch(fail("خطا در بارگذاری نرخ‌های پورسانت"));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "ثبت نرخ ناموفق بود.");
     }
@@ -204,7 +227,10 @@ export function MarketersPage() {
         cashBoxId: payMethod === "Cash" ? payCashBoxId : null,
         bankAccountId: payMethod === "BankTransfer" ? payBankAccountId : null,
       });
-      api.get<CommissionSummaryDto>(`/marketers/${selected.id}/commissions`).then(setCommissions).catch(() => {});
+      api
+        .get<CommissionSummaryDto>(`/marketers/${selected.id}/commissions`)
+        .then(setCommissions)
+        .catch(fail("خطا در بارگذاری پورسانت‌ها"));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "پرداخت پورسانت ناموفق بود.");
     }
@@ -249,7 +275,13 @@ export function MarketersPage() {
             افزودن بازاریاب
           </button>
 
-          {marketers === null ? (
+          {marketers === null && error ? (
+            <ErrorState
+              title="بارگذاری فهرست بازاریاب‌ها ناموفق بود"
+              description="ارتباط با سرور برقرار نشد یا درخواست رد شد. یک‌بار دیگر تلاش کنید."
+              onRetry={reload}
+            />
+          ) : marketers === null ? (
             <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>
           ) : marketers.length === 0 ? (
             <div className="text-[12.5px] text-(--ice-3)">هیچ بازاریابی ثبت نشده.</div>

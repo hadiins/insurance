@@ -42,11 +42,25 @@ public static class DependencyInjection
 
         services.AddSingleton(TimeProvider.System);
 
-        services.AddDbContext<AppDbContext>((sp, options) => options
-            .UseSqlServer(configuration.GetConnectionString("Default"))
-            .AddInterceptors(
-                sp.GetRequiredService<AgencySessionContextInterceptor>(),
-                sp.GetRequiredService<EfCommandDurationInterceptor>()));
+        services.AddDbContext<AppDbContext>((sp, options) =>
+        {
+            var commandTimeout = configuration.GetValue<int?>("Aqsat:CommandTimeoutSeconds");
+            options.UseSqlServer(configuration.GetConnectionString("Default"), sql =>
+                {
+                    // Optional ops knob (unset in production → EF's 30s default). The test host runs
+                    // the full 600-test suite against one shared database on a memory-starved
+                    // machine, where the heaviest report endpoints can outlive 30s purely from
+                    // buffer-pool pressure — the same queries pass in isolation. Development's
+                    // appsettings raises it to 90s.
+                    if (commandTimeout is > 0)
+                    {
+                        sql.CommandTimeout(commandTimeout);
+                    }
+                })
+                .AddInterceptors(
+                    sp.GetRequiredService<AgencySessionContextInterceptor>(),
+                    sp.GetRequiredService<EfCommandDurationInterceptor>());
+        });
 
         // Platform-owner monitoring pipeline: the aggregator and EF command stats are process-wide
         // singletons (they outlive any request); the security event writer is scoped because it
@@ -171,6 +185,7 @@ public static class DependencyInjection
         services.AddScoped<Aqsat.Infrastructure.Customers.CustomerCreationService>();
         services.AddScoped<Aqsat.Infrastructure.Risk.RiskFeatureCalculator>();
         services.AddScoped<Aqsat.Infrastructure.Risk.RiskAssessmentService>();
+        services.AddScoped<Aqsat.Infrastructure.Risk.RiskIssuanceGateService>();
         services.AddScoped<Aqsat.Infrastructure.Risk.RiskQueryService>();
         services.AddScoped<Aqsat.Infrastructure.Risk.NetworkRiskQueryService>();
         services.AddScoped<Aqsat.Infrastructure.Risk.RiskReviewService>();

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, getToken, getActiveOrgId } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
-import { toJalaliDisplay } from "../../lib/jalali";
+import { toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { MetricCard } from "../../components/MetricCard";
 import { EmptyState } from "../../components/EmptyState";
 import { Td, Th, Tr } from "../../components/Table";
@@ -57,7 +57,7 @@ export function AgingReportPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `aging-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    link.download = `aging-${todayIsoLocal()}.xlsx`;
     link.click();
     URL.revokeObjectURL(url);
   }

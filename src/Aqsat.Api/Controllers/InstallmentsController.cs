@@ -1,5 +1,6 @@
-﻿using Aqsat.Api.Contracts;
+using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
+using Aqsat.Application.Commission;
 using Aqsat.Application.Common;
 using Aqsat.Application.Countdown;
 using Aqsat.Application.Schedule;
@@ -27,7 +28,6 @@ namespace Aqsat.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/installments")]
-[Authorize(Policy = Permissions.PolicyWrite)]
 public sealed class InstallmentsController(AppDbContext dbContext, IHolidayChecker holidayChecker, TimeProvider timeProvider) : ControllerBase
 {
     private const int WorklistPageSize = 300;
@@ -63,6 +63,19 @@ public sealed class InstallmentsController(AppDbContext dbContext, IHolidayCheck
             return ValidationProblem($"فیلتر «{filter}» شناخته‌شده نیست.");
         }
 
+        // An unparseable status/urgency must be an error, never a silently unfiltered list — a
+        // caller that sent «Criticalx» would otherwise read the full result as "the filter matched
+        // everything" (CLAUDE.md rule 15), which is the exact opposite of what it asked for.
+        if (!string.IsNullOrWhiteSpace(status) && !Enum.TryParse<InstallmentStatus>(status, ignoreCase: true, out _))
+        {
+            return ValidationProblem($"وضعیت «{status}» شناخته‌شده نیست.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(urgency) && !Enum.TryParse<CountdownUrgency>(urgency, ignoreCase: true, out _))
+        {
+            return ValidationProblem($"فوریت «{urgency}» شناخته‌شده نیست.");
+        }
+
         var classified = await ClassifyAsync(overdueOnly, status, urgency, from, to, search, normalizedFilter, today, ct);
 
         var page = classified.Take(WorklistPageSize).ToList();
@@ -82,7 +95,7 @@ public sealed class InstallmentsController(AppDbContext dbContext, IHolidayCheck
         var today = IranClock.Today(timeProvider);
 
         var rows = await dbContext.Installments.AsNoTracking()
-            .Where(i => i.Status != InstallmentStatus.Settled)
+            .Where(i => i.Status != InstallmentStatus.Settled && i.Policy.Status != PolicyStatus.Cancelled)
             .Select(i => new { i.DueDate, i.SettlementDeadline, i.Amount, i.PaidAmount })
             .ToListAsync(ct);
 
@@ -109,9 +122,12 @@ public sealed class InstallmentsController(AppDbContext dbContext, IHolidayCheck
 
     /// <summary>The same rows the list shows, as xlsx. Deliberately identical predicates (both go
     /// through <see cref="ClassifyAsync"/>) — an export that disagreed with the screen would be
-    /// worse than no export. Marketers have no export at all; this endpoint sits behind
-    /// <see cref="Permissions.PolicyWrite"/>, which they do not hold.</summary>
+    /// worse than no export. Marketers have no export at all; this endpoint requires
+    /// <see cref="Permissions.PolicyRead"/> (the same rows the list already shows), which the
+    /// marketer role does not hold. A read-only staff role can therefore export what it can list,
+    /// which is the intended semantics — the marketer boundary is the role, not the verb.</summary>
     [HttpGet("export")]
+    [Authorize(Policy = Permissions.PolicyRead)]
     public async Task<IActionResult> Export(
         [FromQuery] bool? overdueOnly, [FromQuery] string? status, [FromQuery] string? urgency,
         [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? search,
@@ -120,6 +136,16 @@ public sealed class InstallmentsController(AppDbContext dbContext, IHolidayCheck
         if (!TryNormalizeFilter(filter, out var normalizedFilter))
         {
             return ValidationProblem($"فیلتر «{filter}» شناخته‌شده نیست.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(status) && !Enum.TryParse<InstallmentStatus>(status, ignoreCase: true, out _))
+        {
+            return ValidationProblem($"وضعیت «{status}» شناخته‌شده نیست.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(urgency) && !Enum.TryParse<CountdownUrgency>(urgency, ignoreCase: true, out _))
+        {
+            return ValidationProblem($"فوریت «{urgency}» شناخته‌شده نیست.");
         }
 
         var today = IranClock.Today(timeProvider);
@@ -173,6 +199,7 @@ public sealed class InstallmentsController(AppDbContext dbContext, IHolidayCheck
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult<InstallmentDetailDto>> Update(Guid id, UpdateInstallmentRequest request, CancellationToken ct)
     {
         if (request.Amount is null && request.DueDate is null)
@@ -241,18 +268,16 @@ public sealed class InstallmentsController(AppDbContext dbContext, IHolidayCheck
 
         installment.IsManuallyEdited = true;
 
-        // Forward-compatible with Task 13: recalculates this installment's commission slice if one
-        // already exists. Nothing generates CommissionEntry rows yet in this pass, so today this
-        // simply finds none and is a no-op.
+        // CLAUDE.md Money rules — an amount edit moves every proportional slice, not just its own:
+        // shares are proportional to amount and the LAST installment carries the rounding
+        // remainder, so the only way to keep the guard
+        // (downShare + Σ instShare == totalCommission) to the rial is a full re-derivation from
+        // the policy's current installment amounts. Previously this path rewrote one slice with a
+        // different formula and left the sibling slices untouched — raising one installment by
+        // 1,000,000 on a 535,000 toman commission ledger silently overpaid the marketer by 100,000.
         if (request.Amount is not null)
         {
-            var commissionEntry = await dbContext.CommissionEntries.FirstOrDefaultAsync(c => c.InstallmentId == id, ct);
-            if (commissionEntry is not null)
-            {
-                var policy = await dbContext.Policies.AsNoTracking().FirstAsync(p => p.Id == installment.PolicyId, ct);
-                commissionEntry.BasePortion = policy.NetPremium * (installment.Amount / policy.TotalReceivable);
-                commissionEntry.Amount = commissionEntry.BasePortion * commissionEntry.RatePercent / 100m;
-            }
+            await RecalculateCommissionSlicesAsync(installment, ct);
         }
 
         await dbContext.SaveChangesAsync(ct);
@@ -262,11 +287,131 @@ public sealed class InstallmentsController(AppDbContext dbContext, IHolidayCheck
             installment.Amount, installment.PaidAmount, installment.Status.ToString(), installment.IsManuallyEdited));
     }
 
+    /// <summary>
+    /// Re-derives both commission ledgers of the policy from its CURRENT installment amounts — the
+    /// CLAUDE.md guard «downShare + Σ instShare == totalCommission» to the rial only survives a full
+    /// re-derivation (see the call site). Statuses are preserved; the one exception is the
+    /// installment this edit just settled: its now-eligible slices become Payable immediately,
+    /// exactly the transition <see cref="PaymentsController"/> performs for a recorded payment.
+    /// Slices that do not exist yet are never created here — generation stays the issuance path's
+    /// job.
+    /// </summary>
+    private async Task RecalculateCommissionSlicesAsync(Installment edited, CancellationToken ct)
+    {
+        var policy = await dbContext.Policies.AsNoTracking().FirstAsync(p => p.Id == edited.PolicyId, ct);
+        var installments = await dbContext.Installments
+            .Where(i => i.PolicyId == policy.Id)
+            .OrderBy(i => i.SeqNo)
+            .ToListAsync(ct);
+        if (installments.Count == 0 || policy.TotalReceivable <= 0)
+        {
+            // Nothing to prorate against (a zero-value policy can only come from bad data); the
+            // slices are left exactly as they are rather than dividing by zero.
+            return;
+        }
+
+        var amounts = installments.Select(i => (i.Id, i.Amount)).ToList();
+        var settledNow = edited.Status == InstallmentStatus.Settled ? edited.Id : (Guid?)null;
+        var occurredAt = timeProvider.GetUtcNow();
+
+        var marketerEntries = await dbContext.CommissionEntries
+            .Where(c => c.PolicyId == policy.Id)
+            .ToListAsync(ct);
+        if (marketerEntries.Count > 0 && policy.MarketerRatePercent is { } marketerRate)
+        {
+            var slices = CommissionGenerator.Generate(
+                policy.NetPremium, marketerRate, policy.TotalReceivable, policy.DownPayment, amounts);
+            // Paid entries are settled payout history — their recorded Amount is never rewritten
+            // (rate locked at issuance, no clawback). The redistribution lands on unpaid slices
+            // only; the drift between what a paid slice WAS paid and what the re-derivation would
+            // now give it is absorbed by the LAST unpaid slice, so the guard
+            // (downShare + Σ instShare == totalCommission) still holds to the rial.
+            decimal paidDrift = 0m;
+            CommissionEntry? lastUnpaidEntry = null;
+            foreach (var slice in slices)
+            {
+                var entry = marketerEntries.FirstOrDefault(e => e.InstallmentId == slice.InstallmentId);
+                if (entry is null)
+                {
+                    continue;
+                }
+
+                if (entry.Status == CommissionStatus.Paid)
+                {
+                    paidDrift += slice.Amount - entry.Amount;
+                    continue;
+                }
+
+                entry.BasePortion = slice.BasePortion;
+                entry.Amount = slice.Amount;
+                if (settledNow is not null && slice.InstallmentId == settledNow
+                    && entry.Status == CommissionStatus.Pending)
+                {
+                    entry.Status = CommissionStatus.Payable;
+                    entry.EligibleAt = occurredAt;
+                }
+                lastUnpaidEntry = entry;
+            }
+
+            if (paidDrift != 0m && lastUnpaidEntry is not null)
+            {
+                lastUnpaidEntry.Amount += paidDrift;
+            }
+        }
+
+        // The agency's own ledger uses its own locked rate; the single "full policy" slice of a
+        // non-installment policy is not part of the per-installment arithmetic and is left alone.
+        var agencyEntries = await dbContext.AgencyCommissionEntries
+            .Where(c => c.PolicyId == policy.Id && !c.IsFullPolicySlice)
+            .ToListAsync(ct);
+        if (agencyEntries.Count > 0 && policy.AgencyCommissionPercent is { } agencyRate)
+        {
+            var slices = CommissionGenerator.Generate(
+                policy.NetPremium, agencyRate, policy.TotalReceivable, policy.DownPayment, amounts);
+            // Same paid-slice freeze as the marketer ledger above — payout history is immutable.
+            decimal paidDrift = 0m;
+            AgencyCommissionEntry? lastUnpaidEntry = null;
+            foreach (var slice in slices)
+            {
+                var entry = agencyEntries.FirstOrDefault(e => e.InstallmentId == slice.InstallmentId);
+                if (entry is null)
+                {
+                    continue;
+                }
+
+                if (entry.Status == CommissionStatus.Paid)
+                {
+                    paidDrift += slice.Amount - entry.Amount;
+                    continue;
+                }
+
+                entry.BasePortion = slice.BasePortion;
+                entry.Amount = slice.Amount;
+                if (settledNow is not null && slice.InstallmentId == settledNow
+                    && entry.Status == CommissionStatus.Pending)
+                {
+                    entry.Status = CommissionStatus.Payable;
+                    entry.EligibleAt = occurredAt;
+                }
+                lastUnpaidEntry = entry;
+            }
+
+            if (paidDrift != 0m && lastUnpaidEntry is not null)
+            {
+                lastUnpaidEntry.Amount += paidDrift;
+            }
+        }
+    }
+
     /// <summary>Every unsettled installment — the base set for both the list and the chip counts.
     /// Never the whole table: an installment is open until fully settled, so a settled one is
-    /// history, not work.</summary>
+    /// history, not work. Policies the agency rejected are excluded: rejection cancels the policy
+    /// (its pending commission slices are forfeited) and nothing is collectible from it, so keeping
+    /// its rows here would inflate the owed total and let a later payment allocate onto a cancelled
+    /// policy — CLAUDE.md's "unsettled ones never activate" rule.</summary>
     private IQueryable<Installment> UnsettledQuery() =>
-        dbContext.Installments.AsNoTracking().Where(i => i.Status != InstallmentStatus.Settled);
+        dbContext.Installments.AsNoTracking()
+            .Where(i => i.Status != InstallmentStatus.Settled && i.Policy.Status != PolicyStatus.Cancelled);
 
     /// <summary>An unknown chip is an error, not a silently-unfiltered list — returning everything
     /// for a filter the server did not understand would look exactly like a working filter that

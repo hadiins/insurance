@@ -2,6 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
+import { todayIsoLocal } from "../../lib/jalali";
 import { MoneyInput } from "../../components/MoneyInput";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS } from "../../components/form";
@@ -116,7 +117,7 @@ function PaymentForm({
   onRecorded: () => void;
 }) {
   const [amount, setAmount] = useState(String(Math.round(suggestedAmount)));
-  const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10));
+  const [paidOn, setPaidOn] = useState(todayIsoLocal());
   const [methodType, setMethodType] = useState<MethodType>("Cash");
   const [cashBoxId, setCashBoxId] = useState("");
   const [bankAccountId, setBankAccountId] = useState("");
@@ -131,7 +132,7 @@ function PaymentForm({
   const [note, setNote] = useState("");
   const [chequeNumber, setChequeNumber] = useState("");
   const [chequeBankName, setChequeBankName] = useState("");
-  const [chequeDueDate, setChequeDueDate] = useState(new Date().toISOString().slice(0, 10));
+  const [chequeDueDate, setChequeDueDate] = useState(todayIsoLocal());
   const [chequePresenterName, setChequePresenterName] = useState("");
 
   useEffect(() => {

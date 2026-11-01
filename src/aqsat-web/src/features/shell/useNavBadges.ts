@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { subscribeToDataChanges } from "../../lib/dataEvents";
-import type { NavBadgeKey } from "../../app/types";
 
 export interface NavBadgesDto {
   installmentWorklist: number;
@@ -44,7 +43,3 @@ export function useNavBadges(): NavBadgesDto | null {
   return data ?? null;
 }
 
-export function badgeCount(badges: NavBadgesDto | null, key: NavBadgeKey): number | null {
-  if (badges === null) return null;
-  return badges[key];
-}

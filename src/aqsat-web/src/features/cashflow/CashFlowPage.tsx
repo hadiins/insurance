@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { money } from "../../lib/persian";
-import { toJalaliDisplay } from "../../lib/jalali";
+import { toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { EmptyState } from "../../components/EmptyState";
 import { Td, Th, Tr } from "../../components/Table";
@@ -52,7 +52,7 @@ export function CashFlowPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
-  const [transferDate, setTransferDate] = useState(new Date().toISOString().slice(0, 10));
+  const [transferDate, setTransferDate] = useState(todayIsoLocal());
   const [transferAmount, setTransferAmount] = useState("");
   const [fromCashBoxId, setFromCashBoxId] = useState("");
   const [toCashBoxId, setToCashBoxId] = useState("");

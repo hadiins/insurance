@@ -1,4 +1,4 @@
-﻿using Aqsat.Api.Contracts;
+using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
 using Aqsat.Domain.Enums;
@@ -29,9 +29,16 @@ public sealed class ChequesController(AppDbContext dbContext, ICurrentUserContex
         var today = IranClock.Today();
         DateOnly? horizon = upcomingDays is { } days ? today.AddDays(days) : null;
 
+        // An unknown status is an error, not a silently unfiltered list (CLAUDE.md rule 15): the
+        // response would otherwise look exactly like "this filter matched every cheque".
         CollateralStatus? parsedStatus = null;
-        if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<CollateralStatus>(status, ignoreCase: true, out var parsed))
+        if (!string.IsNullOrWhiteSpace(status))
         {
+            if (!Enum.TryParse<CollateralStatus>(status.Trim(), ignoreCase: true, out var parsed))
+            {
+                return ValidationProblem($"وضعیت «{status}» شناخته‌شده نیست.");
+            }
+
             parsedStatus = parsed;
         }
 
@@ -73,4 +80,10 @@ public sealed class ChequesController(AppDbContext dbContext, ICurrentUserContex
 
         return Ok(rows);
     }
+
+    private ActionResult ValidationProblem(string message) => BadRequest(new ProblemDetails
+    {
+        Status = StatusCodes.Status400BadRequest,
+        Title = message,
+    });
 }

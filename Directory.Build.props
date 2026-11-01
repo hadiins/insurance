@@ -1,6 +1,13 @@
 <Project>
   <PropertyGroup>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <!-- GenerateAssemblyInfo was disabled here with no hand-written AssemblyInfo.cs
+         anywhere in src/, so the assemblies were built with NO version attributes at
+         all: AssemblyVersion 0.0.0.0 and a missing AssemblyInformationalVersion.
+         That made PlatformUpdatesController.CurrentVersion() report "unknown" and
+         the update panel's version gate fail closed. The SDK generates the attributes
+         from the Version/InformationalVersion properties the deploy script passes in
+         (-p:Version/-p:InformationalVersion), so let it generate them again. -->
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <UseAppHost>false</UseAppHost>
   </PropertyGroup>
 </Project>

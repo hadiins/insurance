@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aqsat.Application.Common;
 using Aqsat.Application.Import;
 using Aqsat.Application.Numbering;
+using Aqsat.Application.Schedule;
 using Aqsat.Domain;
 using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Persistence;
@@ -282,7 +283,7 @@ public sealed class ImportService(AppDbContext dbContext, IWorkbookReader workbo
             dbContext.Customers.Add(customer);
         }
 
-        var plateParts = PlateParser.Parse(row.VehiclePlate);
+        var plateParts = PlateParser.ParseWithMotorcycle(row.VehiclePlate);
         var vehicle = new Vehicle
         {
             AgencyId = agencyId,
@@ -465,7 +466,10 @@ public sealed class ImportService(AppDbContext dbContext, IWorkbookReader workbo
         }
 
         var durationMonths = int.TryParse(Get(FanavaranImportFields.DurationMonths), out var d) && d > 0 ? d : 12;
-        var endDate = startDate.AddMonths(durationMonths);
+        // BR-13: coverage duration is Jalali, so "+n months" must happen in the Persian calendar
+        // (same rule as every due date — DateOnly.AddMonths is Gregorian and shifts the day at
+        // month boundaries).
+        var endDate = DueDateCalculator.AddPersianMonths(startDate, durationMonths);
 
         var premiumRaw = Get(FanavaranImportFields.TotalPremiumWithTaxRials).Replace(",", "");
         if (!decimal.TryParse(premiumRaw, out var totalPremiumRials) || totalPremiumRials <= 0)

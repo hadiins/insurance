@@ -8,6 +8,7 @@ import { JalaliDateField } from "../../components/JalaliDateField";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { EmptyState } from "../../components/EmptyState";
+import { ErrorState } from "../../components/ErrorState";
 import { INPUT_INLINE_SM } from "../../components/form";
 import { AlarmIcon } from "@phosphor-icons/react";
 
@@ -72,12 +73,23 @@ export function RenewalWatchesPage() {
 
   function reload() {
     const query = statusFilter ? `?status=${statusFilter}` : "";
-    api.get<RenewalWatchDto[]>(`/renewal-watches${query}`).then(setWatches).catch(() => {});
+    api
+      .get<RenewalWatchDto[]>(`/renewal-watches${query}`)
+      .then((data) => {
+        setWatches(data);
+        setError(null);
+      })
+      .catch((err) => setError(err instanceof ApiError ? err.message : "خطا در بارگذاری فهرست سررسیدها"));
   }
 
   useEffect(() => {
     reload();
-    api.get<InsuranceLineDto[]>("/insurance-lines").then(setLines).catch(() => {});
+    // A failed line list would silently leave the «رشتهٔ بیمه» select empty (and the form then
+    // rejects every submit), so it is surfaced through the same error banner (CLAUDE.md rule 15).
+    api
+      .get<InsuranceLineDto[]>("/insurance-lines")
+      .then(setLines)
+      .catch((err) => setError(err instanceof ApiError ? err.message : "خطا در بارگذاری رشته‌های بیمه"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
 
@@ -227,7 +239,13 @@ export function RenewalWatchesPage() {
 
       {watches !== null && <div className="mb-2 text-[11.5px] text-(--ice-3)">{fa(watches.length)} مورد</div>}
 
-      {watches === null ? (
+      {watches === null && error ? (
+        <ErrorState
+          title="بارگذاری فهرست سررسیدها ناموفق بود"
+          description="ارتباط با سرور برقرار نشد یا درخواست رد شد. یک‌بار دیگر تلاش کنید."
+          onRetry={reload}
+        />
+      ) : watches === null ? (
         <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>
       ) : watches.length === 0 ? (
         <EmptyState

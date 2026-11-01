@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
-import { toJalaliDisplay } from "../../lib/jalali";
+import { toJalaliDisplay, todayIsoLocal, isoLocalDaysAgo } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
@@ -44,8 +44,8 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const PAGE_SIZE = 25;
-const TODAY = new Date().toISOString().slice(0, 10);
-const MONTH_AGO = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+const TODAY = todayIsoLocal();
+const MONTH_AGO = isoLocalDaysAgo(30);
 
 export function CollectionsReportPage() {
   const [from, setFrom] = useState(MONTH_AGO);

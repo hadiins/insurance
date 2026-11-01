@@ -1,4 +1,4 @@
-﻿using Aqsat.Api.Contracts;
+using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
 using Aqsat.Application.Today;
@@ -96,7 +96,9 @@ public sealed class TodayController(
 
         var overdueCutoff = today.AddDays(-OverdueThresholdDays);
         var overdue = await dbContext.Installments.AsNoTracking()
-            .Where(i => i.Status != InstallmentStatus.Settled && i.DueDate < overdueCutoff)
+            .Where(i => i.Status != InstallmentStatus.Settled
+                && i.Policy.Status != Aqsat.Domain.Enums.PolicyStatus.Cancelled
+                && i.DueDate < overdueCutoff)
             .GroupBy(_ => 1)
             .Select(g => new { Count = g.Count(), Amount = g.Sum(i => i.Amount - i.PaidAmount) })
             .FirstOrDefaultAsync(ct);

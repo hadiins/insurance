@@ -1,3 +1,4 @@
+import { todayIsoLocal, isoLocalDaysAgo } from "../../lib/jalali";
 import { useState } from "react";
 import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
 import { money } from "../../lib/persian";
@@ -29,8 +30,8 @@ interface PnlResultDto {
   byMonth: PnlBreakdownRow[];
 }
 
-const TODAY = new Date().toISOString().slice(0, 10);
-const MONTH_AGO = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+const TODAY = todayIsoLocal();
+const MONTH_AGO = isoLocalDaysAgo(30);
 
 export function PnlPage() {
   const [from, setFrom] = useState(MONTH_AGO);

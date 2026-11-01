@@ -17,13 +17,16 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace Aqsat.UnitTests.Portal;
 
 /// <summary>
-/// The customer-portal invitation flow (docs/CUSTOMER-PORTAL-SPEC.md §3): issue a link (gated on
-/// the agency's portal switch, one active link per customer), the public token lookup resolves the
-/// agency through fn_PortalInvitationAgency and reads through RLS, and payment goes through the
-/// Mock gateway behind the platform kill switch. Paying a plain (customer-file) link also fires
-/// both api.ir credit inquiries and stores a standalone report (owner decision 2026-09-03) — the
-/// client is stubbed so no test ever touches the network. Every failure answers with a Persian
-/// reason — never a silent empty result.
+/// The customer-portal invitation flow (docs/CUSTOMER-PORTAL-SPEC.md §3, owner decision
+/// 2026-10-13 change 1): issuing a plain link is gated on the agency's portal switch and any
+/// still-active LEGACY Pending link, settles the new link at zero from creation (status only —
+/// the inquiry is funded by the agency's pre-bought verification credits), fires both api.ir
+/// credit inquiries at issue time and stores a standalone report; a rejected run stays retryable
+/// through the operator's retry endpoint. The public token lookup resolves the agency through
+/// fn_PortalInvitationAgency and reads through RLS. The old /pay path (a customer-owed fee) is
+/// only reachable through directly-seeded LEGACY Pending rows — exercised here against the Mock
+/// gateway behind the platform kill switch. Every failure answers with a Persian reason — never a
+/// silent empty result.
 /// </summary>
 [Collection("WebApplicationFactory")]
 public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory<Program>>
@@ -105,6 +108,11 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
             Token = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
                 .TrimEnd('=').Replace('+', '-').Replace('/', '_'),
             InquiryFeeToman = fee,
+            // A LEGACY Pending row — the only kind the old /pay path still serves. Status must be
+            // set explicitly: default(PortalInvitationStatus) = 0 is not a defined enum value,
+            // and the lazy Pending→Expired flip (and the pay path) key off Pending.
+            Status = Aqsat.Domain.Enums.PortalInvitationStatus.Pending,
+            Stage = Aqsat.Domain.Enums.PolicyVerificationStage.FeePaid,
             CreatedByUserId = Guid.NewGuid(),
             CreatedAtUtc = DateTimeOffset.UtcNow,
             ExpiresAtUtc = DateTimeOffset.UtcNow.Add(ttl),
@@ -135,7 +143,7 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
-    public async Task Issuing_creates_a_pending_invitation_with_the_configured_fee_and_ttl()
+    public async Task Issuing_creates_a_free_paid_status_link_with_a_valid_ttl_and_token()
     {
         var (client, _, customerId) = await SetupAgencyCustomerAsync();
 
@@ -144,25 +152,40 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
         response.EnsureSuccessStatusCode();
         var dto = await response.Content.ReadFromJsonAsync<PortalInvitationDto>();
 
-        Assert.Equal("Pending", dto!.Status);
-        Assert.Equal(40_000m, dto.InquiryFeeToman);
+        // Owner decision 2026-10-13 change 1 — a plain link is settled at zero from creation: it
+        // carries status only; the inquiry is funded by the agency's pre-bought credits.
+        Assert.Equal("Paid", dto!.Status);
+        Assert.Equal(0m, dto.InquiryFeeToman);
         Assert.True(dto.ExpiresAtUtc > DateTimeOffset.UtcNow.AddHours(47));
         Assert.Matches("^[A-Za-z0-9_-]{43}$", dto.Token);
     }
 
     [Fact]
-    public async Task A_second_active_link_for_the_same_customer_is_refused()
+    public async Task A_link_is_refused_only_while_a_legacy_pending_link_is_still_active()
     {
-        var (client, _, customerId) = await SetupAgencyCustomerAsync();
+        var (client, fixture, customerId) = await SetupAgencyCustomerAsync();
 
-        var first = await client.PostAsJsonAsync("/api/portal/invitations",
-            new CreatePortalInvitationRequest(customerId));
-        first.EnsureSuccessStatusCode();
+        // Legacy rows from before owner decision 2026-10-13 change 1 stay Pending — while one
+        // exists, issuing is refused (the old one-active-link rule).
+        await CreateInvitationDirectAsync(fixture.AgencyAId, customerId, 40_000m, TimeSpan.FromHours(48));
 
         var second = await client.PostAsJsonAsync("/api/portal/invitations",
             new CreatePortalInvitationRequest(customerId));
 
         Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
+        Assert.Contains("لینک فعال", await second.Content.ReadAsStringAsync());
+
+        // Once the legacy row is no longer Pending, a new free link issues normally.
+        await using var context = TestDbContextFactory.Create();
+        Aqsat.Infrastructure.Persistence.AgencyContext.Current = fixture.AgencyAId;
+        await context.CustomerPortalInvitations
+            .Where(i => i.CustomerId == customerId)
+            .ExecuteUpdateAsync(s => s.SetProperty(
+                i => i.Status, Aqsat.Domain.Enums.PortalInvitationStatus.Expired));
+
+        var third = await client.PostAsJsonAsync("/api/portal/invitations",
+            new CreatePortalInvitationRequest(customerId));
+        Assert.Equal(HttpStatusCode.Created, third.StatusCode);
     }
 
     [Fact]
@@ -177,8 +200,8 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
         var publicClient = _factory.CreateClient();
         var info = await publicClient.GetFromJsonAsync<PublicPortalInfoDto>($"/api/portal/{dto!.Token}");
 
-        Assert.Equal(40_000m, info!.FeeToman);
-        Assert.Equal("Pending", info.Status);
+        Assert.Equal(0m, info!.FeeToman); // free status link (owner decision 2026-10-13 change 1)
+        Assert.Equal("Paid", info.Status);
         var body = await publicClient.GetStringAsync($"/api/portal/{dto.Token}");
         Assert.DoesNotContain("09123334444", body);
         Assert.DoesNotContain(fixture.AgencyAId.ToString(), body);
@@ -196,12 +219,19 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
-    public async Task Paying_marks_the_invitation_paid_and_a_second_attempt_is_refused()
+    public async Task Paying_a_legacy_pending_link_marks_it_paid_and_a_second_attempt_is_refused()
     {
         var (client, fixture, customerId) = await SetupAgencyCustomerAsync();
-        var created = await client.PostAsJsonAsync("/api/portal/invitations",
-            new CreatePortalInvitationRequest(customerId));
-        var dto = await created.Content.ReadFromJsonAsync<PortalInvitationDto>();
+
+        // New-style links are settled at zero from creation (owner decision 2026-10-13 change 1),
+        // so the /pay path is exercised through a LEGACY Pending row — the only kind it serves.
+        await CreateInvitationDirectAsync(fixture.AgencyAId, customerId, 40_000m, TimeSpan.FromHours(48));
+        await using var linkContext = TestDbContextFactory.Create();
+        Aqsat.Infrastructure.Persistence.AgencyContext.Current = fixture.AgencyAId;
+        var token = await linkContext.CustomerPortalInvitations.AsNoTracking()
+            .Where(i => i.CustomerId == customerId)
+            .Select(i => i.Token)
+            .FirstAsync();
 
         // Platform kill switch ON with the Mock provider — the owner panel's normal dev setup.
         await using var platformContext = TestDbContextFactory.Create();
@@ -216,7 +246,7 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
         await platformContext.SaveChangesAsync();
 
         var publicClient = _factory.CreateClient();
-        var pay = await publicClient.PostAsync($"/api/portal/{dto!.Token}/pay", null);
+        var pay = await publicClient.PostAsync($"/api/portal/{token}/pay", null);
         pay.EnsureSuccessStatusCode();
         var result = await pay.Content.ReadFromJsonAsync<PublicPortalPayResultDto>();
         Assert.Equal(40_000m, result!.PaidAmountToman);
@@ -224,29 +254,36 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
         await using var verify = TestDbContextFactory.Create();
         Aqsat.Infrastructure.Persistence.AgencyContext.Current = fixture.AgencyAId;
         var row = await verify.CustomerPortalInvitations.AsNoTracking()
-            .SingleAsync(i => i.Token == dto.Token);
+            .SingleAsync(i => i.Token == token);
         Assert.Equal(Aqsat.Domain.Enums.PortalInvitationStatus.Paid, row.Status);
         Assert.NotNull(row.PaidAtUtc);
         Assert.Equal(40_000m, row.PaidAmountToman);
 
-        var second = await publicClient.PostAsync($"/api/portal/{dto.Token}/pay", null);
+        var second = await publicClient.PostAsync($"/api/portal/{token}/pay", null);
         Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
     }
 
     [Fact]
     public async Task Paying_is_refused_while_the_platform_payment_switch_is_off()
     {
-        var (client, _, customerId) = await SetupAgencyCustomerAsync();
-        var created = await client.PostAsJsonAsync("/api/portal/invitations",
-            new CreatePortalInvitationRequest(customerId));
-        var dto = await created.Content.ReadFromJsonAsync<PortalInvitationDto>();
+        var (client, fixture, customerId) = await SetupAgencyCustomerAsync();
+
+        // A legacy Pending link — a new-style link is already settled at zero, so /pay refuses it
+        // («قبلاً پرداخت شده») before the platform switch is even consulted.
+        await CreateInvitationDirectAsync(fixture.AgencyAId, customerId, 40_000m, TimeSpan.FromHours(48));
+        await using var linkContext = TestDbContextFactory.Create();
+        Aqsat.Infrastructure.Persistence.AgencyContext.Current = fixture.AgencyAId;
+        var token = await linkContext.CustomerPortalInvitations.AsNoTracking()
+            .Where(i => i.CustomerId == customerId)
+            .Select(i => i.Token)
+            .FirstAsync();
 
         await using var platformContext = TestDbContextFactory.Create();
         await platformContext.Database.ExecuteSqlRawAsync(
             "IF EXISTS (SELECT 1 FROM PlatformPaymentSettings) UPDATE PlatformPaymentSettings SET Enabled = 0");
 
         var publicClient = _factory.CreateClient();
-        var pay = await publicClient.PostAsync($"/api/portal/{dto!.Token}/pay", null);
+        var pay = await publicClient.PostAsync($"/api/portal/{token}/pay", null);
 
         Assert.Equal(HttpStatusCode.BadRequest, pay.StatusCode);
     }
@@ -312,8 +349,11 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
         clientB.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenB);
         clientB.DefaultRequestHeaders.Add("X-Organization-Id", fixture.AgencyBId.ToString());
 
-        var listB = await clientB.GetFromJsonAsync<List<PortalInvitationDto>>($"/api/portal/invitations/customer/{customerId}");
-        Assert.Empty(listB!);
+        var listB = await clientB.GetAsync($"/api/portal/invitations/customer/{customerId}");
+        // Rule 11/17 — a foreign CustomerId must surface as not-found, not as "no invitations":
+        // RLS silently returns zero rows for another agency's customer, which reads exactly like
+        // "this customer has never been invited".
+        Assert.Equal(HttpStatusCode.NotFound, listB.StatusCode);
     }
 
     [Fact]
@@ -328,17 +368,16 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
-    public async Task Paying_a_plain_link_runs_both_inquiries_and_stores_a_standalone_report()
+    public async Task Issuing_a_plain_link_runs_both_inquiries_and_stores_a_standalone_report()
     {
         var (client, fixture, customerId) = await SetupAgencyCustomerAsync();
 
+        // Owner decision 2026-10-13 change 1 — the inquiries fire at ISSUE time (funded by the
+        // agency's pre-bought credits), not behind a payment hop.
         var created = await client.PostAsJsonAsync("/api/portal/invitations",
             new CreatePortalInvitationRequest(customerId));
+        created.EnsureSuccessStatusCode();
         var dto = await created.Content.ReadFromJsonAsync<PortalInvitationDto>();
-
-        var publicClient = _factory.CreateClient();
-        var pay = await publicClient.PostAsync($"/api/portal/{dto!.Token}/pay", null);
-        pay.EnsureSuccessStatusCode();
         Assert.Equal(2, _apiIr.CreditCalls);
 
         // A standalone report: no policy, scoped to the agency, marked retrievable by the operator.
@@ -350,8 +389,10 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
         Assert.Equal(2, report.ChequeCount);
         Assert.Equal(10_000m, report.ChequeSumAmountToman); // 100,000 rial → toman (rule 19)
 
-        var invitation = await verify.CustomerPortalInvitations.AsNoTracking().SingleAsync(i => i.Token == dto.Token);
+        var invitation = await verify.CustomerPortalInvitations.AsNoTracking().SingleAsync(i => i.Token == dto!.Token);
         Assert.Equal(Aqsat.Domain.Enums.PolicyVerificationStage.ReportReady, invitation.Stage);
+        Assert.Equal(Aqsat.Domain.Enums.PortalInvitationStatus.Paid, invitation.Status);
+        Assert.Equal(0m, invitation.InquiryFeeToman);
 
         // The audit row for a standalone inquiry carries no policy (the PayAsync Guid.Empty
         // precedent) — the same-transaction record of what was queried and when.
@@ -361,7 +402,8 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
         Assert.Contains("استعلام اعتباری", audit.Description);
 
         // The public page never shows a stage for a plain link — the customer's view is unchanged.
-        var info = await publicClient.GetFromJsonAsync<PublicPortalInfoDto>($"/api/portal/{dto.Token}");
+        var publicClient = _factory.CreateClient();
+        var info = await publicClient.GetFromJsonAsync<PublicPortalInfoDto>($"/api/portal/{dto!.Token}");
         Assert.Equal("Paid", info!.Status);
         Assert.Null(info.Stage);
     }
@@ -370,14 +412,14 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
     public async Task A_failed_standalone_inquiry_stays_FeePaid_and_the_operator_retry_recovers_it()
     {
         var (client, _, customerId) = await SetupAgencyCustomerAsync();
+
+        // The inquiries run at ISSUE time now — a rejected run must not fail the issue itself.
+        _apiIr.RejectCalls = true;
         var created = await client.PostAsJsonAsync("/api/portal/invitations",
             new CreatePortalInvitationRequest(customerId));
+        created.EnsureSuccessStatusCode();
         var dto = await created.Content.ReadFromJsonAsync<PortalInvitationDto>();
-
-        _apiIr.RejectCalls = true;
-        var publicClient = _factory.CreateClient();
-        var pay = await publicClient.PostAsync($"/api/portal/{dto!.Token}/pay", null);
-        pay.EnsureSuccessStatusCode(); // the fee landed; the inquiry failure is not a payment failure
+        Assert.Equal("FeePaid", dto!.Stage); // settled at zero, but the inquiry run failed
 
         var beforeRetry = await client.GetFromJsonAsync<CustomerCreditReportDto>(
             $"/api/portal/invitations/customer/{customerId}/credit-report");

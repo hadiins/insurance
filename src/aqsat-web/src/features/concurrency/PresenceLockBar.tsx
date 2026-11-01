@@ -2,7 +2,7 @@ import * as signalR from "@microsoft/signalr";
 import { EyeIcon, PencilSimpleIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
-import { fa } from "../../lib/persian";
+import { localTimeDisplay } from "../../lib/jalali";
 import { useEditLockStore } from "./editLockStore";
 
 interface PresenceEntry {
@@ -178,7 +178,7 @@ export function PresenceLockBar({ entityType, entityId }: { entityType: string; 
       <div className="flex items-center gap-2">
         {lock?.acquiredByMe ? (
           <>
-            <span className="text-(--mint)">در حال ویرایش شما — تا {fa(lock.expiresAt.slice(11, 16))}</span>
+            <span className="text-(--mint)">در حال ویرایش شما — تا {localTimeDisplay(lock.expiresAt)}</span>
             <button
               type="button"
               onClick={release}

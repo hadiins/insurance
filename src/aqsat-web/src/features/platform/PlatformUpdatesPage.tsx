@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as signalR from "@microsoft/signalr";
 import { api, ApiError, getToken } from "../../lib/api";
 import { fa } from "../../lib/persian";
+import { toJalaliDateTimeDisplay } from "../../lib/jalali";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { ArrowsClockwiseIcon, ClockIcon, PackageIcon, RecordIcon, WarningIcon, XCircleIcon } from "@phosphor-icons/react";
@@ -411,7 +412,7 @@ export function PlatformUpdatesPage() {
                     {run.fromVersion} ← {run.toVersion}
                   </Td>
                   <Td className="py-2.5 text-(--ice-3)">{run.startedByFullName}</Td>
-                  <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{fa(run.startedAt.slice(0, 16).replace("T", " "))}</Td>
+                  <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{toJalaliDateTimeDisplay(run.startedAt)}</Td>
                   <Td className="py-2.5">{STATUS_LABEL[run.status] ?? run.status}</Td>
                   <Td className="py-2.5">
                     {(run.status === "Failed" || run.status === "RolledBack") && (

@@ -207,14 +207,6 @@ export interface ReviewerDto {
   fullName: string;
 }
 
-export const MANUAL_REVIEW_STATUS_LABELS: Record<ManualReviewStatusKey, string> = {
-  Pending: "در انتظار بررسی",
-  InReview: "در حال بررسی",
-  Approved: "تأییدشده",
-  Rejected: "ردشده",
-  RequestMoreInfo: "نیاز به اطلاعات بیشتر",
-};
-
 // ---- Phase 2B-1: cross-agency network lookup (owner decision: status only, no amounts/identity) ----
 
 export interface NetworkRiskResultDto {

@@ -44,13 +44,6 @@ export interface EndpointStatDto {
   slowCount: number;
 }
 
-export interface SlowQueryDto {
-  text: string;
-  count: number;
-  avgMs: number;
-  maxMs: number;
-}
-
 export interface ServerStatusDto {
   cpuPercent: number | null;
   processMemoryMb: number;
@@ -195,7 +188,3 @@ export const HEALTH_LABELS: Record<string, string> = {
   down: "از دسترس خارج",
   unknown: "نامشخص",
 };
-
-export function severityTone(severity: string): "mint" | "amber" | "ember" {
-  return severity === "Critical" ? "ember" : severity === "Warning" ? "amber" : "mint";
-}

@@ -1,4 +1,4 @@
-﻿using Aqsat.Application.Common;
+using Aqsat.Application.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -21,11 +21,14 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace Aqsat.UnitTests.Verification;
 
 /// <summary>
-/// The issuance-verification chain (owner decision 2026-09-01): fee payment on the portal → both
-/// api.ir credit inquiries → agency decision → customer contract approval → down payment, with the
-/// hard server-side block on receive-down-payment until the chain completes. The api.ir client is
-/// stubbed so no test ever depends on the network — the client's own routing/success rules are
-/// covered separately in ApiIrClientTests (the established pattern for api.ir-backed actions).
+/// The issuance-verification chain (owner decisions 2026-09-01 + 2026-10-13 change 1): the
+/// customer pays the inquiry fee directly to the agency off-platform — the agency's pre-bought
+/// credit funds each api.ir call — so the chain START fires both credit inquiries itself (credit
+/// gate first) and lands ReportReady (or FeePaid when the run fails, retryable). From there:
+/// agency decision → customer contract approval → down payment, with the hard server-side block
+/// on receive-down-payment until the chain completes. The api.ir client is stubbed so no test ever
+/// depends on the network — the client's own routing/success rules are covered separately in
+/// ApiIrClientTests (the established pattern for api.ir-backed actions).
 /// </summary>
 [Collection("WebApplicationFactory")]
 public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFactory<Program>>
@@ -183,15 +186,6 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         return (await created.Content.ReadFromJsonAsync<PolicyVerificationDto>())!;
     }
 
-    /// <summary>Pays the inquiry fee on the public portal — the same hop a customer takes — which
-    /// fires both credit inquiries through the stubbed client and lands the stage at ReportReady.</summary>
-    private async Task PayFeeOnPortalAsync(string token)
-    {
-        var publicClient = _factory.CreateClient();
-        var pay = await publicClient.PostAsync($"/api/portal/{token}/pay", null);
-        pay.EnsureSuccessStatusCode();
-    }
-
     [Fact]
     public async Task A_cash_policy_skips_verification_entirely_and_settles_with_one_full_payment()
     {
@@ -307,7 +301,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         // Chain started and agency-approved — only the customer's confirmation is missing, and
         // the down payment is hard-blocked while the switch is on.
         var dto = await StartChainAsync(h);
-        await PayFeeOnPortalAsync(dto.Token!);
+
         await h.Client.PostAsJsonAsync(
             $"/api/policies/{h.PolicyId}/verification/decision", new AgencyVerificationDecisionRequest(true));
         var blocked = await h.Client.PostAsJsonAsync(
@@ -374,10 +368,9 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         Assert.Equal(HttpStatusCode.BadRequest, blocked.StatusCode);
         Assert.Contains("اعتبارسنجی", await blocked.Content.ReadAsStringAsync());
 
-        // And a chain that is only partway — fee paid, report ready, agency approved — still blocks:
+        // And a chain that is only partway — report ready, agency approved — still blocks:
         // only the CUSTOMER's contract approval (or completion) opens the gate.
         var dto = await StartChainAsync(h);
-        await PayFeeOnPortalAsync(dto.Token!);
         await h.Client.PostAsJsonAsync(
             $"/api/policies/{h.PolicyId}/verification/decision", new AgencyVerificationDecisionRequest(true));
 
@@ -392,25 +385,25 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
     {
         var h = await CreateScheduledInstallmentPolicyAsync();
 
-        // 1. The operator starts the chain: a portal link is created and the fee/down-payment are
-        //    snapshotted from the policy's schedule.
+        // 1. The operator starts the chain: a portal link is created, the down-payment snapshot is
+        //    taken, and both credit inquiries fire right here (credit gate first) — the fee is
+        //    never collected through the platform (owner decision 2026-10-13 change 1).
         var dto = await StartChainAsync(h);
-        Assert.Equal("FeePending", dto.Stage);
-        Assert.Equal(Fee, dto.InquiryFeeToman);
+        Assert.Equal("ReportReady", dto.Stage);
+        Assert.Equal(0m, dto.InquiryFeeToman);
+        Assert.Equal(2, _apiIr.CreditCalls);
         Assert.Equal(2_000_000m, dto.DownPaymentAmountToman);
         Assert.Matches("^[A-Za-z0-9_-]{43}$", dto.Token!);
 
         // 2. Before approval the public link shows the stage but no contract, no schedule, no number.
         var publicClient = _factory.CreateClient();
         var early = await publicClient.GetFromJsonAsync<PublicPortalInfoDto>($"/api/portal/{dto.Token}");
-        Assert.Equal("FeePending", early!.Stage);
+        Assert.Equal("ReportReady", early!.Stage);
         Assert.Null(early.ContractText);
         Assert.Null(early.Installments);
         Assert.Null(early.PolicyNumber);
 
-        // 3. The customer pays the fee — the inquiries fire automatically and the report lands.
-        await PayFeeOnPortalAsync(dto.Token!);
-
+        // 3. The report from the at-start inquiry run is the operator's to read.
         var status = await h.Client.GetFromJsonAsync<PolicyVerificationDto>(
             $"/api/policies/{h.PolicyId}/verification");
         Assert.Equal("ReportReady", status!.Stage);
@@ -500,7 +493,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
     {
         var h = await CreateScheduledInstallmentPolicyAsync();
         var dto = await StartChainAsync(h);
-        await PayFeeOnPortalAsync(dto.Token!);
+
 
         var rejected = await h.Client.PostAsJsonAsync(
             $"/api/policies/{h.PolicyId}/verification/decision", new AgencyVerificationDecisionRequest(false));
@@ -545,9 +538,9 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
 
         var dto = await StartChainAsync(h);
 
-        // The fee is charged and the pay call still succeeds — an inquiry failure must not look like
-        // a payment failure to the customer; the stage records what actually happened.
-        await PayFeeOnPortalAsync(dto.Token!);
+        // The inquiries fire AT START and fail — the issue itself still succeeds (nothing is
+        // charged through the platform, so there is no payment to fail); the stage records what
+        // actually happened.
 
         var status = await h.Client.GetFromJsonAsync<PolicyVerificationDto>(
             $"/api/policies/{h.PolicyId}/verification");
@@ -573,7 +566,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         _apiIr.UnpaidCheque = new UnpaidChequeResult(null, null, null);
         _apiIr.ActiveLoans = new ActiveLoansResult(null, null, null, null, null, null, null);
         var dto = await StartChainAsync(h);
-        await PayFeeOnPortalAsync(dto.Token!);
+
 
         var status = await h.Client.GetFromJsonAsync<PolicyVerificationDto>(
             $"/api/policies/{h.PolicyId}/verification");
@@ -591,7 +584,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
     {
         var h = await CreateScheduledInstallmentPolicyAsync();
         var dto = await StartChainAsync(h);
-        await PayFeeOnPortalAsync(dto.Token!);
+
         await h.Client.PostAsJsonAsync(
             $"/api/policies/{h.PolicyId}/verification/decision", new AgencyVerificationDecisionRequest(true));
         var publicClient = _factory.CreateClient();
@@ -611,6 +604,76 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         Assert.Contains("اعتبار این لینک", await pay.Content.ReadAsStringAsync());
     }
 
+    [Fact]
+    public async Task Postponing_down_payment_paid_on_after_settlement_updates_invitation_and_payment()
+    {
+        var h = await CreateScheduledInstallmentPolicyAsync();
+        var dto = await StartChainAsync(h);
+
+        await h.Client.PostAsJsonAsync(
+            $"/api/policies/{h.PolicyId}/verification/decision", new AgencyVerificationDecisionRequest(true));
+        var publicClient = _factory.CreateClient();
+        var accepted = await publicClient.PostAsync($"/api/portal/{dto.Token}/approve-contract", null);
+        accepted.EnsureSuccessStatusCode();
+        var paid = await publicClient.PostAsync($"/api/portal/{dto.Token}/pay-down-payment", null);
+        paid.EnsureSuccessStatusCode();
+
+        // A VALID date (PaymentDateValidator rejects future paid-ons everywhere — an entry mistake,
+        // not a "postpone"): the recorded receipt date is corrected to an earlier-but-past day.
+        var corrected = IranClock.Today().AddDays(-3);
+        var postpone = await h.Client.PostAsJsonAsync(
+            $"/api/policies/{h.PolicyId}/verification/down-payment/paid-on",
+            new PostponeDownPaymentPaidOnRequest(corrected));
+        postpone.EnsureSuccessStatusCode();
+
+        await using var verify = TestDbContextFactory.Create();
+        AgencyContext.Current = h.Fixture.AgencyAId;
+        var invitation = await verify.CustomerPortalInvitations
+            .AsNoTracking()
+            .FirstAsync(i => i.PolicyId == h.PolicyId);
+        Assert.Equal(new DateTimeOffset(new DateTime(corrected.Year, corrected.Month, corrected.Day), TimeSpan.Zero),
+            invitation.DownPaymentPaidAtUtc);
+
+        var payment = await verify.Payments.AsNoTracking()
+            .SingleAsync(p => p.InstallmentIdHint == h.PolicyId && p.Method == WellKnownPaymentMethods.DownPayment);
+        Assert.Equal(corrected, payment.PaidOn);
+    }
+
+    [Fact]
+    public async Task Postponing_down_payment_paid_on_rejects_future_date()
+    {
+        var h = await CreateScheduledInstallmentPolicyAsync();
+        var dto = await StartChainAsync(h);
+
+        await h.Client.PostAsJsonAsync(
+            $"/api/policies/{h.PolicyId}/verification/decision", new AgencyVerificationDecisionRequest(true));
+        var publicClient = _factory.CreateClient();
+        var accepted = await publicClient.PostAsync($"/api/portal/{dto.Token}/approve-contract", null);
+        accepted.EnsureSuccessStatusCode();
+        var paid = await publicClient.PostAsync($"/api/portal/{dto.Token}/pay-down-payment", null);
+        paid.EnsureSuccessStatusCode();
+
+        var future = IranClock.Today().AddDays(1);
+        var postpone = await h.Client.PostAsJsonAsync(
+            $"/api/policies/{h.PolicyId}/verification/down-payment/paid-on",
+            new PostponeDownPaymentPaidOnRequest(future));
+        Assert.Equal(HttpStatusCode.BadRequest, postpone.StatusCode);
+        Assert.Contains("تاریخ پرداخت", await postpone.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Postponing_down_payment_paid_on_when_chain_not_completed_fails()
+    {
+        var h = await CreateScheduledInstallmentPolicyAsync();
+        var dto = await StartChainAsync(h);
+
+        // Chain is at ReportReady, not Completed — down payment never settled.
+        var postponed = await h.Client.PostAsJsonAsync(
+            $"/api/policies/{h.PolicyId}/verification/down-payment/paid-on",
+            new PostponeDownPaymentPaidOnRequest(IranClock.Today()));
+        Assert.Equal(HttpStatusCode.BadRequest, postponed.StatusCode);
+        Assert.Contains("پیش‌پرداخت", await postponed.Content.ReadAsStringAsync());
+    }
 
     [Fact]
     public async Task The_public_portal_only_knows_a_token_it_can_resolve()
@@ -712,8 +775,13 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
             DateTimeOffset.UtcNow - PolicyVerificationService.ReportReuseWindow - TimeSpan.FromDays(1));
 
         var dto = await StartChainAsync(h);
-        Assert.Equal("FeePending", dto.Stage);
-        Assert.Equal(Fee, dto.InquiryFeeToman);
+        // Not reused: a real inquiry fires (both calls) and the fresh stub report lands instead.
+        Assert.Equal("ReportReady", dto.Stage);
+        Assert.Equal(0m, dto.InquiryFeeToman);
+        Assert.Equal(2, _apiIr.CreditCalls);
+        var status = await h.Client.GetFromJsonAsync<PolicyVerificationDto>(
+            $"/api/policies/{h.PolicyId}/verification");
+        Assert.Equal(2, status!.CreditReport!.ChequeCount); // the stub's answer, not the seeded 5
     }
 
     [Fact]
@@ -724,7 +792,12 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
             DateTimeOffset.UtcNow.AddMinutes(-5));
 
         var dto = await StartChainAsync(h);
-        Assert.Equal("FeePending", dto.Stage);
+        // The sandboxed (RawSuccess=false) row is ignored: a real inquiry fires and lands.
+        Assert.Equal("ReportReady", dto.Stage);
+        Assert.Equal(2, _apiIr.CreditCalls);
+        var status = await h.Client.GetFromJsonAsync<PolicyVerificationDto>(
+            $"/api/policies/{h.PolicyId}/verification");
+        Assert.True(status!.CreditReport!.RawSuccess);
     }
 
     [Fact]
@@ -774,7 +847,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
     {
         var h = await CreateScheduledInstallmentPolicyAsync();
         var dto = await StartChainAsync(h);
-        await PayFeeOnPortalAsync(dto.Token!);
+
 
         // The fixture's dual-agency user acting in agency B (Staff there) — RLS must hide agency A's
         // invitation and report, and a chain start for A's policy must fail scope resolution, not

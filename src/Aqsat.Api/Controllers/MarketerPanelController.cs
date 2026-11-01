@@ -1,4 +1,4 @@
-﻿using Aqsat.Api.Contracts;
+using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
 using Aqsat.Domain;
@@ -30,6 +30,25 @@ public sealed class MarketerPanelController(AppDbContext dbContext, ICurrentUser
         {
             return Forbid();
         }
+
+        // docs/PHASE-1-SPEC.md §2.2 and this file's header: "every marketer view is audited". The
+        // profile view has no policy in scope, so PolicyId keeps the Guid.Empty sentinel (the same
+        // customer-level precedent CustomersController uses); the row records that the marketer
+        // opened their own panel, written in the same SaveChanges as the response data.
+        dbContext.AuditEntries.Add(new AuditEntry
+        {
+            AgencyId = marketer.AgencyId,
+            UserId = currentUser.UserId,
+            UserDisplayName = currentUser.DisplayName,
+            EntityType = nameof(Marketer),
+            EntityId = marketer.Id,
+            PolicyId = Guid.Empty,
+            Action = AuditAction.Viewed,
+            Description = $"بازاریاب {marketer.FullName} پنل بازاریاب خود را مشاهده کرد",
+            OccurredAt = DateTimeOffset.UtcNow,
+            IpAddress = CurrentRequestContext.IpAddress,
+        });
+        await dbContext.SaveChangesAsync(ct);
 
         return Ok(new MarketerDto(marketer.Id, marketer.FullName, marketer.Mobile, marketer.Type.ToString(), marketer.IsActive, marketer.AppUserId));
     }
@@ -112,6 +131,50 @@ public sealed class MarketerPanelController(AppDbContext dbContext, ICurrentUser
             .Select(c => new CommissionEntryDto(
                 c.Id, c.PolicyId, c.Policy.PolicyNumber, c.Installment?.SeqNo, c.Amount, c.Status.ToString(), c.EligibleAt, c.PaidAt))
             .ToList();
+
+        // "Every marketer view is audited" — one row per policy this view surfaced, mirroring the
+        // /customers handler above so the agency owner's per-file history (AuditEntry.PolicyId)
+        // records that the marketer looked at that policy's commission (rule 28: a real PolicyId,
+        // never Guid.Empty, whenever a policy is in scope). Same SaveChanges as the response data.
+        var occurredAt = DateTimeOffset.UtcNow;
+        foreach (var group in entries.GroupBy(c => c.PolicyId))
+        {
+            var policyNumber = group.First().Policy.PolicyNumber;
+            dbContext.AuditEntries.Add(new AuditEntry
+            {
+                AgencyId = marketer.AgencyId,
+                UserId = currentUser.UserId,
+                UserDisplayName = currentUser.DisplayName,
+                EntityType = nameof(Policy),
+                EntityId = group.Key,
+                PolicyId = group.Key,
+                Action = AuditAction.Viewed,
+                Description = $"بازاریاب {marketer.FullName} کارمزدهای بیمه‌نامهٔ {policyNumber} را مشاهده کرد",
+                OccurredAt = occurredAt,
+                IpAddress = CurrentRequestContext.IpAddress,
+            });
+        }
+
+        if (entries.Count == 0)
+        {
+            // An empty view is still a view: one row so the "every marketer view is audited"
+            // invariant holds even when there is no policy to attribute it to.
+            dbContext.AuditEntries.Add(new AuditEntry
+            {
+                AgencyId = marketer.AgencyId,
+                UserId = currentUser.UserId,
+                UserDisplayName = currentUser.DisplayName,
+                EntityType = nameof(CommissionEntry),
+                EntityId = marketer.Id,
+                PolicyId = Guid.Empty,
+                Action = AuditAction.Viewed,
+                Description = $"بازاریاب {marketer.FullName} فهرست کارمزدها را مشاهده کرد (بدون ردیف کارمزد)",
+                OccurredAt = occurredAt,
+                IpAddress = CurrentRequestContext.IpAddress,
+            });
+        }
+
+        await dbContext.SaveChangesAsync(ct);
 
         return Ok(new CommissionSummaryDto(
             entries.Where(c => c.Status == CommissionStatus.Pending).Sum(c => c.Amount),

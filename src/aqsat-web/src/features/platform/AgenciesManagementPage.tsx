@@ -158,7 +158,7 @@ export function AgenciesManagementPage() {
       .get<PlatformSignupSettingsDto>("/platform/signup-settings")
       .then(setSignupOpen)
       .catch((err) => setSignupOpenError(err instanceof ApiError ? err.message : "خطا در بارگذاری تنظیمات ثبت‌نام"));
-  }, []);
+  }, [loadFilters]);
 
   async function toggleRiskNetwork(next: boolean) {
     setRiskNetworkSaving(true);

@@ -2,6 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS, ErrorNote } from "../../components/form";
+import { todayIsoLocal } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { MoneyInput } from "../../components/MoneyInput";
 
@@ -43,7 +44,7 @@ export function LogContactDialog({
 }) {
   const [channel, setChannel] = useState<Channel>("Call");
   const [outcome, setOutcome] = useState<Outcome>("NoAnswer");
-  const [promisedOn, setPromisedOn] = useState(new Date().toISOString().slice(0, 10));
+  const [promisedOn, setPromisedOn] = useState(todayIsoLocal());
   const [promisedAmount, setPromisedAmount] = useState(String(Math.round(suggestedAmount)));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

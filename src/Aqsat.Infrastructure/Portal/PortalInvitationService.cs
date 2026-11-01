@@ -40,6 +40,7 @@ public sealed class PortalInvitationService(
     GatewayPaymentCoordinator coordinator,
     IScopeGuard scopeGuard,
     PolicyVerificationService policyVerificationService,
+    AgencyCreditService creditService,
     IConfiguration configuration,
     ILogger<PortalInvitationService> logger)
 {
@@ -69,8 +70,8 @@ public sealed class PortalInvitationService(
             throw new PortalInvitationException("شمارهٔ همراه مشتری ثبت نشده است؛ برای ارسال لینک ابتدا آن را کامل کنید.");
         }
 
-        // The fee buys the credit inquiries, and the inquiries need the national ID — refusing
-        // up front beats collecting the fee and failing the inquiry after (owner decision 2026-09-03).
+        // The inquiries need the national ID — refusing up front beats burning a credit and
+        // failing the inquiry after (owner decision 2026-09-03).
         if (string.IsNullOrWhiteSpace(customer.NationalId))
         {
             throw new PortalInvitationException("کد ملی مشتری ثبت نشده است؛ استعلام اعتباری بدون کد ملی ممکن نیست.");
@@ -88,23 +89,47 @@ public sealed class PortalInvitationService(
 
         var ttlHours = settings?.PortalInvitationTtlHours ?? defaults.PortalInvitationTtlHours;
 
-        // The inquiry fee is an owner-account concern (owner decision 2026-09-01): collected
-        // through the OWNER's gateway, so its amount lives on PlatformPaymentSettings — never on
-        // the agency's settings. The default mirrors the entity's own initializer for a fresh row.
-        var platformPayment = await dbContext.PlatformPaymentSettings.AsNoTracking()
+        // No inquiry fee is ever collected through the platform here (owner decision 2026-10-13,
+        // change 1): the agency's pre-bought credit funds each api.ir call and the customer pays
+        // the agency directly, off-platform. A fresh report inside the 30-day cache window
+        // (CLAUDE.md rule 26) is reused without spending a credit or re-querying api.ir — the same
+        // rule the chain start applies. Legacy Pending links created before this decision stay
+        // payable through the old path until they expire.
+        var now = DateTimeOffset.UtcNow;
+        var reuseCutoff = now - PolicyVerificationService.ReportReuseWindow;
+        var reusableReport = await dbContext.CreditReports.AsNoTracking()
+            .Where(r => r.CustomerId == customerId
+                && r.RawSuccess
+                && r.RetrievedAtUtc >= reuseCutoff)
+            .OrderByDescending(r => r.RetrievedAtUtc)
+            .ThenByDescending(r => r.BizId)
             .FirstOrDefaultAsync(ct);
-        var fee = platformPayment?.InquiryFeeToman ?? new Aqsat.Domain.PlatformPaymentSettings().InquiryFeeToman;
+
+        // Credit gate BEFORE the link and its SMS exist: a zero balance refuses with the one clear
+        // Persian message and mints nothing — never a link the customer cannot use.
+        if (reusableReport is null && !await creditService.HasCreditsAsync(agencyId, ct))
+        {
+            throw new PortalInvitationException(AgencyCreditService.InsufficientCreditsMessage);
+        }
 
         var invitation = new CustomerPortalInvitation
         {
             AgencyId = agencyId,
             CustomerId = customerId,
             Token = GenerateToken(),
-            InquiryFeeToman = fee,
+            InquiryFeeToman = 0,
             CreatedByUserId = currentUserId,
-            CreatedAtUtc = DateTimeOffset.UtcNow,
-            ExpiresAtUtc = DateTimeOffset.UtcNow.AddHours(ttlHours),
-            Status = PortalInvitationStatus.Pending,
+            CreatedAtUtc = now,
+            ExpiresAtUtc = now.AddHours(ttlHours),
+            // Settled at zero from creation — the link's job is status viewing, not fee payment
+            // (owner decision 2026-10-13, change 1); Status=Paid also keeps it immune to the lazy
+            // Pending→Expired flip while the inquiry runs.
+            Status = PortalInvitationStatus.Paid,
+            PaidAtUtc = now,
+            PaidAmountToman = 0,
+            Stage = reusableReport is null
+                ? PolicyVerificationStage.FeePaid
+                : PolicyVerificationStage.ReportReady,
         };
         dbContext.CustomerPortalInvitations.Add(invitation);
         // The RLS-exempt token→agency row, written in the same transaction as the invitation —
@@ -115,12 +140,31 @@ public sealed class PortalInvitationService(
             Token = invitation.Token,
             InvitationId = invitation.Id,
         });
+        if (reusableReport is not null)
+        {
+            // Audit the reuse exactly like the chain start does — no credit spent, no api.ir call.
+            dbContext.AuditEntries.Add(new AuditEntry
+            {
+                AgencyId = agencyId,
+                UserId = currentUserId,
+                UserDisplayName = "نمایندگی",
+                EntityType = nameof(CustomerPortalInvitation),
+                EntityId = invitation.Id,
+                PolicyId = Guid.Empty,
+                Action = AuditAction.PolicyVerification,
+                Description =
+                    $"بازیافت استعلام اعتباری قبلی ({reusableReport.RetrievedAtUtc:yyyy-MM-dd HH:mm} UTC) برای {customer.FullName} — بدون استعلام مجدد و بدون مصرف اعتبار",
+                OccurredAt = now,
+            });
+        }
         await dbContext.SaveChangesAsync(ct);
 
+        // The status-link SMS (no payment language — nothing is owed): the customer gets a window
+        // onto the inquiry's progress; RunInquiriesAsync sends its own completion note too.
         var link = $"{configuration["Portal:PublicBaseUrl"]?.TrimEnd('/')}/portal/{invitation.Token}";
         var smsText =
             $"{customer.FullName} عزیز،\n" +
-            "برای پرداخت کارمزد استعلام بیمه و تکمیل پروندهٔ خود، روی لینک زیر کلیک کنید:\n" +
+            "استعلام اعتباری شما توسط نمایندگی در حال انجام است. برای مشاهدهٔ وضعیت پروندهٔ خود، روی لینک زیر کلیک کنید:\n" +
             $"{link}\n" +
             $"اعتبار لینک: {ttlHours} ساعت.";
 
@@ -136,32 +180,16 @@ public sealed class PortalInvitationService(
             logger.LogWarning(ex, "Portal-invitation SMS failed for customer {CustomerId}.", customerId);
         }
 
-        return new PortalInvitationResult(invitation, smsSent);
-    }
-
-    /// <summary>The invitation plus the agency scope it was resolved under — the caller needs
-    /// the agency for any follow-up read, because the ambient scope is restored to its previous
-    /// (anonymous) value once this call returns.</summary>
-    public sealed record TokenLookupResult(CustomerPortalInvitation Invitation, Guid AgencyId);
-
-    public async Task<TokenLookupResult> GetByTokenAsync(string token, CancellationToken ct = default)
-    {
-        return await RunWithAgencyScopeAsync(token, ct, async (invitation, agencyId) =>
+        // Direct inquiry — «مستقیم برود برای استعلام» (owner decision 2026-10-13, change 1). The
+        // credit pre-flight above plus RunInquiriesAsync's atomic spend keep it race-free; a
+        // refusal leaves the stage at FeePaid so the customer file's «تلاش مجدد استعلام» button
+        // (RetryStandaloneInquiriesAsync) can re-fire it without a second credit ever being owed.
+        if (reusableReport is null)
         {
-            await ApplyLazyExpiryAsync(invitation, ct);
-            return new TokenLookupResult(invitation, agencyId);
-        });
-    }
+            await policyVerificationService.RunInquiriesAsync(invitation, agencyId, ct);
+        }
 
-    /// <summary>Display name for the public portal page — pass the agency id from
-    /// TokenLookupResult; the ambient scope is anonymous again by the time this is called.</summary>
-    public async Task<string> GetCustomerDisplayNameAsync(Guid agencyId, Guid customerId, CancellationToken ct = default)
-    {
-        return await RunWithAgencyScopeAsync(agencyId, async () =>
-            await dbContext.Customers.AsNoTracking()
-                .Where(c => c.Id == customerId)
-                .Select(c => c.FullName)
-                .FirstAsync(ct));
+        return new PortalInvitationResult(invitation, smsSent);
     }
 
     public async Task<PortalPaymentResult> PayAsync(string token, string? customerIp, CancellationToken ct = default)
@@ -375,28 +403,6 @@ public sealed class PortalInvitationService(
                     .FirstOrDefaultAsync(i => i.Token == token, ct)
                     ?? throw new PortalInvitationException("لینک یافت نشد یا اعتبار آن به پایان رسیده است.");
                 return await work(invitation, agencyId);
-            }
-            finally
-            {
-                await dbContext.Database.CloseConnectionAsync();
-            }
-        }
-        finally
-        {
-            Aqsat.Infrastructure.Persistence.AgencyContext.Current = previousAgency;
-        }
-    }
-
-    private async Task<TResult> RunWithAgencyScopeAsync<TResult>(Guid agencyId, Func<Task<TResult>> work)
-    {
-        var previousAgency = Aqsat.Infrastructure.Persistence.AgencyContext.Current;
-        Aqsat.Infrastructure.Persistence.AgencyContext.Current = agencyId;
-        try
-        {
-            await dbContext.Database.OpenConnectionAsync();
-            try
-            {
-                return await work();
             }
             finally
             {

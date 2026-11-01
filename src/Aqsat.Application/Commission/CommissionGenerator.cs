@@ -23,13 +23,15 @@ public static class CommissionGenerator
             throw new ArgumentException("حداقل یک قسط برای تولید کارمزد لازم است.", nameof(installments));
         }
 
-        var totalCommission = Math.Round(netPremium * ratePercent / 100m, 0, MidpointRounding.ToEven);
+        // AwayFromZero everywhere (matches TodayMath/RiskDecisionEngine) — banker's rounding here
+        // made a x.5 commission land on the even neighbor while every other money path rounds up.
+        var totalCommission = Math.Round(netPremium * ratePercent / 100m, 0, MidpointRounding.AwayFromZero);
         var slices = new List<CommissionSlice>();
         var allocated = 0m;
 
         if (downPayment > 0)
         {
-            var downShare = Math.Round(totalCommission * (downPayment / totalReceivable), 0, MidpointRounding.ToEven);
+            var downShare = Math.Round(totalCommission * (downPayment / totalReceivable), 0, MidpointRounding.AwayFromZero);
             slices.Add(new CommissionSlice(null, downPayment, downShare, PayableImmediately: true));
             allocated += downShare;
         }
@@ -40,7 +42,7 @@ public static class CommissionGenerator
             var isLast = i == installments.Count - 1;
             var share = isLast
                 ? totalCommission - allocated
-                : Math.Round(totalCommission * (amount / totalReceivable), 0, MidpointRounding.ToEven);
+                : Math.Round(totalCommission * (amount / totalReceivable), 0, MidpointRounding.AwayFromZero);
 
             slices.Add(new CommissionSlice(installmentId, amount, share, PayableImmediately: false));
             allocated += share;

@@ -17,9 +17,11 @@ public sealed class VehicleConfiguration : AqsatEntityConfiguration<Vehicle>
         builder.Property(v => v.Make).HasMaxLength(60);
         builder.Property(v => v.Model).HasMaxLength(60);
 
-        builder.Property(v => v.PlateTwoDigit).HasMaxLength(2);
+        // Motorcycle reuses TwoDigit (first 3 digits) + ThreeDigit (last 5 digits) — no new
+        // columns, just widening the two digit-structured fields to fit 3+5.
+        builder.Property(v => v.PlateTwoDigit).HasMaxLength(3);
         builder.Property(v => v.PlateLetter).HasMaxLength(10);
-        builder.Property(v => v.PlateThreeDigit).HasMaxLength(3);
+        builder.Property(v => v.PlateThreeDigit).HasMaxLength(5);
         builder.Property(v => v.PlateIranCode).HasMaxLength(2);
         builder.Property(v => v.PlateNormalized).HasMaxLength(30);
         builder.Property(v => v.EngineNumber).HasMaxLength(30);

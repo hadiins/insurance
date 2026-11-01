@@ -71,6 +71,24 @@ public class DueDateCalculatorTests
         Assert.Throws<ArgumentOutOfRangeException>(() => DueDateCalculator.CalculateDueDate(start, -1));
     }
 
+    /// <summary>AddPersianMonths is also called directly, with non-sequential offsets (installment
+    /// edits re-lay the following installments; Fanavaran import derives the policy EndDate from a
+    /// duration). The clamp/leap cases above go through CalculateDueDate, so this pins the direct
+    /// API: a 1-month step from the 29th of Esfand must stay on the 29th, where Gregorian AddMonths
+    /// would land on the 31st of Farvardin.</summary>
+    [Fact]
+    public void AddPersianMonths_keeps_the_persian_day_for_direct_offsets()
+    {
+        var esfand29 = Jalali(1405, 12, 29);
+
+        Assert.Equal(esfand29, DueDateCalculator.AddPersianMonths(esfand29, 0));
+        Assert.Equal(Jalali(1406, 1, 29), DueDateCalculator.AddPersianMonths(esfand29, 1));
+        Assert.Equal(Jalali(1406, 12, 29), DueDateCalculator.AddPersianMonths(esfand29, 12));
+
+        var aban30 = Jalali(1405, 8, 30);
+        Assert.Equal(Jalali(1405, 10, 30), DueDateCalculator.AddPersianMonths(aban30, 2));
+    }
+
     [Fact]
     public async Task Deadline_shifts_past_a_holiday_but_due_date_never_moves()
     {

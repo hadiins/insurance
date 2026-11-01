@@ -18,7 +18,7 @@ import { PolicyNumberField, type PolicyNumberSuggestionDto } from "./PolicyNumbe
 import { IdentityKindPicker } from "../../components/IdentityKindPicker";
 import { PlateField, EMPTY_PLATE, isPlateFilled, type PlateParts } from "./PlateField";
 import { JalaliDateField } from "../../components/JalaliDateField";
-import { addOneJalaliYear, toJalaliDateTimeDisplay, toJalaliDisplay } from "../../lib/jalali";
+import { addOneJalaliYear, toJalaliDateTimeDisplay, toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { MoneyInput } from "../../components/MoneyInput";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS } from "../../components/form";
 import { PolicyVerificationStep } from "./PolicyVerificationStep";
@@ -131,7 +131,7 @@ interface WizardDraft {
   paymentType: PaymentType;
 }
 
-const TODAY = new Date().toISOString().slice(0, 10);
+const TODAY = todayIsoLocal();
 
 const STEP_LABELS: Record<Step, string> = {
   1: "مشتری",
@@ -320,6 +320,10 @@ export function NewPolicyPage() {
   const [receiveReferenceNo, setReceiveReferenceNo] = useState("");
   const [receiving, setReceiving] = useState(false);
   const [received, setReceived] = useState(false);
+  const [postponePaidOn, setPostponePaidOn] = useState<string | null>(null);
+  const [postponing, setPostponing] = useState(false);
+  const [postponeError, setPostponeError] = useState<string | null>(null);
+  const [showingPostpone, setShowingPostpone] = useState(false);
   const [chequeNumber, setChequeNumber] = useState("");
   const [chequeBankName, setChequeBankName] = useState("");
   const [chequeDueDate, setChequeDueDate] = useState(TODAY);
@@ -946,6 +950,27 @@ export function NewPolicyPage() {
     }
   }
 
+  // After the down payment has been received, the operator can postpone (or bring forward) the
+  // recorded receipt date using the new /verification/down-payment/paid-on endpoint.
+  async function handlePostpone() {
+    if (!postponePaidOn || !created) return;
+    setPostponing(true);
+    setPostponeError(null);
+    try {
+      await api.post(`/policies/${created.policyId}/verification/down-payment/paid-on`, {
+        paidOn: postponePaidOn,
+      });
+      setShowingPostpone(false);
+      setPostponePaidOn(null);
+    } catch (err) {
+      setPostponeError(
+        err instanceof ApiError ? err.message : "تأجیل تاریخ پیشپرداخت ناموفق بود.",
+      );
+    } finally {
+      setPostponing(false);
+    }
+  }
+
   // Owner decision 2026-08-28: «ثبت نهایی» only enables once the defined down payment has actually
   // been received; with no down payment at all the agent finalizes right after reviewing the file
   // summary above. The cash path needs its one full payment recorded instead.
@@ -977,6 +1002,10 @@ export function NewPolicyPage() {
     });
   }
 
+    setPostponePaidOn(null);
+    setPostponing(false);
+    setPostponeError(null);
+    setShowingPostpone(false);
   async function finalize() {
     if (!canFinalize || !created) return;
     const policyId = created.policyId;
@@ -1508,6 +1537,39 @@ export function NewPolicyPage() {
           />
           {!verificationRejected && (
             <div className="mt-4">
+                  {paymentType === "installment" && (
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setShowingPostpone(!showingPostpone)}
+                        disabled={postponing}
+                        className="rounded-(--r) border border-(--edge-2) bg-transparent px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--hov) disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        تأجیل تاریخ دریافت
+                      </button>
+                      {showingPostpone && !postponing && (
+                        <div className="flex items-center gap-2">
+                          <JalaliDateField
+                            value={postponePaidOn ?? todayIsoLocal()}
+                            onChange={setPostponePaidOn}
+                            className="w-[160px]"
+                          />
+                          <button
+                            type="button"
+                            onClick={handlePostpone}
+                            disabled={!postponePaidOn}
+                            className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            ثبت
+                          </button>
+                          {postponeError && (
+                            <span className="text-[11px] text-(--ember)">{postponeError}</span>
+                          )}
+                        </div>
+                      )}
+                      {postponing && <span className="text-[12px] text-(--ice-3)">در حال ثبت…</span>}
+                    </div>
+                  )}
               <button type="button" onClick={() => setStep(3)} className={BTN_SECONDARY}>
                 مرحلهٔ قبل
               </button>
@@ -1554,9 +1616,48 @@ export function NewPolicyPage() {
           {(paymentType === "cash" || scheduledDownPayment > 0) && (
             <div className="mb-4 border-t border-(--edge)/50 pt-3">
               {received ? (
-                <div className="text-[12.5px] font-semibold text-(--mint)">
-                  {paymentType === "cash" ? "پرداخت کامل با موفقیت ثبت شد." : "پیشپرداخت با موفقیت دریافت و ثبت شد."}
-                </div>
+                <>
+                  <div className="text-[12.5px] font-semibold text-(--mint)">
+                    {paymentType === "cash" ? "پرداخت کامل با موفقیت ثبت شد." : "پیشپرداخت با موفقیت دریافت و ثبت شد."}
+                  </div>
+                  {paymentType === "installment" && (
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <div className="text-[12.5px] leading-relaxed text-(--ice-2)">
+                        تاریخ ثبت‌شده:{" "}
+                        <span className="font-semibold">{toJalaliDisplay(receivePaidOn)}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowingPostpone(!showingPostpone)}
+                        disabled={postponing}
+                        className="rounded-(--r) border border-(--edge-2) bg-transparent px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--hov) disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        تأجیل تاریخ دریافت
+                      </button>
+                      {showingPostpone && !postponing && (
+                        <div className="flex items-center gap-2">
+                          <JalaliDateField
+                            value={postponePaidOn ?? todayIsoLocal()}
+                            onChange={setPostponePaidOn}
+                            className="w-[160px]"
+                          />
+                          <button
+                            type="button"
+                            onClick={handlePostpone}
+                            disabled={!postponePaidOn}
+                            className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            ثبت
+                          </button>
+                          {postponeError && (
+                            <span className="text-[11px] text-(--ember)">{postponeError}</span>
+                          )}
+                        </div>
+                      )}
+                      {postponing && <span className="text-[12px] text-(--ice-3)">در حال ثبت…</span>}
+                    </div>
+                  )}
+                </>
               ) : (
                 <>
                   <div className="mb-2 text-[12.5px] font-semibold text-(--ice)">

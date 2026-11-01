@@ -45,7 +45,8 @@ export function MarketerPanelPage() {
       .get<MarketerCustomerDto[]>("/marketer-panel/customers")
       .then(setCustomers)
       .catch((err) => setError(err instanceof ApiError ? err.message : "این کاربر به‌عنوان بازاریاب ثبت نشده است."));
-    api.get<CommissionSummaryDto>("/marketer-panel/commissions").then(setCommissions).catch(() => {});
+    api.get<CommissionSummaryDto>("/marketer-panel/commissions").then(setCommissions).catch((err) =>
+      setError(err instanceof ApiError ? err.message : "خطا در بارگذاری پورسانت"));
   }, []);
 
   return (

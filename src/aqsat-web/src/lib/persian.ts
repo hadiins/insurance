@@ -87,10 +87,6 @@ export function isValidPassport(input: string | null | undefined): boolean {
   return classifyIdentityDoc(input) === "Passport";
 }
 
-export function isValidForeignNationalId(input: string | null | undefined): boolean {
-  return classifyIdentityDoc(input) === "IranianNationalId" || classifyIdentityDoc(input) === "ForeignResidentNationalId";
-}
-
 /** Persian labels for the CustomerKind selector, shared by the issuance wizard and the standalone
  * new-customer form (the backend's [JsonStringEnumConverter] makes these exact wire strings). */
 export const CUSTOMER_KIND_LABELS = {

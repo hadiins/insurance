@@ -51,6 +51,18 @@ public sealed class PortalInvitationsController(
     public async Task<ActionResult<IReadOnlyList<PortalInvitationDto>>> ListForCustomer(
         Guid customerId, CancellationToken ct)
     {
+        // Rule 11/17 — a foreign CustomerId must surface as not-found, not as "no invitations":
+        // RLS silently returns zero rows for another agency's customer, which reads exactly like
+        // "this customer has never been invited" (same guard as GetCreditReport below).
+        try
+        {
+            await scopeGuard.EnsureExistsInScopeAsync<Customer>(customerId, ct);
+        }
+        catch (InvalidOperationException)
+        {
+            return NotFound();
+        }
+
         var invitations = await dbContext.CustomerPortalInvitations.AsNoTracking()
             .Where(i => i.CustomerId == customerId)
             .OrderByDescending(i => i.BizId)
@@ -80,8 +92,9 @@ public sealed class PortalInvitationsController(
 
         var report = await verificationService.GetLatestCustomerReportAsync(customerId, ct);
 
-        // A standalone link whose fee landed but whose inquiries failed (Status=Paid, Stage=FeePaid)
-        // is what the UI's «تلاش مجدد استعلام» button targets.
+        // A standalone link whose inquiry run failed (Status=Paid, Stage=FeePaid — zero-fee since
+        // owner decision 2026-10-13 change 1, legacy-paid before it) is what the UI's
+        // «تلاش مجدد استعلام» button targets.
         var failedStandalone = await dbContext.CustomerPortalInvitations.AsNoTracking()
             .Where(i => i.CustomerId == customerId
                 && i.PolicyId == null
@@ -96,9 +109,9 @@ public sealed class PortalInvitationsController(
             failedStandalone?.Id));
     }
 
-    /// <summary>Re-fires both api.ir inquiries for a standalone (customer-file) link whose fee
-    /// landed but whose inquiry run failed — no second fee. Other-agency invitation ids are
-    /// invisible under RLS and come back 404.</summary>
+    /// <summary>Re-fires both api.ir inquiries for a standalone (customer-file) link whose inquiry
+    /// run failed (stage still FeePaid) — no second charge, no second credit for the same run.
+    /// Other-agency invitation ids are invisible under RLS and come back 404.</summary>
     [HttpPost("{invitationId:guid}/retry-inquiries")]
     [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult<CustomerCreditReportDto>> RetryStandaloneInquiries(

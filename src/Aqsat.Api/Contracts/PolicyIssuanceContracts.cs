@@ -29,8 +29,8 @@ public sealed record VehicleInput(
     [MaxLength(30)] string? Chassis,
     [MaxLength(60)] string? Make,
     [MaxLength(60)] string? Model, int? Year,
-    byte? PlateType = null, [MaxLength(2)] string? PlateTwoDigit = null, [MaxLength(10)] string? PlateLetter = null,
-    [MaxLength(3)] string? PlateThreeDigit = null, [MaxLength(2)] string? PlateIranCode = null,
+    byte? PlateType = null, [MaxLength(3)] string? PlateTwoDigit = null, [MaxLength(10)] string? PlateLetter = null,
+    [MaxLength(5)] string? PlateThreeDigit = null, [MaxLength(2)] string? PlateIranCode = null,
     [MaxLength(30)] string? EngineNumber = null, [MaxLength(80)] string? VehicleType = null, int? ManufactureYear = null);
 
 /// <summary>Length caps mirror the PropertySubject columns (B14).</summary>

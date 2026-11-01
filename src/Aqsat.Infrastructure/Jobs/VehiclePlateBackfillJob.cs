@@ -41,7 +41,7 @@ public sealed class VehiclePlateBackfillJob(AppDbContext dbContext)
 
                 foreach (var vehicle in batch)
                 {
-                    var parts = PlateParser.Parse(vehicle.Plate);
+                    var parts = PlateParser.ParseWithMotorcycle(vehicle.Plate);
                     if (parts.IsParsed)
                     {
                         vehicle.PlateTwoDigit = parts.TwoDigit;

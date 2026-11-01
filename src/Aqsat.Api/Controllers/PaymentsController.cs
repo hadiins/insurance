@@ -134,10 +134,15 @@ public sealed class PaymentsController(AppDbContext dbContext, ICurrentUserConte
         var customerId = hint.Policy.CustomerId;
 
         // "unsettled installments of this customer" (§3.4) — a customer's installments can span
-        // more than one policy, so this is not scoped to hint.PolicyId.
+        // more than one policy, so this is not scoped to hint.PolicyId. Cancelled policies are
+        // excluded: their pending commission slices were forfeited on rejection and nothing on them
+        // is collectible, so allocating a new receipt onto one would take money for a policy the
+        // agency refused and flip its commission Payable (CLAUDE.md money rules).
         var unsettled = await dbContext.Installments
             .Include(i => i.Policy)
-            .Where(i => i.Policy.CustomerId == customerId && i.Status != InstallmentStatus.Settled)
+            .Where(i => i.Policy.CustomerId == customerId
+                && i.Status != InstallmentStatus.Settled
+                && i.Policy.Status != PolicyStatus.Cancelled)
             .OrderBy(i => i.DueDate)
             .ToListAsync(ct);
 

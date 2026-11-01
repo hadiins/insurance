@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
-import { toJalaliDisplay } from "../../lib/jalali";
+import { toJalaliDisplay, todayIsoLocal, isoLocalDaysAgo } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
@@ -49,8 +49,8 @@ const METHOD_LABEL: Record<string, string> = {
 };
 const CHEQUE_STATUS_LABEL: Record<string, string> = { Held: "نزد صندوق", AtBank: "نزد بانک", Cleared: "وصول‌شده", Bounced: "برگشتی" };
 
-const TODAY = new Date().toISOString().slice(0, 10);
-const MONTH_AGO = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+const TODAY = todayIsoLocal();
+const MONTH_AGO = isoLocalDaysAgo(30);
 
 /** «گزارش دریافتی‌ها» — Stage 6/7: every real receipt in a date range, split by صندوق/بانک/چک
  * with a cheque-status breakdown. */

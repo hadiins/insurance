@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa, money, toLatinDigits } from "../../lib/persian";
-import { toJalaliDisplay } from "../../lib/jalali";
+import { toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { MoneyInput } from "../../components/MoneyInput";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { EmptyState } from "../../components/EmptyState";
@@ -61,7 +61,7 @@ export function SchedulePolicyPage() {
 
   const [cashBoxes, setCashBoxes] = useState<CashBoxDto[]>([]);
   const [bankAccounts, setBankAccounts] = useState<BankAccountDto[]>([]);
-  const [receivePaidOn, setReceivePaidOn] = useState(new Date().toISOString().slice(0, 10));
+  const [receivePaidOn, setReceivePaidOn] = useState(todayIsoLocal());
   const [receiveMethodType, setReceiveMethodType] = useState<MethodType>("Cash");
   const [receiveCashBoxId, setReceiveCashBoxId] = useState("");
   const [receiveBankAccountId, setReceiveBankAccountId] = useState("");
@@ -71,7 +71,7 @@ export function SchedulePolicyPage() {
 
   const [chequeNumber, setChequeNumber] = useState("");
   const [chequeBankName, setChequeBankName] = useState("");
-  const [chequeDueDate, setChequeDueDate] = useState(new Date().toISOString().slice(0, 10));
+  const [chequeDueDate, setChequeDueDate] = useState(todayIsoLocal());
   const [chequePresenterName, setChequePresenterName] = useState("");
 
   useEffect(() => {
@@ -110,7 +110,7 @@ export function SchedulePolicyPage() {
     setError(null);
     setReceived(false);
     setReceiveReferenceNo("");
-    setReceivePaidOn(new Date().toISOString().slice(0, 10));
+    setReceivePaidOn(todayIsoLocal());
   }
 
   useEffect(() => {

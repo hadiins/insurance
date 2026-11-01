@@ -29,8 +29,11 @@ public sealed record PublicPortalStageInfo(
 
 /// <summary>
 /// The staged issuance-verification chain between wizard steps 3 and 4 (owner decision
-/// 2026-09-01): fee payment → credit inquiries (api.ir UnpaidCheque + ActiveLoans) → agency
-/// decision → customer contract approval → down payment. Operator actions run in the caller's
+/// 2026-09-01, funding reworked by owner decision 2026-10-13 change 1): the start mints a
+/// zero-fee, already-settled portal link and fires the credit inquiries immediately (api.ir
+/// UnpaidCheque + ActiveLoans — one agency verification credit each) → agency decision → customer
+/// contract approval → down payment. The customer never pays an inquiry fee through the platform;
+/// they pay the agency directly, off-platform. Operator actions run in the caller's
 /// RLS scope; token actions resolve the agency through the RLS-exempt token index exactly like
 /// PortalInvitationService. Rejection cancels the policy — «براش بیمه اقساطی تعریف نشود».
 /// </summary>
@@ -44,8 +47,8 @@ public sealed class PolicyVerificationService(
     ILogger<PolicyVerificationService> logger)
 {
     /// <summary>Credit-inquiry cache window (CLAUDE.md rule 26) — a report younger than this is
-    /// reused by the wizard instead of re-queried, so the fee is charged at most once per
-    /// customer per 30 days.</summary>
+    /// reused by the wizard instead of re-queried, so the inquiry (and its credit) is spent at most
+    /// once per customer per 30 days.</summary>
     public static readonly TimeSpan ReportReuseWindow = TimeSpan.FromDays(30);
 
     public async Task<PolicyVerificationResult> CreateForPolicyAsync(
@@ -131,15 +134,18 @@ public sealed class PolicyVerificationService(
 
         var ttlHours = settings.PortalInvitationTtlHours != 0 ? settings.PortalInvitationTtlHours : defaults.PortalInvitationTtlHours;
 
-        var platformPayment = await dbContext.PlatformPaymentSettings.AsNoTracking()
-            .FirstOrDefaultAsync(ct);
-        var fee = platformPayment?.InquiryFeeToman ?? new PlatformPaymentSettings().InquiryFeeToman;
+        // The inquiry fee is NEVER collected through the platform from here on (owner decision
+        // 2026-10-13, change 1): each api.ir inquiry is funded by one credit from the agency's
+        // pre-bought block, and the customer pays the agency directly, off-platform. The link
+        // minted below is therefore settled at zero from the start — its remaining jobs are
+        // status, contract approval and the down payment. (Legacy FeePending rows created before
+        // this decision stay payable through the old path until they expire.)
 
         // A fresh report — standalone (customer-file portal link) or from a previous policy chain —
-        // inside the 30-day cache window (CLAUDE.md rule 26) is reused instead of charging the fee
-        // and re-querying api.ir: the chain starts at ReportReady with a zero fee and no SMS
-        // (owner decision 2026-09-03). The report row itself is COPIED onto this policy with its
-        // original RetrievedAtUtc preserved — the same snapshot pattern as InquiryFeeToman.
+        // inside the 30-day cache window (CLAUDE.md rule 26) is reused instead of spending a
+        // credit and re-querying api.ir: the chain starts at ReportReady with no new inquiry and
+        // no SMS (owner decision 2026-09-03). The report row itself is COPIED onto this policy with
+        // its original RetrievedAtUtc preserved.
         var reuseCutoff = DateTimeOffset.UtcNow - ReportReuseWindow;
         var reusableReport = await dbContext.CreditReports.AsNoTracking()
             .Where(r => r.CustomerId == customer.Id
@@ -150,6 +156,18 @@ public sealed class PolicyVerificationService(
             .FirstOrDefaultAsync(ct);
 
         var now = DateTimeOffset.UtcNow;
+
+        // Credit gate BEFORE anything exists (owner decision 2026-10-13, change 1): a zero balance
+        // refuses the start with the one clear Persian message and mints NO link and NO SMS — not
+        // after a link already went out. Mirrors RunInquiriesAsync's shortcut: a passport-only
+        // chain runs without api.ir at all, so it must not demand credits either.
+        var externalInquiryApplies = customer.NationalId is not null
+            && customer.Kind != CustomerKind.ForeignPassportOnly;
+        if (reusableReport is null && externalInquiryApplies
+            && !await creditService.HasCreditsAsync(agencyId, ct))
+        {
+            throw new PortalInvitationException(AgencyCreditService.InsufficientCreditsMessage);
+        }
         var invitation = new CustomerPortalInvitation
         {
             // Client-side key: the reuse path's audit row (written in this same SaveChanges)
@@ -160,22 +178,19 @@ public sealed class PolicyVerificationService(
             CustomerId = customer.Id,
             PolicyId = policy.Id,
             Token = GenerateToken(),
-            InquiryFeeToman = reusableReport is null ? fee : 0,
+            InquiryFeeToman = 0,
             DownPaymentAmountToman = policy.DownPayment,
             CreatedByUserId = currentUserId,
             CreatedAtUtc = now,
             ExpiresAtUtc = now.AddHours(ttlHours),
-            Status = reusableReport is null ? PortalInvitationStatus.Pending : PortalInvitationStatus.Paid,
-            Stage = reusableReport is null ? PolicyVerificationStage.FeePending : PolicyVerificationStage.ReportReady,
+            // Paid at zero from creation — new chains have no fee stage at all (the inquiry below
+            // is credit-funded), and Status=Paid keeps the link immune to the lazy Pending→Expired
+            // flip while it waits for contract approval and the down payment.
+            Status = PortalInvitationStatus.Paid,
+            PaidAtUtc = now,
+            PaidAmountToman = 0,
+            Stage = reusableReport is null ? PolicyVerificationStage.FeePaid : PolicyVerificationStage.ReportReady,
         };
-        if (reusableReport is not null)
-        {
-            // Fee "settled" at zero at creation — Status=Paid also keeps the link immune to the
-            // lazy Pending→Expired flip, and the customer still needs it for contract approval and
-            // the down payment.
-            invitation.PaidAtUtc = now;
-            invitation.PaidAmountToman = 0;
-        }
         dbContext.CustomerPortalInvitations.Add(invitation);
         dbContext.PortalInvitationTokenIndex.Add(new PortalInvitationTokenIndex
         {
@@ -222,6 +237,9 @@ public sealed class PolicyVerificationService(
         }
         await dbContext.SaveChangesAsync(ct);
 
+        // The status-link SMS first (no payment language — nothing is owed): the customer learns
+        // where to watch the chain; the agency-decision SMS later re-sends the same link for the
+        // contract approval and the down payment.
         var smsSent = false;
         try
         {
@@ -233,6 +251,13 @@ public sealed class PolicyVerificationService(
             // manually, so this is surfaced as a warning, not swallowed.
             logger.LogWarning(ex, "Policy-verification SMS failed for policy {PolicyId}.", policyId);
         }
+
+        // Direct inquiry — the «مستقیم برود برای استعلام» half of owner decision 2026-10-13,
+        // change 1. The pre-flight above plus the atomic spend inside RunInquiriesAsync keep it
+        // race-free: on success the chain lands at ReportReady with exactly one credit consumed;
+        // on any refusal it stays at FeePaid — retryable through POST retry-inquiries, never
+        // half-spent and never billed to the customer.
+        await RunInquiriesAsync(invitation, agencyId, ct);
 
         return new PolicyVerificationResult(invitation, smsSent);
     }
@@ -276,12 +301,15 @@ public sealed class PolicyVerificationService(
         return (invitation, report, notApplicableReason);
     }
 
-    /// <summary>Runs both credit inquiries for an invitation whose fee was just paid — a policy
-    /// chain (invitation.PolicyId set) or a standalone customer-file link (PolicyId null, owner
-    /// decision 2026-09-03). Callers must already hold the invitation's agency scope
-    /// (PortalInvitationService.PayAsync's open connection, or the retry endpoint's ambient
-    /// operator scope). A rejected call leaves the stage at FeePaid and returns the Persian
-    /// error — the fee is gone but the chain is retryable (POST /verification/retry-inquiries);
+    /// <summary>Runs both credit inquiries for an invitation whose fee stage is settled — a
+    /// zero-fee, credit-funded chain (owner decision 2026-10-13, change 1), a legacy link the
+    /// customer actually paid for, for a policy chain (invitation.PolicyId set) or a standalone
+    /// customer-file link (PolicyId null, owner decision 2026-09-03). Callers must already hold
+    /// the invitation's agency scope (the chain start's ambient operator scope,
+    /// PortalInvitationService's open connection, or the retry endpoint's ambient scope). A
+    /// refused run (zero credits, api.ir rejection) leaves the stage at FeePaid and returns the
+    /// Persian error — the chain is retryable (POST /verification/retry-inquiries) and the
+    /// customer was never charged;
     /// a sandboxed call yields a report with RawSuccess=false so the representative sees "no
     /// real data" instead of silent zeros.</summary>
     public async Task<InquiryRunResult> RunInquiriesAsync(
@@ -333,8 +361,7 @@ public sealed class PolicyVerificationService(
         // spend is the atomic UPDATE in ConsumeForInquiryAsync below; this is the cheap pre-flight.
         if (!await creditService.HasCreditsAsync(agencyId, ct))
         {
-            return new InquiryRunResult(false,
-                "اعتبار اعتبارسنجی نمایندگی به پایان رسیده است. برای ادامهٔ اعتبارسنجی، از مالک پلتفرم اعتبار تهیه کنید.");
+            return new InquiryRunResult(false, AgencyCreditService.InsufficientCreditsMessage);
         }
 
         var cheque = await apiIrClient.UnpaidChequeAsync(customer.NationalId!, agencyId, ct);
@@ -436,13 +463,14 @@ public sealed class PolicyVerificationService(
         return new InquiryRunResult(true, null);
     }
 
-    /// <summary>The retry path for a paid-but-failed inquiry run (stage still FeePaid, fee paid).</summary>
+    /// <summary>The retry path for a failed inquiry run (stage still FeePaid — zero-fee
+    /// credit-funded chains and legacy paid links alike).</summary>
     public async Task<InquiryRunResult> RetryInquiriesAsync(Guid policyId, CancellationToken ct = default)
     {
         var invitation = await GetOpenInvitationAsync(policyId, ct);
         if (invitation.Stage != PolicyVerificationStage.FeePaid)
         {
-            return new InquiryRunResult(false, "برای تلاش مجدد، وضعیت باید «کارمزد پرداخت‌شده و استعلام ناموفق» باشد.");
+            return new InquiryRunResult(false, "برای تلاش مجدد، وضعیت باید «استعلام انجام‌نشده و قابل تلاش مجدد» باشد.");
         }
 
         var agencyId = invitation.AgencyId;
@@ -450,9 +478,9 @@ public sealed class PolicyVerificationService(
         return result;
     }
 
-    /// <summary>The retry path for a standalone (customer-file) link whose inquiries failed after
-    /// the fee landed — same contract as RetryInquiriesAsync but keyed by invitation id, because a
-    /// standalone link has no policy to address it by.</summary>
+    /// <summary>The retry path for a standalone (customer-file) link whose inquiry run failed —
+    /// same contract as RetryInquiriesAsync but keyed by invitation id, because a standalone link
+    /// has no policy to address it by.</summary>
     public async Task<InquiryRunResult> RetryStandaloneInquiriesAsync(Guid invitationId, CancellationToken ct = default)
     {
         var invitation = await dbContext.CustomerPortalInvitations
@@ -464,7 +492,7 @@ public sealed class PolicyVerificationService(
 
         if (invitation.Stage != PolicyVerificationStage.FeePaid)
         {
-            return new InquiryRunResult(false, "برای تلاش مجدد، وضعیت باید «کارمزد پرداخت‌شده و استعلام ناموفق» باشد.");
+            return new InquiryRunResult(false, "برای تلاش مجدد، وضعیت باید «استعلام انجام‌نشده و قابل تلاش مجدد» باشد.");
         }
 
         return await RunInquiriesAsync(invitation, invitation.AgencyId, ct);
@@ -521,6 +549,29 @@ public sealed class PolicyVerificationService(
         if (!approve)
         {
             policy.Status = PolicyStatus.Cancelled;
+
+            // A policy is scheduled (installments + both commission ledgers) at wizard step 3, i.e.
+            // BEFORE the agency decides at step 4 — so a rejection leaves live money rows behind.
+            // They must never activate: CLAUDE.md's money rules say a slice becomes payable only on
+            // full settlement, and nothing on a rejected policy is ever collected. Forfeit the
+            // pending slices in the same transaction as the status change instead of leaving money
+            // pending on a policy the agency refused. Already-settled/paid slices are history and are
+            // never clawed back (partial default is proportional, no clawback).
+            var pendingMarketerSlices = await dbContext.CommissionEntries
+                .Where(c => c.PolicyId == policy.Id && c.Status == CommissionStatus.Pending)
+                .ToListAsync(ct);
+            foreach (var slice in pendingMarketerSlices)
+            {
+                slice.Status = CommissionStatus.Forfeited;
+            }
+
+            var pendingAgencySlices = await dbContext.AgencyCommissionEntries
+                .Where(c => c.PolicyId == policy.Id && c.Status == CommissionStatus.Pending)
+                .ToListAsync(ct);
+            foreach (var slice in pendingAgencySlices)
+            {
+                slice.Status = CommissionStatus.Forfeited;
+            }
         }
 
         dbContext.AuditEntries.Add(new AuditEntry
@@ -769,6 +820,57 @@ public sealed class PolicyVerificationService(
     /// business action via the coordinator, then settles exactly like the inline path. Called by
     /// the anonymous callback endpoint after the customer returns from the PSP. Returns the SPA
     /// URL the browser must be bounced to, carrying a machine-readable result.</summary>
+    public async Task PostponeDownPaymentPaidOnAsync(
+        Guid policyId, DateOnly paidOn, Guid currentUserId, string userDisplayName, CancellationToken ct = default)
+    {
+        if (!PaymentDateValidator.IsValid(paidOn))
+        {
+            throw new PortalInvitationException(PaymentDateValidator.ErrorMessage);
+        }
+
+        var invitation = await dbContext.CustomerPortalInvitations
+            .FirstOrDefaultAsync(i => i.PolicyId == policyId && !i.IsDeleted, ct);
+        var policy = await dbContext.Policies.FirstAsync(p => p.Id == policyId, ct);
+
+        // Guard (rules 15/17): postponing makes sense only once a down payment was actually
+        // received — otherwise this would return 200 having changed nothing while the audit row
+        // below claimed a date change that never happened.
+        var payment = await dbContext.Payments
+            .FirstOrDefaultAsync(p => p.InstallmentIdHint == policyId
+                && p.Method == WellKnownPaymentMethods.DownPayment && !p.IsDeleted, ct);
+        if (payment is null
+            && (invitation is null || invitation.DownPaymentPaidAtUtc is null))
+        {
+            throw new PortalInvitationException(
+                "پیش‌پرداختی برای این بیمه‌نامه دریافت نشده است؛ ابتدا دریافت پیش‌پرداخت را ثبت کنید.");
+        }
+
+        if (invitation is not null)
+        {
+            invitation.DownPaymentPaidAtUtc = paidOn.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        }
+
+        if (payment is not null)
+        {
+            payment.PaidOn = paidOn;
+        }
+
+        dbContext.AuditEntries.Add(new AuditEntry
+        {
+            AgencyId = policy.AgencyId,
+            UserId = currentUserId,
+            UserDisplayName = userDisplayName,
+            EntityType = nameof(CustomerPortalInvitation),
+            EntityId = invitation?.Id ?? policy.Id,
+            PolicyId = policy.Id,
+            Action = AuditAction.PolicyVerification,
+            Description = $"تغییر تاریخ دریافت پیشپرداخت بیمه‌نامهٔ {policy.PolicyNumber}",
+            OccurredAt = DateTimeOffset.UtcNow,
+        });
+        await dbContext.SaveChangesAsync(ct);
+    }
+
+
     public async Task<string> FinalizeDownPaymentCallbackAsync(
         string token, IReadOnlyDictionary<string, string> callbackParameters,
         string? customerIp, CancellationToken ct = default)
@@ -955,12 +1057,15 @@ public sealed class PolicyVerificationService(
         }
     }
 
+    /// <summary>The chain-start SMS: a pure status link now — the customer pays nothing through the
+    /// platform (owner decision 2026-10-13, change 1), so no payment language may appear here.
+    /// The same link carries the contract and the down payment after the agency approves.</summary>
     private string BuildLinkSms(string customerName, string token, int ttlHours)
     {
         var link = $"{configuration["Portal:PublicBaseUrl"]?.TrimEnd('/')}/portal/{token}";
         return
             $"{customerName} عزیز،\n" +
-            "برای پرداخت کارمزد استعلام و تکمیل فرایند بیمه‌نامهٔ اقساطی خود، روی لینک زیر کلیک کنید:\n" +
+            "استعلام اعتباری بیمه‌اقساطی شما در حال انجام است. برای مشاهدهٔ وضعیت فرایند، روی لینک زیر کلیک کنید:\n" +
             $"{link}\n" +
             $"اعتبار لینک: {ttlHours} ساعت.";
     }

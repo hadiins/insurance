@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
-import { toJalaliDisplay } from "../../lib/jalali";
+import { toJalaliDisplay, utcTimestampToJalaliDisplay, todayIsoLocal, isoLocalDaysAgo } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
@@ -64,8 +64,8 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const PAGE_SIZE = 25;
-const TODAY = new Date().toISOString().slice(0, 10);
-const MONTH_AGO = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+const TODAY = todayIsoLocal();
+const MONTH_AGO = isoLocalDaysAgo(30);
 
 export function SmsEffectivenessReportPage() {
   const [from, setFrom] = useState(MONTH_AGO);
@@ -278,7 +278,7 @@ export function SmsEffectivenessReportPage() {
                     <Td className="py-2.5">{toJalaliDisplay(r.dueDate)}</Td>
                     <Td className="py-2.5">{fa(r.reminderCount)}</Td>
                     <Td className="py-2.5 text-(--ice-3)">{r.offsets}</Td>
-                    <Td className="py-2.5 text-(--ice-3)">{toJalaliDisplay(r.firstReminderAt.slice(0, 10))}</Td>
+                    <Td className="py-2.5 text-(--ice-3)">{utcTimestampToJalaliDisplay(r.firstReminderAt)}</Td>
                     <Td className="py-2.5">
                       {r.firstPaidOnAfterReminder ? toJalaliDisplay(r.firstPaidOnAfterReminder) : "—"}
                     </Td>

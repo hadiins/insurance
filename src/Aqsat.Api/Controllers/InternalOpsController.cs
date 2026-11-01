@@ -43,7 +43,10 @@ public sealed class InternalOpsController(AppDbContext dbContext, IConfiguration
     /// <summary>Read-only pre-flight: which orgs does this code match, who belongs to them, and how
     /// many rows would each scoped table lose. RLS is toggled off inside the transaction so the
     /// counts are the truth, not the empty result the default SESSION_CONTEXT predicate returns.</summary>
+    // Same reasoning as the POST below: the secret match returns member MOBILE numbers and org
+    // structure, so the guessable surface must be throttled identically.
     [HttpGet]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("bootstrap")]
     public async Task<ActionResult<object>> Report([FromQuery] string? code, CancellationToken ct)
     {
         if (!SecretMatches())
@@ -112,7 +115,12 @@ public sealed class InternalOpsController(AppDbContext dbContext, IConfiguration
         }
     }
     /// <summary>The wipe itself — see the type-level summary for the exact order of operations.</summary>
+    // The only guard on this anonymous, destructive endpoint is the shared X-Ops-Secret header, so
+    // it must not also be the cheapest secret to brute-force: the same "bootstrap" policy that
+    // throttles the owner-bootstrap endpoint (5/hour/IP) applies here too, instead of an unlimited
+    // guessing budget.
     [HttpPost]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("bootstrap")]
     public async Task<ActionResult<object>> Wipe(AgencyWipeRequest request, CancellationToken ct)
     {
         if (!SecretMatches())

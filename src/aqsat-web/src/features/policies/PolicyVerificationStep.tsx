@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
-import { toJalaliDateTimeDisplay } from "../../lib/jalali";
+import { toJalaliDateTimeDisplay, toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { CreditReportCard, type CreditReportDto } from "../../components/CreditReportCard";
 import { WaiverNotice } from "../../components/WaiverNotice";
+import { JalaliDateField } from "../../components/JalaliDateField";
 
-/// Wizard step 3.5 (owner decision 2026-09-01) — the operator side of the issuance-verification
-/// chain: start it (the customer gets the portal link by SMS), watch the stage, read the api.ir
-/// credit report, approve or reject (reject cancels the policy), then hand off to the down-payment
-/// step. Stages advance on the customer's phone, so the view polls until it reaches a terminal
-/// stage or one that needs an operator decision. When the customer already has a fresh report
-/// (≤30 days, standalone or from a previous policy — owner decision 2026-09-03), starting the
-/// chain reuses it: the stage begins at ReportReady with a zero fee and no new inquiry.
+/// Wizard step 3.5 (owner decision 2026-09-01, funding reworked by 2026-10-13 change 1) — the
+/// operator side of the issuance-verification chain: starting it fires the api.ir credit inquiries
+/// immediately, funded by the agency's pre-bought verification credits — the customer never pays
+/// an inquiry fee through the platform. Watch the stage, read the credit report, approve or reject
+/// (reject cancels the policy), then hand off to the down-payment step. Later stages advance on
+/// the customer's phone, so the view polls until it reaches a terminal stage or one that needs an
+/// operator decision. When the customer already has a fresh report (≤30 days, standalone or from a
+/// previous policy — owner decision 2026-09-03), starting the chain reuses it: the stage begins at
+/// ReportReady with no new inquiry and no credit spent.
 interface PolicyVerificationDto {
   invitationId: string | null;
   token: string | null;
@@ -27,11 +30,14 @@ interface PolicyVerificationDto {
   smsSent: boolean | null;
   externalInquiryNotApplicable: boolean;
   externalInquiryNotApplicableReason: string | null;
+  reusedPreviousReport: boolean;
 }
 
 const STAGE_LABELS: Record<string, string> = {
+  // FeePending survives only on legacy links minted before owner decision 2026-10-13 change 1 —
+  // new chains never wait on a customer payment; the credit funds the inquiry directly.
   FeePending: "در انتظار پرداخت کارمزد استعلام توسط مشتری",
-  FeePaid: "کارمزد پرداخت شد — استعلام ناموفق",
+  FeePaid: "استعلام انجام نشد — قابل تلاش مجدد",
   ReportReady: "گزارش اعتباری آماده است — تصمیم شما لازم است",
   AgencyApproved: "تأیید شد — در انتظار تأیید قرارداد توسط مشتری",
   CustomerApproved: "مشتری قرارداد را تأیید کرد — نوبت پیشپرداخت است",
@@ -56,6 +62,10 @@ export function PolicyVerificationStep({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [postponePaidOn, setPostponePaidOn] = useState<string | null>(null);
+  const [postponing, setPostponing] = useState(false);
+  const [postponeError, setPostponeError] = useState<string | null>(null);
+  const [showingPostpone, setShowingPostpone] = useState(false);
   const [confirmingReject, setConfirmingReject] = useState(false);
 
   const load = useCallback(async () => {
@@ -104,6 +114,26 @@ export function PolicyVerificationStep({
       if (!approve) onRejected();
     });
 
+  const handlePostpone = async () => {
+    if (!postponePaidOn) return;
+    setPostponing(true);
+    setPostponeError(null);
+    try {
+      await api.post(`/policies/${policyId}/verification/down-payment/paid-on`, {
+        paidOn: postponePaidOn,
+      });
+      setShowingPostpone(false);
+      setPostponePaidOn(null);
+      await load();
+    } catch (err) {
+      setPostponeError(
+        err instanceof ApiError ? err.message : "تأجیل تاریخ پیشپرداخت ناموفق بود.",
+      );
+    } finally {
+      setPostponing(false);
+    }
+  };
+
   function copyLink() {
     if (!dto?.token) return;
     void navigator.clipboard.writeText(`${window.location.origin}/portal/${dto.token}`);
@@ -128,9 +158,9 @@ export function PolicyVerificationStep({
       {!dto?.invitationId ? (
         <div>
           <div className="mb-3 text-[12.5px] leading-relaxed text-(--ice-2)">
-            برای صدور اقساطی، ابتدا مشتری باید کارمزد استعلام اعتباری را از پورتال پرداخت کند، سپس استعلام چک برگشتی
-            و تسهیلات بانکی به‌صورت خودکار اجرا میشود و پس از بررسی شما و تأیید قرارداد توسط مشتری، پیشپرداخت قابل
-            دریافت خواهد بود.
+            برای صدور اقساطی، استعلام چک برگشتی و تسهیلات بانکی بلافاصله و با اعتبار نمایندگی به‌صورت خودکار
+            اجرا میشود؛ سپس پس از بررسی شما و تأیید قرارداد توسط مشتری، پیشپرداخت قابل دریافت خواهد بود.
+            مشتری هیچ کارمزدی از طریق پلتفرم پرداخت نمیکند.
           </div>
           <button type="button" onClick={start} disabled={busy} className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">
             {busy ? "در حال ارسال…" : "شروع اعتبارسنجی و ارسال لینک به مشتری"}
@@ -145,7 +175,7 @@ export function PolicyVerificationStep({
             {dto.inquiryFeeToman != null && (
               <div className="text-[11.5px] text-(--ice-3)">
                 {dto.inquiryFeeToman === 0
-                  ? "بدون کارمزد (استعلام قبلی)"
+                  ? "بدون کارمزد — از اعتبار نمایندگی"
                   : <>
                       کارمزد استعلام: <span className="tabular-nums">{money(dto.inquiryFeeToman)}</span> تومان
                     </>}
@@ -201,7 +231,8 @@ export function PolicyVerificationStep({
               {dto.stage === "FeePaid" && (
                 <div>
                   <div className="mb-2.5 text-[12.5px] leading-relaxed text-(--ember)">
-                    کارمزد پرداخت شد اما استعلام اعتباری از سرویس استعلام پاسخ نداد. کارمزد دوباره گرفته نمیشود.
+                    استعلام اعتباری از سرویس استعلام پاسخ نداد. با «تلاش مجدد» استعلام دوباره اجرا میشود —
+                    بدون هیچ پرداختی؛ فقط اعتبار نمایندگی مصرف میشود.
                   </div>
                   <button
                     type="button"
@@ -214,10 +245,10 @@ export function PolicyVerificationStep({
                 </div>
               )}
 
-              {dto.inquiryFeeToman === 0 && dto.creditReport && dto.stage !== "Completed" && (
+              {dto.reusedPreviousReport && dto.creditReport && dto.stage !== "Completed" && (
                 <div className="mb-3.5 rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-3 py-2 text-[12.5px] leading-relaxed text-(--mint)">
                   استعلام قبلی مشتری ({fa(toJalaliDateTimeDisplay(dto.creditReport.retrievedAtUtc))}) بازیافت شد —
-                  کارمزد و استعلام مجدد لازم نیست.
+                  استعلام مجدد و مصرف اعتبار لازم نیست.
                 </div>
               )}
 
@@ -299,6 +330,41 @@ export function PolicyVerificationStep({
                   <div className="text-[12.5px] font-semibold text-(--mint)">
                     پیشپرداخت بهصورت آنلاین پرداخت و ثبت شد.
                   </div>
+                  {dto.downPaymentPaidAtUtc && (
+                    <div className="text-[12.5px] leading-relaxed text-(--ice-2)">
+                      تاریخ دریافت:{" "}
+                      <span className="font-semibold">{toJalaliDisplay(dto.downPaymentPaidAtUtc)}</span>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowingPostpone(!showingPostpone)}
+                    disabled={postponing}
+                    className="rounded-(--r) border border-(--edge-2) bg-transparent px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--hov) disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    تأجیل تاریخ دریافت
+                  </button>
+                  {showingPostpone && !postponing && (
+                    <div className="flex items-center gap-2">
+                      <JalaliDateField
+                        value={postponePaidOn ?? todayIsoLocal()}
+                        onChange={setPostponePaidOn}
+                        className="w-[160px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handlePostpone}
+                        disabled={!postponePaidOn}
+                        className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        ثبت
+                      </button>
+                      {postponeError && (
+                        <span className="text-[11px] text-(--ember)">{postponeError}</span>
+                      )}
+                    </div>
+                  )}
+                  {postponing && <span className="text-[12px] text-(--ice-3)">در حال ثبت…</span>}
                   <button
                     type="button"
                     onClick={() => onChainCompleted(true)}

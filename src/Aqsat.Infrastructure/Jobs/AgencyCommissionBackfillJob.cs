@@ -20,13 +20,22 @@ public sealed class AgencyCommissionBackfillJob(AppDbContext dbContext)
 
     public async Task RunAsync(CancellationToken ct = default)
     {
+        // Keyset cursor on BizId (the clustered identity column, unique and monotonically
+        // increasing). The previous `do/while (batch.Count == BatchSize)` re-selected "the first 500
+        // policies that have no entries yet" from scratch every iteration, but BackfillPolicyAsync
+        // deliberately writes NOTHING for a policy whose installment rows are missing (see
+        // BackfillPolicyAsync's early return below) — so
+        // ≥500 such policies were returned forever and the loop never terminated. The cursor
+        // guarantees each row is considered at most once per run, so the run always terminates.
+        long lastBizId = 0;
         int processedThisBatch;
         do
         {
             var batch = await dbContext.Policies
                 .Where(p => p.AgencyCommissionPercent != null && p.InstallmentCount > 0)
+                .Where(p => p.BizId > lastBizId)
                 .Where(p => !dbContext.AgencyCommissionEntries.Any(e => e.PolicyId == p.Id))
-                .OrderBy(p => p.Id)
+                .OrderBy(p => p.BizId)
                 .Take(BatchSize)
                 .ToListAsync(ct);
 
@@ -38,6 +47,7 @@ public sealed class AgencyCommissionBackfillJob(AppDbContext dbContext)
             if (batch.Count > 0)
             {
                 await dbContext.SaveChangesAsync(ct);
+                lastBizId = batch[^1].BizId;
             }
 
             dbContext.ChangeTracker.Clear();

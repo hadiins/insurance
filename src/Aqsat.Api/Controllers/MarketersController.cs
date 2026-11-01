@@ -1,4 +1,4 @@
-﻿using Aqsat.Api.Contracts;
+using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
 using Aqsat.Domain;
@@ -187,6 +187,21 @@ public sealed class MarketersController(
     [HttpPost("{id:guid}/commissions/pay")]
     public async Task<ActionResult<PayCommissionsResultDto>> PayCommissions(Guid id, PayCommissionsRequest request, CancellationToken ct)
     {
+        // Same cash/bank shape rules as every other money form in the product, and rule 11's scope
+        // check on the destination ids BEFORE anything is written: a CashBoxId belonging to another
+        // agency is a valid FK (it silently succeeds) and a non-existent one surfaces as a raw SQL
+        // 547 — neither may reach SaveChanges.
+        var shapeError = ValidatePayoutShape(request);
+        if (shapeError is not null)
+        {
+            return ValidationProblem(shapeError);
+        }
+
+        if (request.PaidOn is { } requestedPaidOn && !PaymentDateValidator.IsValid(requestedPaidOn))
+        {
+            return ValidationProblem(PaymentDateValidator.ErrorMessage);
+        }
+
         var entries = await dbContext.CommissionEntries
             .Where(c => c.MarketerId == id && request.CommissionEntryIds.Contains(c.Id) && c.Status == CommissionStatus.Payable)
             .ToListAsync(ct);
@@ -194,6 +209,16 @@ public sealed class MarketersController(
         if (entries.Count == 0)
         {
             return ValidationProblem("هیچ سهم قابل‌پرداختی در این انتخاب یافت نشد.");
+        }
+
+        // RLS scopes these lookups to the caller's agency, so another agency's (or a deactivated)
+        // box/account reads as "not found" instead of becoming a foreign-key write.
+        var destinationError = request.MethodType == PaymentMethod.Cash
+            ? await CashBoxExistsAsync(request.CashBoxId!.Value, ct)
+            : await BankAccountExistsAsync(request.BankAccountId!.Value, ct);
+        if (destinationError is not null)
+        {
+            return ValidationProblem(destinationError);
         }
 
         var batchId = Guid.NewGuid();
@@ -338,6 +363,39 @@ public sealed class MarketersController(
 
         return Ok(new MarketerDto(marketer.Id, marketer.FullName, marketer.Mobile, marketer.Type.ToString(), marketer.IsActive, marketer.AppUserId, null, null));
     }
+
+    /// <summary>The cash/bank half of <see cref="OperatorPaymentValidator"/> for a marketer payout:
+    /// the structured method decides which single destination id is legal. A payout has no cheque or
+    /// POS form on purpose (CommissionPayout carries no cheque details), so those are rejected here
+    /// rather than written as an untracked money movement. Returns the Persian message, or null when
+    /// the request is consistent.</summary>
+    private static string? ValidatePayoutShape(PayCommissionsRequest request)
+    {
+        switch (request.MethodType)
+        {
+            case PaymentMethod.Cash when request.CashBoxId is null || request.BankAccountId is not null:
+                return "برای پرداخت نقدی فقط صندوق انتخاب می‌شود.";
+            case PaymentMethod.BankTransfer when request.BankAccountId is null || request.CashBoxId is not null:
+                return "برای واریز بانکی فقط حساب بانکی انتخاب می‌شود.";
+            case PaymentMethod.Cash:
+            case PaymentMethod.BankTransfer:
+                return null;
+            default:
+                return "پرداخت پورسانت فقط به‌صورت نقدی یا واریز بانکی ثبت می‌شود.";
+        }
+    }
+
+    /// <summary>Rule 11 — the destination must exist and be active inside the caller's agency; RLS
+    /// scopes the lookup, so another tenant's id reads as "not found" instead of a silent FK.</summary>
+    private async Task<string?> CashBoxExistsAsync(Guid cashBoxId, CancellationToken ct) =>
+        await dbContext.CashBoxes.AsNoTracking().AnyAsync(c => c.Id == cashBoxId && c.IsActive, ct)
+            ? null
+            : "صندوق فعال انتخاب‌شده یافت نشد.";
+
+    private async Task<string?> BankAccountExistsAsync(Guid bankAccountId, CancellationToken ct) =>
+        await dbContext.BankAccounts.AsNoTracking().AnyAsync(a => a.Id == bankAccountId && a.IsActive, ct)
+            ? null
+            : "حساب بانکی فعال انتخاب‌شده یافت نشد.";
 
     private ActionResult ValidationProblem(string message) => BadRequest(new ProblemDetails
     {

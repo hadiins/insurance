@@ -2,6 +2,7 @@ using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
 using Aqsat.Domain;
+using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Portal;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -35,7 +36,11 @@ public sealed class PolicyVerificationController(
             return Problem(ex.Message);
         }
 
-        return Ok(ToDto(result.Invitation, result.SmsSent));
+        // Re-read the chain's full status: the inquiry already ran inline inside the service, so
+        // the report (and the reuse flag derived from it) must come from the database rather than
+        // from the invitation snapshot the service returned.
+        var (invitation, report, notApplicableReason) = await verificationService.GetStatusAsync(PolicyId, ct);
+        return Ok(ToDto(invitation ?? result.Invitation, result.SmsSent, report, notApplicableReason));
     }
 
     [HttpGet]
@@ -65,8 +70,9 @@ public sealed class PolicyVerificationController(
         return Ok(ToDto(result.Invitation, result.SmsSent));
     }
 
-    /// <summary>For a paid-but-failed inquiry run (stage still FeePaid) — re-fires both api.ir
-    /// credit inquiries without charging the customer again.</summary>
+    /// <summary>For a failed inquiry run (stage still FeePaid — a zero-fee credit-funded chain
+    /// whose api.ir call was refused, or a legacy paid link) — re-fires both api.ir credit
+    /// inquiries without charging the customer anything.</summary>
     [HttpPost("retry-inquiries")]
     [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult<PolicyVerificationDto>> RetryInquiries(CancellationToken ct)
@@ -88,6 +94,27 @@ public sealed class PolicyVerificationController(
             : Problem(result.Error ?? "استعلام اعتباری ناموفق بود.");
     }
 
+    /// <summary>Postpones (or brings forward) the advance-payment receipt date after the down
+    /// payment has already been settled online or manually. Updates both the invitation's
+    /// DownPaymentPaidAtUtc and the matching Payment.PaidOn row.</summary>
+    [HttpPost("down-payment/paid-on")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
+    public async Task<ActionResult> PostponeDownPaymentPaidOn(
+        PostponeDownPaymentPaidOnRequest request, CancellationToken ct)
+    {
+        try
+        {
+            await verificationService.PostponeDownPaymentPaidOnAsync(
+                PolicyId, request.PaidOn, currentUser.UserId, currentUser.DisplayName, ct);
+        }
+        catch (PortalInvitationException ex)
+        {
+            return Problem(ex.Message);
+        }
+
+        return Ok();
+    }
+
     private Guid PolicyId => Guid.Parse(RouteData.Values["policyId"]!.ToString()!);
 
     private static PolicyVerificationDto ToDto(
@@ -99,7 +126,11 @@ public sealed class PolicyVerificationController(
             i?.AgencyDecisionAtUtc, i?.CustomerApprovedAtUtc, i?.DownPaymentPaidAtUtc,
             report is null ? null : ToReportDto(report), smsSent,
             ExternalInquiryNotApplicable: notApplicableReason is not null,
-            ExternalInquiryNotApplicableReason: notApplicableReason);
+            ExternalInquiryNotApplicableReason: notApplicableReason,
+            // A reused copy keeps the ORIGINAL retrieval time, which necessarily predates the
+            // chain that carries it; a fresh inline inquiry always postdates its invitation.
+            ReusedPreviousReport: i is not null && report is not null
+                && report.RetrievedAtUtc < i.CreatedAtUtc);
 
     /// <summary>Shared with PortalInvitationsController's customer-report endpoints.</summary>
     public static CreditReportDto ToReportDto(CreditReport r) =>

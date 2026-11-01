@@ -21,7 +21,7 @@ public class CustomerDeletionEndpointTests : IClassFixture<WebApplicationFactory
         _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
 
     [Fact]
-    public async Task A_completely_historyless_customer_is_physically_deleted_and_audited()
+    public async Task A_completely_historyless_customer_is_soft_deleted_and_audited()
     {
         await using var seed = TestDbContextFactory.Create();
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seed);
@@ -40,7 +40,12 @@ public class CustomerDeletionEndpointTests : IClassFixture<WebApplicationFactory
 
         await using var verify = TestDbContextFactory.Create();
         AgencyContext.Current = fixture.AgencyAId;
-        Assert.False(await verify.Customers.IgnoreQueryFilters().AnyAsync(c => c.Id == customer.Id));
+        // CLAUDE.md rule 7: no hard deletes. The row stays, flagged, and the global query filter
+        // hides it from every read path from here on.
+        var stored = await verify.Customers.IgnoreQueryFilters().SingleAsync(c => c.Id == customer.Id);
+        Assert.True(stored.IsDeleted);
+        Assert.NotNull(stored.DeletedAt);
+        Assert.False(await verify.Customers.AnyAsync(c => c.Id == customer.Id));
         Assert.True(await verify.AuditEntries.AnyAsync(a =>
             a.EntityType == nameof(Customer) && a.EntityId == customer.Id && a.Action == AuditAction.Deleted));
     }
@@ -82,7 +87,7 @@ public class CustomerDeletionEndpointTests : IClassFixture<WebApplicationFactory
     }
 
     [Fact]
-    public async Task Soft_deleted_related_history_still_blocks_physical_deletion()
+    public async Task Soft_deleted_related_history_still_blocks_deletion()
     {
         await using var seed = TestDbContextFactory.Create();
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seed);

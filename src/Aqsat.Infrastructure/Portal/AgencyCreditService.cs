@@ -24,6 +24,13 @@ public sealed record AgencyCreditBalanceSnapshot(int Balance, int LastGrantQuant
 /// </summary>
 public sealed class AgencyCreditService(AppDbContext dbContext, ILogger<AgencyCreditService> logger)
 {
+    /// <summary>The one Persian message every zero-balance gate surfaces (rules 15/17): thrown by
+    /// the chain start's and the standalone link's pre-flights, and returned by the in-run gate in
+    /// <see cref="PolicyVerificationService.RunInquiriesAsync"/> — so an operator always sees the
+    /// same clear "buy more credits" reason wherever the gate bites.</summary>
+    public const string InsufficientCreditsMessage =
+        "اعتبار اعتبارسنجی نمایندگی به پایان رسیده است. برای ادامهٔ اعتبارسنجی، از مالک پلتفرم اعتبار تهیه کنید.";
+
     /// <summary>Live balance for an agency. No row yet = zero credits (a fresh agency that has never
     /// been granted any).</summary>
     public async Task<int> GetBalanceAsync(Guid organizationId, CancellationToken ct = default) =>

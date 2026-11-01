@@ -1,4 +1,4 @@
-﻿using Aqsat.Api.Contracts;
+using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Commission;
 using Aqsat.Application.Common;
@@ -9,6 +9,7 @@ using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Auth;
 using Aqsat.Infrastructure.Numbering;
 using Aqsat.Infrastructure.Persistence;
+using Aqsat.Infrastructure.Risk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -24,11 +25,11 @@ namespace Aqsat.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/policies")]
-[Authorize(Policy = Permissions.PolicyWrite)]
 public sealed class PoliciesController(
     AppDbContext dbContext, IHolidayChecker holidayChecker, ICurrentUserContext currentUser,
     PolicyNumberSuggestionService numberSuggestionService,
-    Aqsat.Infrastructure.Customers.CustomerCreationService customerCreationService)
+    Aqsat.Infrastructure.Customers.CustomerCreationService customerCreationService,
+    RiskIssuanceGateService issuanceGate)
     : ControllerBase
 {
     /// <summary>The marker ReportsController's cash-basis P&amp;L filters on to recognize a
@@ -39,6 +40,7 @@ public sealed class PoliciesController(
     /// <summary>docs/TASK-24-POLICY-NUMBER.md §2/§3 — backs the issuance form's locked
     /// line/agency/year display and its serial suggestion.</summary>
     [HttpGet("number-suggestion")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult<PolicyNumberSuggestionDto>> NumberSuggestion(
         [FromQuery] Guid insuranceLineId, [FromQuery] DateOnly issueDate, CancellationToken ct)
     {
@@ -55,6 +57,7 @@ public sealed class PoliciesController(
     /// شمارهٔ کامل" escape hatch only (the structured form's segments can't disagree by
     /// construction). Always 200 — a mismatch is a warning to confirm, never an error.</summary>
     [HttpGet("number-warnings")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult<PolicyNumberWarningsDto>> NumberWarnings(
         [FromQuery] string policyNumber, [FromQuery] Guid insuranceLineId, [FromQuery] DateOnly issueDate, CancellationToken ct)
     {
@@ -71,6 +74,7 @@ public sealed class PoliciesController(
     /// (CLAUDE.md: "a service-layer rule keyed off InsuranceLine.RequiresVehicle").
     /// </summary>
     [HttpPost]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult<CreatePolicyResultDto>> Create(CreatePolicyRequest request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.PolicyNumber))
@@ -234,20 +238,37 @@ public sealed class PoliciesController(
             }
         }
 
+        // Risk issuance gate — read the agency's IssuanceGateMode + the customer's latest
+        // RiskAssessment.Decision. HardBlock+Decline or SoftBlock+Decline refuses issuance.
+        // A customer with no assessment on file is never blocked (nothing to decide on).
+        var gate = await issuanceGate.EvaluateAsync(customerId, agencyId, ct);
+        if (gate.IsBlocked)
+        {
+            return ValidationProblem(gate.Reason);
+        }
+
         Guid? vehicleId = null;
         if (!IsEmptyVehicle(request.Vehicle))
         {
             var v = request.Vehicle!;
-            var hasStructuredPlate = !string.IsNullOrWhiteSpace(v.PlateTwoDigit) && !string.IsNullOrWhiteSpace(v.PlateLetter)
-                && !string.IsNullOrWhiteSpace(v.PlateThreeDigit) && !string.IsNullOrWhiteSpace(v.PlateIranCode);
+            var isMotorcycle = VehiclePlateValidator.IsMotorcycle(v.PlateType);
+            // docs/TASK-25-IDENTITY-VEHICLE.md §5.2 — motorcycle plates reuse TwoDigit (first 3)
+            // + ThreeDigit (last 5), have no Letter or IranCode, so structured completeness
+            // only requires those two fields.
+            var hasStructuredPlate = isMotorcycle
+                ? !string.IsNullOrWhiteSpace(v.PlateTwoDigit) && !string.IsNullOrWhiteSpace(v.PlateThreeDigit)
+                : !string.IsNullOrWhiteSpace(v.PlateTwoDigit) && !string.IsNullOrWhiteSpace(v.PlateLetter)
+                    && !string.IsNullOrWhiteSpace(v.PlateThreeDigit) && !string.IsNullOrWhiteSpace(v.PlateIranCode);
 
             var vehicle = new Vehicle
             {
                 AgencyId = agencyId,
                 // docs/TASK-25-IDENTITY-VEHICLE.md §5.3 — PlateNormalized is always derived
-                // server-side from the four structured parts, never trusted as a client-sent string.
+                // server-side from the structured parts, never trusted as a client-sent string.
                 Plate = hasStructuredPlate
-                    ? PlateParser.Compose(v.PlateTwoDigit!, v.PlateLetter!, v.PlateThreeDigit!, v.PlateIranCode!)
+                    ? isMotorcycle
+                        ? PlateParser.ComposeMotorcycle(v.PlateTwoDigit!, v.PlateThreeDigit!)
+                        : PlateParser.Compose(v.PlateTwoDigit!, v.PlateLetter!, v.PlateThreeDigit!, v.PlateIranCode!)
                     : v.Plate,
                 Vin = v.Vin,
                 Chassis = v.Chassis,
@@ -256,9 +277,9 @@ public sealed class PoliciesController(
                 Year = v.Year,
                 PlateType = v.PlateType is { } pt ? (PlateType)pt : PlateType.Personal,
                 PlateTwoDigit = hasStructuredPlate ? DigitNormalizer.ToLatin(v.PlateTwoDigit!) : null,
-                PlateLetter = hasStructuredPlate ? v.PlateLetter : null,
+                PlateLetter = hasStructuredPlate && !isMotorcycle ? v.PlateLetter : null,
                 PlateThreeDigit = hasStructuredPlate ? DigitNormalizer.ToLatin(v.PlateThreeDigit!) : null,
-                PlateIranCode = hasStructuredPlate ? DigitNormalizer.ToLatin(v.PlateIranCode!) : null,
+                PlateIranCode = hasStructuredPlate && !isMotorcycle ? DigitNormalizer.ToLatin(v.PlateIranCode!) : null,
                 EngineNumber = string.IsNullOrWhiteSpace(v.EngineNumber) ? null : v.EngineNumber.Trim(),
                 VehicleType = string.IsNullOrWhiteSpace(v.VehicleType) ? null : v.VehicleType.Trim(),
                 ManufactureYear = manufactureYear,
@@ -457,6 +478,7 @@ public sealed class PoliciesController(
     /// <summary>Server-side completion of the wizard. A policy becomes Active only when its schedule,
     /// verification and required receipt evidence all exist; the frontend button is never the guard.</summary>
     [HttpPost("{id:guid}/finalize")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult> Finalize(Guid id, CancellationToken ct)
     {
         var policy = await dbContext.Policies.FirstOrDefaultAsync(p => p.Id == id, ct);
@@ -467,6 +489,14 @@ public sealed class PoliciesController(
 
         var readinessError = await FinalizationReadinessErrorAsync(policy, ct);
         if (readinessError is not null) return ValidationProblem(readinessError);
+
+        // Risk issuance gate at finalize — refuse activation if the customer's latest risk
+        // decision is Decline and the agency gate is HardBlock or SoftBlock.
+        var finalizeGate = await issuanceGate.EvaluateAsync(policy.CustomerId, policy.AgencyId, ct);
+        if (finalizeGate.IsBlocked)
+        {
+            return ValidationProblem(finalizeGate.Reason);
+        }
 
         policy.Status = PolicyStatus.Active;
         await dbContext.SaveChangesAsync(ct);
@@ -520,6 +550,7 @@ public sealed class PoliciesController(
     /// <summary>در انتظار تأیید مشتری — the agent flags a freshly-issued policy as awaiting the
     /// customer's sign-off. Purely an internal worklist marker; nothing customer-facing changes.</summary>
     [HttpPut("{id:guid}/mark-pending-confirmation")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult> MarkPendingConfirmation(Guid id, CancellationToken ct)
     {
         var policy = await dbContext.Policies.FirstOrDefaultAsync(p => p.Id == id, ct);
@@ -540,6 +571,7 @@ public sealed class PoliciesController(
 
     /// <summary>The customer confirmed — back to Active.</summary>
     [HttpPut("{id:guid}/confirm")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult> Confirm(Guid id, CancellationToken ct)
     {
         var policy = await dbContext.Policies.FirstOrDefaultAsync(p => p.Id == id, ct);
@@ -567,6 +599,7 @@ public sealed class PoliciesController(
     /// <summary>Backfills the insurer's commission rate for a policy issued before it was known —
     /// docs/TASKS.md Task 15's P&amp;L income line depends on this being set.</summary>
     [HttpPut("{id:guid}/agency-commission")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult> SetAgencyCommission(Guid id, [FromBody] decimal agencyCommissionPercent, CancellationToken ct)
     {
         if (agencyCommissionPercent <= 0)
@@ -593,6 +626,7 @@ public sealed class PoliciesController(
     /// InstallmentIdHint = policy.Id is safe here since IsInstallment policies never reach
     /// GenerateScheduleAsync's own down-payment receipt, so there is no hint collision.</summary>
     [HttpPost("{id:guid}/record-full-payment")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     [Authorize(Policy = Permissions.PaymentWrite)]
     public async Task<ActionResult<RecordFullPaymentResultDto>> RecordFullPayment(
         Guid id, RecordFullPaymentRequest request, CancellationToken ct)
@@ -760,7 +794,7 @@ public sealed class PoliciesController(
                     IsFullPolicySlice = true,
                     BasePortion = policy.NetPremium,
                     RatePercent = ratePercent,
-                    Amount = Math.Round(policy.NetPremium * ratePercent / 100m, 0, MidpointRounding.ToEven),
+                    Amount = Math.Round(policy.NetPremium * ratePercent / 100m, 0, MidpointRounding.AwayFromZero),
                     Status = CommissionStatus.Pending,
                 };
                 dbContext.AgencyCommissionEntries.Add(entry);
@@ -887,6 +921,7 @@ public sealed class PoliciesController(
     /// worklist. InstallmentCount == 0 is the "not yet scheduled" marker Task 6/7's import commit
     /// leaves behind.</summary>
     [HttpGet("pending-schedule")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult<IReadOnlyList<PendingSchedulePolicyDto>>> PendingSchedule(CancellationToken ct)
     {
         var policies = await dbContext.Policies
@@ -901,6 +936,7 @@ public sealed class PoliciesController(
     }
 
     [HttpGet("{id:guid}/suggest-down-payment")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult<decimal>> SuggestDownPayment(Guid id, [FromQuery] int installmentCount, CancellationToken ct)
     {
         if (installmentCount <= 0)
@@ -918,6 +954,7 @@ public sealed class PoliciesController(
     }
 
     [HttpPost("{id:guid}/schedule")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult<ScheduleResultDto>> Schedule(Guid id, ScheduleRequest request, CancellationToken ct)
     {
         var (result, error) = await GenerateScheduleAsync(id, request.DownPayment, request.InstallmentCount, ct);
@@ -925,6 +962,7 @@ public sealed class PoliciesController(
     }
 
     [HttpPost("schedule-batch")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult<IReadOnlyList<BatchScheduleResultDto>>> ScheduleBatch(
         IReadOnlyList<BatchScheduleItem> items, CancellationToken ct)
     {
@@ -944,6 +982,7 @@ public sealed class PoliciesController(
     /// RecordPaymentAsync's per-installment flip. Idempotent the same way (rule 24):
     /// InstallmentIdHint = policy.Id, unique per (AgencyId, PaidOn, Amount).</summary>
     [HttpPost("{id:guid}/receive-down-payment")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     [Authorize(Policy = Permissions.PaymentWrite)]
     public async Task<ActionResult<ReceiveDownPaymentResultDto>> ReceiveDownPayment(
         Guid id, ReceiveDownPaymentRequest request, CancellationToken ct)
@@ -981,6 +1020,14 @@ public sealed class PoliciesController(
                 return ValidationProblem(
                     "دریافت پیش‌پرداخت این بیمه‌نامهٔ اقساطی قبل از تکمیل اعتبارسنجی مشتری (پرداخت کارمزد، استعلام اعتباری، تأیید نمایندگی و تأیید قرارداد توسط مشتری) امکان‌پذیر نیست.");
             }
+        }
+
+        // Risk issuance gate for down payment — refuse if the customer's latest risk decision
+        // is Decline and the agency gate is HardBlock or SoftBlock.
+        var downGate = await issuanceGate.EvaluateAsync(policy.CustomerId, policy.AgencyId, ct);
+        if (downGate.IsBlocked)
+        {
+            return ValidationProblem(downGate.Reason);
         }
 
         if (policy.DownPayment <= 0)

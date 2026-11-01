@@ -6,7 +6,6 @@ import type { OpenTab, OpenTabRequest } from "../types";
 interface TabsState {
   tabs: OpenTab[];
   activeKey: string | null;
-  maxTabs: number;
   pendingCloseKey: string | null;
   toastMessage: string | null;
 
@@ -19,6 +18,27 @@ interface TabsState {
   setTitle: (key: string, title: string) => void;
   cycleNext: () => void;
   dismissToast: () => void;
+  /** Empties the workspace (tabs, drafts are cleared separately by the caller). Used on logout and
+   * on an organization switch so the next session never inherits the previous one's tabs. */
+  reset: () => void;
+}
+
+/** CLAUDE.md — "Tab limit: configurable, default 12". The limit is read from
+ * `localStorage["aqsat_max_tabs"]` (an agency setting / operator override can write it) on every
+ * open, so it is never a hard-coded constant in the enforcement path and a change applies without a
+ * reload. Absent/invalid values fall back to 12. */
+const DEFAULT_MAX_TABS = 12;
+const MAX_TABS_KEY = "aqsat_max_tabs";
+
+function configuredMaxTabs(): number {
+  try {
+    const raw = localStorage.getItem(MAX_TABS_KEY);
+    const parsed = raw === null ? Number.NaN : Number(raw);
+    return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : DEFAULT_MAX_TABS;
+  } catch {
+    // localStorage unavailable (private mode) — the documented default still applies.
+    return DEFAULT_MAX_TABS;
+  }
 }
 
 /// crypto.randomUUID() only exists in a secure context (HTTPS or localhost) — plain HTTP throws
@@ -58,7 +78,6 @@ export const useTabsStore = create<TabsState>()(
     (set, get) => ({
       tabs: [],
       activeKey: null,
-      maxTabs: 12,
       pendingCloseKey: null,
       toastMessage: null,
 
@@ -74,8 +93,9 @@ export const useTabsStore = create<TabsState>()(
           }
         }
 
-        if (tabs.length >= get().maxTabs) {
-          set({ toastMessage: `حداکثر ${fa(get().maxTabs)} تب باز می‌شود` });
+        const maxTabs = configuredMaxTabs();
+        if (tabs.length >= maxTabs) {
+          set({ toastMessage: `حداکثر ${fa(maxTabs)} تب باز می‌شود` });
           return;
         }
 
@@ -139,12 +159,15 @@ export const useTabsStore = create<TabsState>()(
   },
 
   dismissToast: () => set({ toastMessage: null }),
+
+  reset: () => set({ tabs: [], activeKey: null, pendingCloseKey: null, toastMessage: null }),
     }),
     {
       name: "aqsat_tabs",
       // Only the durable tab list survives a refresh — pendingCloseKey/toastMessage are transient
-      // dialog state, restoring them against no dialog would be nonsense.
-      partialize: (state) => ({ tabs: state.tabs, activeKey: state.activeKey, maxTabs: state.maxTabs }),
+      // dialog state, restoring them against no dialog would be nonsense. The tab limit is NOT
+      // persisted: it is configuration (see configuredMaxTabs), not session state.
+      partialize: (state) => ({ tabs: state.tabs, activeKey: state.activeKey }),
     },
   ),
 );

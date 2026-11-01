@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
-import { toJalaliDisplay } from "../../lib/jalali";
+import { toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { EmptyState } from "../../components/EmptyState";
 import { Td, Th, Tr } from "../../components/Table";
@@ -71,7 +71,7 @@ export function InsurerRemittancePage() {
   const [cashBoxes, setCashBoxes] = useState<CashBoxDto[]>([]);
   const [bankAccounts, setBankAccounts] = useState<BankAccountDto[]>([]);
 
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayIsoLocal());
   const [methodType, setMethodType] = useState<MethodType>("BankTransfer");
   const [cashBoxId, setCashBoxId] = useState("");
   const [bankAccountId, setBankAccountId] = useState("");
@@ -81,7 +81,8 @@ export function InsurerRemittancePage() {
 
   function reload() {
     api.get<PendingRemittanceRow[]>("/insurer-remittances/pending").then(setPending).catch((err) => setError(err instanceof ApiError ? err.message : "خطا در بارگذاری"));
-    api.get<InsurerLiabilityRow[]>("/insurer-remittances/by-insurer").then(setByInsurer).catch(() => {});
+    api.get<InsurerLiabilityRow[]>("/insurer-remittances/by-insurer").then(setByInsurer).catch((err) =>
+      setError(err instanceof ApiError ? err.message : "خطا در بارگذاری بدهی به بیمه‌گر"));
     api.get<InsurerRemittanceDto[]>("/insurer-remittances").then(setPast).catch((err) => setError(err instanceof ApiError ? err.message : "خطا در بارگذاری"));
   }
 

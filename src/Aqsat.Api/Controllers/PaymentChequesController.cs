@@ -38,8 +38,15 @@ public sealed class PaymentChequesController(
             .Include(c => c.CashBox)
             .AsQueryable();
 
-        if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<CollateralStatus>(status, ignoreCase: true, out var parsedStatus))
+        // An unknown status is an error, not a silently unfiltered list (CLAUDE.md rule 15) — same
+        // contract as ChequesController.List and InstallmentsController's WorklistFilters.
+        if (!string.IsNullOrWhiteSpace(status))
         {
+            if (!Enum.TryParse<CollateralStatus>(status.Trim(), ignoreCase: true, out var parsedStatus))
+            {
+                return ValidationProblem($"وضعیت «{status}» شناخته‌شده نیست.");
+            }
+
             query = query.Where(c => c.Status == parsedStatus);
         }
 

@@ -13,7 +13,7 @@ import { useTabsStore } from "../../app/store/tabsStore";
 import { useAuthStore } from "../../app/store/authStore";
 import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
-import { toJalaliDisplay, todayJalaliParts } from "../../lib/jalali";
+import { toJalaliDisplay, todayJalaliParts, todayIsoLocal, monthStartIsoLocal } from "../../lib/jalali";
 import { useLiveReload } from "../shell/useLiveReload";
 import { ErrorState } from "../../components/ErrorState";
 import { SkeletonBlock, SkeletonRail, SkeletonRows } from "../../components/Skeleton";
@@ -388,9 +388,8 @@ export function TodayPage() {
     ];
 
     if (canSeeFinance) {
-      const now = new Date();
-      const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-      const to = now.toISOString().slice(0, 10);
+      const from = monthStartIsoLocal();
+      const to = todayIsoLocal();
 
       panels.push([
         "سود و زیان",

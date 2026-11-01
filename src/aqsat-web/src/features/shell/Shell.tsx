@@ -26,18 +26,20 @@ export function Shell() {
   const logout = useAuthStore((s) => s.logout);
   const switchOrganization = useAuthStore((s) => s.switchOrganization);
 
+  // The pinned landing tab is (re)opened whenever the workspace is empty — on mount, and after a
+  // logout / organization switch resets it. The pinned tab cannot be closed, so tabs.length reaching
+  // 0 otherwise only happens on that reset; this keeps «امروز» as the single tab afterwards instead
+  // of leaving the stage on «تبی باز نیست».
   useEffect(() => {
-    if (tabs.length === 0) {
-      // A marketer-only login (Marketer.SelfView, no Policy.Read) cannot use «امروز» — their
-      // landing tab is their own panel instead of a pinned tab full of 403s.
-      if (user?.permissions.includes("Marketer.SelfView") && !user.permissions.includes("Policy.Read")) {
-        openTab({ navType: "marketer-panel", page: "marketer-panel", kind: "singleton", title: "پنل بازاریاب", pinned: true });
-      } else {
-        openTab({ navType: "today", page: "today", kind: "singleton", title: "امروز", pinned: true });
-      }
+    if (tabs.length > 0) return;
+    // A marketer-only login (Marketer.SelfView, no Policy.Read) cannot use «امروز» — their
+    // landing tab is their own panel instead of a pinned tab full of 403s.
+    if (user?.permissions.includes("Marketer.SelfView") && !user.permissions.includes("Policy.Read")) {
+      openTab({ navType: "marketer-panel", page: "marketer-panel", kind: "singleton", title: "پنل بازاریاب", pinned: true });
+    } else {
+      openTab({ navType: "today", page: "today", kind: "singleton", title: "امروز", pinned: true });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [tabs.length, user, openTab]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {

@@ -1,4 +1,4 @@
-﻿using Aqsat.Application.Common;
+using Aqsat.Application.Common;
 using Aqsat.Application.Payments;
 using Aqsat.Domain;
 using Aqsat.Domain.Enums;
@@ -131,7 +131,9 @@ public sealed class InstallmentPaymentLinkService(
 
             var today = IranClock.Today();
             var installments = await dbContext.Installments.AsNoTracking()
-                .Where(i => i.Policy.CustomerId == link.CustomerId && i.Status != InstallmentStatus.Settled)
+                .Where(i => i.Policy.CustomerId == link.CustomerId
+                    && i.Status != InstallmentStatus.Settled
+                    && i.Policy.Status != PolicyStatus.Cancelled)
                 .OrderBy(i => i.DueDate)
                 .Select(i => new PaymentLinkInstallmentDto(
                     i.Id, i.SeqNo, i.Policy.PolicyNumber, i.DueDate, i.Amount - i.PaidAmount, i.DueDate < today))

@@ -8,7 +8,6 @@ import type {
   NetworkRiskLookupDto,
   RiskDashboardDto,
   RiskHistoryItemDto,
-  RiskNetworkSettingsDto,
   RiskSettingsDto,
   RiskWarningDto,
   ReviewerDto,
@@ -184,20 +183,5 @@ export function useNetworkRiskLookup(query: { nationalId: string } | { plate: st
       return api.get<NetworkRiskLookupDto>(`/risk/network?${params}`);
     },
     enabled: query !== null,
-  });
-}
-
-export function useRiskNetworkSettings() {
-  return useQuery({
-    queryKey: ["risk", "network-settings"],
-    queryFn: () => api.get<RiskNetworkSettingsDto>("/risk/network/settings"),
-  });
-}
-
-export function useSaveRiskNetworkSettings() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (isEnabled: boolean) => api.put<RiskNetworkSettingsDto>("/risk/network/settings", { isEnabled }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["risk", "network-settings"] }),
   });
 }

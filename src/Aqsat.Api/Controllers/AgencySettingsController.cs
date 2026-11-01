@@ -340,12 +340,16 @@ public sealed class AgencySettingsController(
         return Ok(new RequestDangerZoneOtpResponse(true));
     }
 
-    /// <summary>Wipes every operational record for this agency — policies, installments,
-    /// payments/allocations, collateral, and commission entries — via soft-delete (CLAUDE.md rule
-    /// 7: no hard deletes, so this is reversible at the database level even though there is no undo
-    /// UI). Customers and users are left untouched. Meant for clearing test data before real use,
-    /// not a routine action — gated behind typing the agency's own Code back AND a 6-digit SMS
-    /// code sent to the agency manager's mobile.</summary>
+    /// <summary>Wipes this agency's core operational records — policies, installments,
+    /// payments/allocations, collateral, commission entries, and collection contacts — via
+    /// soft-delete (CLAUDE.md rule 7: no hard deletes, so this is reversible at the database level
+    /// even though there is no undo UI). Customers and users are left untouched. Deliberately
+    /// NOT wiped (product decision — see the class owner): payment cheques, commission payouts,
+    /// gateway transactions, expenses, insurer remittances, renewal watches, risk assessments/
+    /// reviews, and import batches. The seven bulk updates and the audit row run in ONE transaction:
+    /// a partial wipe that persisted without its audit row would be unattributable. Meant for
+    /// clearing test data before real use, not a routine action — gated behind typing the agency's
+    /// own Code back AND a 6-digit SMS code sent to the agency manager's mobile.</summary>
     [HttpDelete("data")]
     [Authorize(Policy = Permissions.SettingsWrite)]
     public async Task<ActionResult> ClearData(ClearAgencyDataRequest request, CancellationToken ct)
@@ -370,6 +374,12 @@ public sealed class AgencySettingsController(
         }
 
         var now = DateTimeOffset.UtcNow;
+
+        // ONE transaction for the wholesale soft-delete AND the audit row (CLAUDE.md rules 7/29):
+        // a failure after the third bulk update must roll every earlier one back, and the wipe must
+        // never be committable without the audit entry that attributes it. ExecuteUpdateAsync joins
+        // the ambient transaction, and await-disposing without Commit rolls back on any throw.
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(ct);
 
         await dbContext.PaymentAllocations.Where(a => a.AgencyId == agencyId && !a.IsDeleted)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.IsDeleted, true).SetProperty(a => a.DeletedAt, now), ct);
@@ -404,6 +414,7 @@ public sealed class AgencySettingsController(
             IpAddress = CurrentRequestContext.IpAddress,
         });
         await dbContext.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         return NoContent();
     }
