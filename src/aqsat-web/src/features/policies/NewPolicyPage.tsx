@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTabsStore } from "../../app/store/tabsStore";
 import { useTabKey } from "../shell/TabContext";
 import { useDraftState } from "../shell/useDraftState";
@@ -1002,10 +1002,6 @@ export function NewPolicyPage() {
     });
   }
 
-    setPostponePaidOn(null);
-    setPostponing(false);
-    setPostponeError(null);
-    setShowingPostpone(false);
   async function finalize() {
     if (!canFinalize || !created) return;
     const policyId = created.policyId;
@@ -1054,6 +1050,10 @@ export function NewPolicyPage() {
     setReceiveReferenceNo("");
     setReceiving(false);
     setReceived(false);
+    setPostponePaidOn(null);
+    setPostponing(false);
+    setPostponeError(null);
+    setShowingPostpone(false);
     setChequeNumber("");
     setChequeBankName("");
     setChequeDueDate(TODAY);
