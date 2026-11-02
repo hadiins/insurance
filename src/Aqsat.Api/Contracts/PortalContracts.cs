@@ -45,10 +45,6 @@ public sealed record PublicPortalPayResultDto(
 /// <summary>POST /api/portal/{token}/approve-contract result.</summary>
 public sealed record PublicPortalStageResultDto(string Stage);
 
-/// <summary>POST /api/policies/{policyId:guid}/verification/down-payment/paid-on request —
-/// postpones the advance-payment receipt date after the down payment has already been settled.</summary>
-public sealed record PostponeDownPaymentPaidOnRequest(DateOnly PaidOn);
-
 /// <summary>The operator-side view of one policy's verification chain (wizard step 3.5). Null
 /// invitation fields mean no chain was ever started for the policy.</summary>
 public sealed record PolicyVerificationDto(

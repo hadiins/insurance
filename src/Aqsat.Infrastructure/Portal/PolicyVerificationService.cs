@@ -816,61 +816,6 @@ public sealed class PolicyVerificationService(
         return (settledAmount, occurredAt);
     }
 
-    /// <summary>The PSP-callback half of the down-payment flow: resolves the pending charge to a
-    /// business action via the coordinator, then settles exactly like the inline path. Called by
-    /// the anonymous callback endpoint after the customer returns from the PSP. Returns the SPA
-    /// URL the browser must be bounced to, carrying a machine-readable result.</summary>
-    public async Task PostponeDownPaymentPaidOnAsync(
-        Guid policyId, DateOnly paidOn, Guid currentUserId, string userDisplayName, CancellationToken ct = default)
-    {
-        if (!PaymentDateValidator.IsValid(paidOn))
-        {
-            throw new PortalInvitationException(PaymentDateValidator.ErrorMessage);
-        }
-
-        var invitation = await dbContext.CustomerPortalInvitations
-            .FirstOrDefaultAsync(i => i.PolicyId == policyId && !i.IsDeleted, ct);
-        var policy = await dbContext.Policies.FirstAsync(p => p.Id == policyId, ct);
-
-        // Guard (rules 15/17): postponing makes sense only once a down payment was actually
-        // received — otherwise this would return 200 having changed nothing while the audit row
-        // below claimed a date change that never happened.
-        var payment = await dbContext.Payments
-            .FirstOrDefaultAsync(p => p.InstallmentIdHint == policyId
-                && p.Method == WellKnownPaymentMethods.DownPayment && !p.IsDeleted, ct);
-        if (payment is null
-            && (invitation is null || invitation.DownPaymentPaidAtUtc is null))
-        {
-            throw new PortalInvitationException(
-                "پیش‌پرداختی برای این بیمه‌نامه دریافت نشده است؛ ابتدا دریافت پیش‌پرداخت را ثبت کنید.");
-        }
-
-        if (invitation is not null)
-        {
-            invitation.DownPaymentPaidAtUtc = paidOn.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        }
-
-        if (payment is not null)
-        {
-            payment.PaidOn = paidOn;
-        }
-
-        dbContext.AuditEntries.Add(new AuditEntry
-        {
-            AgencyId = policy.AgencyId,
-            UserId = currentUserId,
-            UserDisplayName = userDisplayName,
-            EntityType = nameof(CustomerPortalInvitation),
-            EntityId = invitation?.Id ?? policy.Id,
-            PolicyId = policy.Id,
-            Action = AuditAction.PolicyVerification,
-            Description = $"تغییر تاریخ دریافت پیشپرداخت بیمه‌نامهٔ {policy.PolicyNumber}",
-            OccurredAt = DateTimeOffset.UtcNow,
-        });
-        await dbContext.SaveChangesAsync(ct);
-    }
-
-
     public async Task<string> FinalizeDownPaymentCallbackAsync(
         string token, IReadOnlyDictionary<string, string> callbackParameters,
         string? customerIp, CancellationToken ct = default)

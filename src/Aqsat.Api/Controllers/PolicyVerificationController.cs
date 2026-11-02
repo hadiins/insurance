@@ -93,28 +93,6 @@ public sealed class PolicyVerificationController(
             ? Ok(dto)
             : Problem(result.Error ?? "استعلام اعتباری ناموفق بود.");
     }
-
-    /// <summary>Postpones (or brings forward) the advance-payment receipt date after the down
-    /// payment has already been settled online or manually. Updates both the invitation's
-    /// DownPaymentPaidAtUtc and the matching Payment.PaidOn row.</summary>
-    [HttpPost("down-payment/paid-on")]
-    [Authorize(Policy = Permissions.PolicyWrite)]
-    public async Task<ActionResult> PostponeDownPaymentPaidOn(
-        PostponeDownPaymentPaidOnRequest request, CancellationToken ct)
-    {
-        try
-        {
-            await verificationService.PostponeDownPaymentPaidOnAsync(
-                PolicyId, request.PaidOn, currentUser.UserId, currentUser.DisplayName, ct);
-        }
-        catch (PortalInvitationException ex)
-        {
-            return Problem(ex.Message);
-        }
-
-        return Ok();
-    }
-
     private Guid PolicyId => Guid.Parse(RouteData.Values["policyId"]!.ToString()!);
 
     private static PolicyVerificationDto ToDto(

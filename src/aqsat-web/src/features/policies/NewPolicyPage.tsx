@@ -320,10 +320,13 @@ export function NewPolicyPage() {
   const [receiveReferenceNo, setReceiveReferenceNo] = useState("");
   const [receiving, setReceiving] = useState(false);
   const [received, setReceived] = useState(false);
-  const [postponePaidOn, setPostponePaidOn] = useState<string | null>(null);
-  const [postponing, setPostponing] = useState(false);
-  const [postponeError, setPostponeError] = useState<string | null>(null);
-  const [showingPostpone, setShowingPostpone] = useState(false);
+  const [deferDp, setDeferDp] = useState(false);
+  const defaultDeferredDate = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 14);
+    return d.toISOString().slice(0, 10);
+  })();
+  const [deferDpDate, setDeferDpDate] = useState(defaultDeferredDate);
   const [chequeNumber, setChequeNumber] = useState("");
   const [chequeBankName, setChequeBankName] = useState("");
   const [chequeDueDate, setChequeDueDate] = useState(TODAY);
@@ -752,9 +755,10 @@ export function NewPolicyPage() {
       return;
     }
 
-    // Defense in depth for restored drafts: submit always sends the canonical end date derived from
-    // the current start date, even if an older draft/manual state contains a stale value.
-    const endDate = addOneJalaliYear(form.startDate);
+    // When the agent manually edits the end date (e.g., a 2-month policy instead of the default 1-year),
+    // the draft preserves that value and savePolicy sends it as-is. If no manual value exists, fall
+    // back to auto-calculating from the start date so the server always receives a valid end date.
+    var endDate = form.endDate || addOneJalaliYear(form.startDate);
     if (!endDate) {
       setError("تاریخ شروع معتبر نیست؛ تاریخ پایان قابل محاسبه نیست.");
       return;
@@ -845,6 +849,7 @@ export function NewPolicyPage() {
       const result = await api.post<ScheduleResultDto>(`/policies/${created.policyId}/schedule`, {
         downPayment: Number(downPayment) || 0,
         installmentCount: count,
+        downPaymentDueDate: deferDp ? deferDpDate : null,
       });
       setScheduleResult(result);
       setScheduledDownPayment(Number(downPayment) || 0);
@@ -950,27 +955,6 @@ export function NewPolicyPage() {
     }
   }
 
-  // After the down payment has been received, the operator can postpone (or bring forward) the
-  // recorded receipt date using the new /verification/down-payment/paid-on endpoint.
-  async function handlePostpone() {
-    if (!postponePaidOn || !created) return;
-    setPostponing(true);
-    setPostponeError(null);
-    try {
-      await api.post(`/policies/${created.policyId}/verification/down-payment/paid-on`, {
-        paidOn: postponePaidOn,
-      });
-      setShowingPostpone(false);
-      setPostponePaidOn(null);
-    } catch (err) {
-      setPostponeError(
-        err instanceof ApiError ? err.message : "تأجیل تاریخ پیشپرداخت ناموفق بود.",
-      );
-    } finally {
-      setPostponing(false);
-    }
-  }
-
   // Owner decision 2026-08-28: «ثبت نهایی» only enables once the defined down payment has actually
   // been received; with no down payment at all the agent finalizes right after reviewing the file
   // summary above. The cash path needs its one full payment recorded instead.
@@ -1050,10 +1034,6 @@ export function NewPolicyPage() {
     setReceiveReferenceNo("");
     setReceiving(false);
     setReceived(false);
-    setPostponePaidOn(null);
-    setPostponing(false);
-    setPostponeError(null);
-    setShowingPostpone(false);
     setChequeNumber("");
     setChequeBankName("");
     setChequeDueDate(TODAY);
@@ -1398,7 +1378,7 @@ export function NewPolicyPage() {
 
             <DateField label="تاریخ صدور" value={form.issueDate} onChange={(v) => update("issueDate", v)} />
             <DateField label="تاریخ شروع" value={form.startDate} onChange={(v) => update("startDate", v)} />
-            <DateField label="تاریخ پایان (محاسبه‌شده)" value={form.endDate} onChange={() => {}} readOnly />
+            <DateField label="تاریخ پایان" value={form.endDate} onChange={(v) => update("endDate", v)} />
 
             {selectedLine?.requiresVehicle && (
               <>
@@ -1482,6 +1462,37 @@ export function NewPolicyPage() {
             )}
           </div>
 
+          {scheduleResult === null && Number(downPayment) > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {!deferDp ? (
+                <button
+                  type="button"
+                  onClick={() => setDeferDp(true)}
+                  className="rounded-(--r) border border-(--edge-2) bg-transparent px-3 py-1.5 text-[12px] text-(--ice-2) transition-colors hover:bg-(--hov)"
+                >
+                  جمعآوری پیشپرداخت بعداً
+                </button>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[12px] text-(--ice-3)">تاریخ تعهد پیشپرداخت:</span>
+                  <JalaliDateField
+                    value={deferDpDate}
+                    onChange={setDeferDpDate}
+                    className="w-[150px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => { setDeferDp(false); setDeferDpDate(defaultDeferredDate); }}
+                    className="rounded-(--r) border border-(--ember)/40 bg-transparent px-2 py-1 text-[11.5px] text-(--ember) transition-colors hover:bg-(--ember)/10"
+                  >
+                    انصراف
+                  </button>
+                  <span className="text-[11.5px] text-(--moss)">پیشپرداخت در تاریخ بالا جمعآوری میشود.</span>
+                </div>
+              )}
+            </div>
+          )}
+
           {scheduleResult && (
             <div className="mt-4">
               {scheduleResult.exceedsMaxInstallments && (
@@ -1537,39 +1548,6 @@ export function NewPolicyPage() {
           />
           {!verificationRejected && (
             <div className="mt-4">
-                  {paymentType === "installment" && (
-                    <div className="mt-3 flex flex-wrap items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setShowingPostpone(!showingPostpone)}
-                        disabled={postponing}
-                        className="rounded-(--r) border border-(--edge-2) bg-transparent px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--hov) disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        تأجیل تاریخ دریافت
-                      </button>
-                      {showingPostpone && !postponing && (
-                        <div className="flex items-center gap-2">
-                          <JalaliDateField
-                            value={postponePaidOn ?? todayIsoLocal()}
-                            onChange={setPostponePaidOn}
-                            className="w-[160px]"
-                          />
-                          <button
-                            type="button"
-                            onClick={handlePostpone}
-                            disabled={!postponePaidOn}
-                            className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            ثبت
-                          </button>
-                          {postponeError && (
-                            <span className="text-[11px] text-(--ember)">{postponeError}</span>
-                          )}
-                        </div>
-                      )}
-                      {postponing && <span className="text-[12px] text-(--ice-3)">در حال ثبت…</span>}
-                    </div>
-                  )}
               <button type="button" onClick={() => setStep(3)} className={BTN_SECONDARY}>
                 مرحلهٔ قبل
               </button>
@@ -1621,40 +1599,8 @@ export function NewPolicyPage() {
                     {paymentType === "cash" ? "پرداخت کامل با موفقیت ثبت شد." : "پیشپرداخت با موفقیت دریافت و ثبت شد."}
                   </div>
                   {paymentType === "installment" && (
-                    <div className="mt-3 flex flex-wrap items-center gap-3">
-                      <div className="text-[12.5px] leading-relaxed text-(--ice-2)">
-                        تاریخ ثبت‌شده:{" "}
-                        <span className="font-semibold">{toJalaliDisplay(receivePaidOn)}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setShowingPostpone(!showingPostpone)}
-                        disabled={postponing}
-                        className="rounded-(--r) border border-(--edge-2) bg-transparent px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--hov) disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        تأجیل تاریخ دریافت
-                      </button>
-                      {showingPostpone && !postponing && (
-                        <div className="flex items-center gap-2">
-                          <JalaliDateField
-                            value={postponePaidOn ?? todayIsoLocal()}
-                            onChange={setPostponePaidOn}
-                            className="w-[160px]"
-                          />
-                          <button
-                            type="button"
-                            onClick={handlePostpone}
-                            disabled={!postponePaidOn}
-                            className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            ثبت
-                          </button>
-                          {postponeError && (
-                            <span className="text-[11px] text-(--ember)">{postponeError}</span>
-                          )}
-                        </div>
-                      )}
-                      {postponing && <span className="text-[12px] text-(--ice-3)">در حال ثبت…</span>}
+                    <div className="mt-3 text-[12.5px] text-(--moss)">
+                      پیشپرداخت با موفقیت دریافت و ثبت شد.
                     </div>
                   )}
                 </>

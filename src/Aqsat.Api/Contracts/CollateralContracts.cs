@@ -1,7 +1,7 @@
 namespace Aqsat.Api.Contracts;
 
 public sealed record CreateCollateralRequest(
-    Guid PolicyId, string Type, string? SayadId, string? ChequeSerial, string? BankName, decimal Amount, DateOnly? DueDate);
+    string PolicyId, string Type, string? SayadId, string? ChequeSerial, string? BankName, decimal Amount, DateOnly? DueDate);
 
 public sealed record UpdateCollateralStatusRequest(string Status);
 

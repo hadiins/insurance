@@ -179,7 +179,7 @@ export function CollateralPage() {
           <input
             value={policyId}
             onChange={(e) => setForm({ ...form, policyId: e.target.value })}
-            placeholder="شناسهٔ بیمه‌نامه"
+            placeholder="شمارهٔ بیمه‌نامه"
             className={INPUT_INLINE_SM}
           />
           <select

@@ -76,6 +76,12 @@ public class Policy : AgencyOwnedEntity, IAuditableEntity
     /// <summary>A free amount the agent picks, not a percentage — never enforce a ratio.</summary>
     public decimal DownPayment { get; set; }
 
+    /// <summary>When the down payment is promised to be collected (deferred collection) —
+    /// set by the agent at schedule-time when choosing to collect the DP later rather than today.
+    /// When set, the policy can be finalized even if the DP is not yet received, and this date
+    /// surfaces in the worklist so the agency follows up.</summary>
+    public DateOnly? DownPaymentDueDate { get; set; }
+
     /// <summary>= TotalReceivable - DownPayment.</summary>
     [NotMapped]
     public decimal FinancedAmount => TotalReceivable - DownPayment;

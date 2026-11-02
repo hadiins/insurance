@@ -177,13 +177,19 @@ public sealed class PoliciesController(
         {
             return ValidationProblem("تاریخ شروع باید حداکثر یک ماه قبل یا بعد از تاریخ صدور باشد.");
         }
-        // Manual policy coverage is always one full Jalali year from StartDate. The request still
-        // carries EndDate for wire compatibility with older clients/import-era contracts, but manual
-        // issuance never trusts that value or derives duration from IssueDate.
-        var policyEndDate = DueDateCalculator.CalculatePolicyEndDate(request.StartDate);
-        if (policyEndDate <= request.StartDate)
+        // Manual policy coverage defaults to one full Jalali year from StartDate, but the frontend
+        // may have shortened it (e.g., a 2-month policy). Accept the client's EndDate and validate
+        // the bounds: minimum 1 Persian month, maximum 1 Persian year from StartDate.
+        var minEndDate = DueDateCalculator.AddPersianMonths(request.StartDate, 1);
+        var maxEndDate = DueDateCalculator.AddPersianMonths(request.StartDate, 12);
+        if (request.EndDate < minEndDate || request.EndDate > maxEndDate)
         {
-            return ValidationProblem("تاریخ پایان معتبر محاسبه نشد.");
+            return ValidationProblem($"تاریخ پایان باید بین {minEndDate:yyyy-MM-dd} و {maxEndDate:yyyy-MM-dd} باشد (حداقل ۱ ماه، حداکثر ۱ سال شمسی).");
+        }
+
+        if (request.EndDate <= request.StartDate)
+        {
+            return ValidationProblem("تاریخ پایان باید بعد از تاریخ شروع باشد.");
         }
 
         if (request.StartDate < today.AddYears(-1) || request.StartDate > today.AddYears(2))
@@ -417,7 +423,7 @@ public sealed class PoliciesController(
             Status = PolicyStatus.PendingConfirmation,
             IssueDate = request.IssueDate,
             StartDate = request.StartDate,
-            EndDate = policyEndDate,
+            EndDate = request.EndDate,
             NetPremium = request.NetPremium,
             ServiceFee = request.ServiceFee,
             DownPayment = 0,
@@ -521,6 +527,7 @@ public sealed class PoliciesController(
                 && (i.Stage == PolicyVerificationStage.CustomerApproved || i.Stage == PolicyVerificationStage.Completed), ct);
             if (!approved) return "ابتدا اعتبارسنجی و تأیید قرارداد مشتری تکمیل شود.";
         }
+        if (policy.DownPaymentDueDate is not null) return null; // deferred collection — no DP required at finalize
         if (policy.DownPayment <= 0) return null;
 
         var received = await dbContext.Payments.AsNoTracking().AnyAsync(p =>
@@ -957,7 +964,7 @@ public sealed class PoliciesController(
     [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult<ScheduleResultDto>> Schedule(Guid id, ScheduleRequest request, CancellationToken ct)
     {
-        var (result, error) = await GenerateScheduleAsync(id, request.DownPayment, request.InstallmentCount, ct);
+        var (result, error) = await GenerateScheduleAsync(id, request.DownPayment, request.InstallmentCount, request.DownPaymentDueDate, ct);
         return error is not null ? ValidationProblem(error) : Ok(result);
     }
 
@@ -969,7 +976,7 @@ public sealed class PoliciesController(
         var results = new List<BatchScheduleResultDto>();
         foreach (var item in items)
         {
-            var (result, error) = await GenerateScheduleAsync(item.PolicyId, item.DownPayment, item.InstallmentCount, ct);
+            var (result, error) = await GenerateScheduleAsync(item.PolicyId, item.DownPayment, item.InstallmentCount, downPaymentDueDate: null, ct);
             results.Add(new BatchScheduleResultDto(item.PolicyId, result, error));
         }
 
@@ -1193,7 +1200,7 @@ public sealed class PoliciesController(
     }
 
     private async Task<(ScheduleResultDto? Result, string? Error)> GenerateScheduleAsync(
-        Guid policyId, decimal downPayment, int installmentCount, CancellationToken ct)
+        Guid policyId, decimal downPayment, int installmentCount, DateOnly? downPaymentDueDate, CancellationToken ct)
     {
         var policy = await dbContext.Policies.FirstOrDefaultAsync(p => p.Id == policyId, ct);
         if (policy is null)
@@ -1267,6 +1274,7 @@ public sealed class PoliciesController(
         dbContext.Installments.AddRange(installments);
         policy.DownPayment = downPayment;
         policy.InstallmentCount = installmentCount;
+        policy.DownPaymentDueDate = downPaymentDueDate;
 
         await dbContext.SaveChangesAsync(ct);
 

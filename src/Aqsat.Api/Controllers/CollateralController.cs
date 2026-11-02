@@ -1,4 +1,4 @@
-﻿using Aqsat.Api.Contracts;
+using Aqsat.Api.Contracts;
 using Aqsat.Application.ApiIr;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
@@ -67,7 +67,28 @@ public sealed class CollateralController(AppDbContext dbContext, IApiIrClient ap
             return ValidationProblem("مبلغ باید مثبت باشد.");
         }
 
-        var policyExists = await dbContext.Policies.AsNoTracking().AnyAsync(p => p.Id == request.PolicyId, ct);
+        // Resolve PolicyId — accepts a GUID or a policy number (Unique per agency).
+        // This handles the common case where the user types the human-readable policy number
+        // instead of the internal GUID.
+        Guid resolvedPolicyId;
+        if (Guid.TryParse(request.PolicyId, out var guid))
+        {
+            resolvedPolicyId = guid;
+        }
+        else
+        {
+            var byNumber = await dbContext.Policies.AsNoTracking()
+                .Where(p => p.PolicyNumber == request.PolicyId && p.AgencyId == currentUser.ActiveOrganizationId)
+                .Select(p => p.Id)
+                .FirstOrDefaultAsync(ct);
+            if (byNumber == Guid.Empty)
+            {
+                return ValidationProblem("بیمه‌نامه با این شماره یافت نشد.");
+            }
+            resolvedPolicyId = byNumber;
+        }
+
+        var policyExists = await dbContext.Policies.AsNoTracking().AnyAsync(p => p.Id == resolvedPolicyId, ct);
         if (!policyExists)
         {
             return ValidationProblem("بیمه‌نامه یافت نشد.");
@@ -81,7 +102,7 @@ public sealed class CollateralController(AppDbContext dbContext, IApiIrClient ap
         var collateral = new Collateral
         {
             AgencyId = currentUser.ActiveOrganizationId,
-            PolicyId = request.PolicyId,
+            PolicyId = resolvedPolicyId,
             Type = type,
             SayadId = request.SayadId?.Trim(),
             ChequeSerial = request.ChequeSerial?.Trim(),
