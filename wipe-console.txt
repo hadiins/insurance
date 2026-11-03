@@ -1,7 +1,0 @@
-﻿Test run for D:\software\new app\.claude\worktrees\project-access-f2b3ec\tests\Aqsat.UnitTests\bin\Debug\net8.0\Aqsat.UnitTests.dll (.NETCoreApp,Version=v8.0)
-VSTest version 17.11.1 (x64)
-
-Starting test execution, please wait...
-A total of 1 test files matched the specified pattern.
-
-Passed!  - Failed:     0, Passed:     2, Skipped:     0, Total:     2, Duration: 504 ms - Aqsat.UnitTests.dll (net8.0)
