@@ -1,0 +1,26 @@
+﻿ CHANGELOG.md                                       |  17 ++++
+ Directory.Build.props                              |   9 +-
+ src/Aqsat.Api/Contracts/PolicyIssuanceContracts.cs |   4 +-
+ src/Aqsat.Api/Contracts/PortalContracts.cs         |  14 ++-
+ src/Aqsat.Api/Contracts/VehiclePlateValidator.cs   |  36 ++++++-
+ src/Aqsat.Api/Controllers/PoliciesController.cs    |  20 ++--
+ .../Controllers/PolicyVerificationController.cs    |  17 +++-
+ .../Controllers/PortalInvitationsController.cs     |  11 ++-
+ src/Aqsat.Application/Numbering/PlateParser.cs     |  32 +++++++
+ src/Aqsat.Domain/Enums/PlateType.cs                |   3 +-
+ src/Aqsat.Infrastructure/Import/ImportService.cs   |   2 +-
+ .../Jobs/VehiclePlateBackfillJob.cs                |   2 +-
+ .../Migrations/AppDbContextModelSnapshot.cs        |   8 +-
+ .../Configurations/VehicleConfiguration.cs         |  68 ++++++-------
+ .../Portal/AgencyCreditService.cs                  |   7 ++
+ .../Portal/PolicyVerificationService.cs            | 105 +++++++++++++--------
+ .../Portal/PortalInvitationService.cs              |  77 ++++++++++++---
+ .../Risk/NetworkRiskQueryService.cs                |   2 +-
+ src/aqsat-web/package-lock.json                    |   4 +-
+ src/aqsat-web/package.json                         |   2 +-
+ .../src/features/customers/CustomerFilePage.tsx    |  13 ++-
+ src/aqsat-web/src/features/policies/PlateField.tsx |  31 +++++-
+ .../features/policies/PolicyVerificationStep.tsx   |  36 ++++---
+ src/aqsat-web/src/features/portal/PortalPage.tsx   |  37 ++++++--
+ .../Aqsat.UnitTests/Numbering/PlateParserTests.cs  |  66 +++++++++++++
+ 25 files changed, 476 insertions(+), 147 deletions(-)

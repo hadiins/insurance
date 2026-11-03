@@ -1,0 +1,34 @@
+﻿start 2026-10-12T18:50:11.5990209+03:30
+aqsat-api-20261012_011.log  size=102941  when=Oct 12 16:52
+aqsat-api-20261012_010.log  size=397840  when=Oct 12 16:51
+aqsat-api-20261012_009.log  size=973376  when=Oct 12 16:48
+aqsat-api-20261012_008.log  size=389192  when=Oct 12 16:39
+aqsat-api-20261012_007.log  size=1154240  when=Oct 12 16:30
+aqsat-api-20261012_006.log  size=2366205  when=Oct 12 15:55
+aqsat-api-20261012_005.log  size=2057057  when=Oct 12 13:29
+aqsat-api-20261012_004.log  size=291667  when=Oct 12 11:50
+aqsat-api-20261012_003.log  size=656073  when=Oct 12 11:36
+aqsat-api-20261012_002.log  size=554443  when=Oct 12 10:59
+aqsat-api-20261012_001.log  size=414638  when=Oct 12 10:58
+aqsat-api-20261012.log  size=1507925  when=Oct 12 10:56
+aqsat-api-20261011_002.log  size=3580358  when=Oct 11 19:38
+aqsat-api-20261011_001.log  size=2001239  when=Oct 11 15:16
+aqsat-api-20261011.log  size=5201911  when=Oct 11 11:03
+aqsat-api-20261010.log  size=6595952  when=Oct 10 23:59
+aqsat-api-20261008_002.log  size=2489162  when=Oct  8 19:08
+aqsat-api-20261008_001.log  size=1100633  when=Oct  8 15:20
+aqsat-api-20261008.log  size=2104915  when=Oct  8 14:22
+aqsat-api-20261007.log  size=607255  when=Oct  7 15:00
+aqsat-api-20261006_003.log  size=610298  when=Oct  6 14:32
+aqsat-api-20261006_002.log  size=560148  when=Oct  6 13:27
+aqsat-api-20261006_001.log  size=2072987  when=Oct  6 12:56
+aqsat-api-20261006.log  size=3751859  when=Oct  6 10:01
+aqsat-api-20261005_002.log  size=10360348  when=Oct  5 23:59
+aqsat-api-20261005_001.log  size=2433344  when=Oct  5 18:21
+aqsat-api-20261005.log  size=1736982  when=Oct  5 17:33
+aqsat-api-20261004.log  size=220776  when=Oct  4 08:20
+aqsat-api-20261003_003.log  size=1438571  when=Oct  3 14:48
+aqsat-api-20261003_002.log  size=8094096  when=Oct  3 13:46
+NEWEST=aqsat-api-20261012_011.log
+DOWNLOADED
+done 2026-10-12T18:50:16.2430487+03:30

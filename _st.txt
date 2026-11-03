@@ -1,0 +1,122 @@
+﻿ M CHANGELOG.md
+ M Directory.Build.props
+ M src/Aqsat.Api/Contracts/PolicyIssuanceContracts.cs
+ M src/Aqsat.Api/Contracts/PortalContracts.cs
+ M src/Aqsat.Api/Contracts/VehiclePlateValidator.cs
+ M src/Aqsat.Api/Controllers/PoliciesController.cs
+ M src/Aqsat.Api/Controllers/PolicyVerificationController.cs
+ M src/Aqsat.Api/Controllers/PortalInvitationsController.cs
+ M src/Aqsat.Application/Numbering/PlateParser.cs
+ M src/Aqsat.Domain/Enums/PlateType.cs
+ M src/Aqsat.Infrastructure/Import/ImportService.cs
+ M src/Aqsat.Infrastructure/Jobs/VehiclePlateBackfillJob.cs
+ M src/Aqsat.Infrastructure/Migrations/AppDbContextModelSnapshot.cs
+ M src/Aqsat.Infrastructure/Persistence/Configurations/VehicleConfiguration.cs
+ M src/Aqsat.Infrastructure/Portal/AgencyCreditService.cs
+ M src/Aqsat.Infrastructure/Portal/PolicyVerificationService.cs
+ M src/Aqsat.Infrastructure/Portal/PortalInvitationService.cs
+ M src/Aqsat.Infrastructure/Risk/NetworkRiskQueryService.cs
+ M src/aqsat-web/package-lock.json
+ M src/aqsat-web/package.json
+ M src/aqsat-web/src/features/customers/CustomerFilePage.tsx
+ M src/aqsat-web/src/features/policies/PlateField.tsx
+ M src/aqsat-web/src/features/policies/PolicyVerificationStep.tsx
+ M src/aqsat-web/src/features/portal/PortalPage.tsx
+ M tests/Aqsat.UnitTests/Numbering/PlateParserTests.cs
+?? .agents/
+?? .claude-flow/
+?? .claude/.proven-config-version
+?? .claude/agents/
+?? .claude/commands/
+?? .claude/helpers/
+?? .claude/proven-config.json
+?? .claude/settings.json
+?? .claude/skills/
+?? .freebuff/
+?? .mcp.json
+?? .swarm/
+?? _chg.diff
+?? _lines.txt
+?? _st.txt
+?? _userinputs.txt
+?? artifacts/
+?? build-deploy.ps1
+?? check-block.ps1
+?? check-login.ps1
+?? check-users.ps1
+?? cols-users.ps1
+?? commit1.txt
+?? commit2.txt
+?? copy-done.txt
+?? ddiff.txt
+?? decode_and_summarize.ps1
+?? decode_testlog.ps1
+?? deploy-diff.ps1
+?? deploy-finished.txt
+?? diag-login.ps1
+?? diag-login2.ps1
+?? diag-temp.ps1
+?? fetch-latest-out.txt
+?? fetch-latest.ps1
+?? fetch-latest.txt
+?? fetch-log-out.txt
+?? fetch-log.ps1
+?? fetch-wc-out.txt
+?? fetch-wc.ps1
+?? fetch-wc.txt
+?? fix-deploy2-out.txt
+?? fix-deploy2.ps1
+?? ftp-diag.txt
+?? ftp-explore.ps1
+?? ftp-list.ps1
+?? ftp-probe.ps1
+?? full-exit.txt
+?? gitdiff-final.txt
+?? gitdiff.txt
+?? gitlog.txt
+?? gitstatus-final.txt
+?? gitstatus.txt
+?? list-users.ps1
+?? list-users2.ps1
+?? logs-scan-out.txt
+?? logs-scan.ps1
+?? logs-scan.txt
+?? merge.txt
+?? monstarasp.txt
+?? msgs.txt
+?? plan_msgs.txt
+?? probe-http.txt
+?? probe-out.txt
+?? probe.ps1
+?? publish-monsterasp-prev-20261017_163349/
+?? repro-report.ps1
+?? result.txt
+?? revert-stdout.ps1
+?? revert-stdout.txt
+?? run-demo.ps1
+?? server-root-files.txt
+?? server-web.config
+?? src/Aqsat.Infrastructure/Migrations/20261017074739_WidenPlatePartsForMotorcycle.Designer.cs
+?? src/Aqsat.Infrastructure/Migrations/20261017074739_WidenPlatePartsForMotorcycle.cs
+?? staged.txt
+?? status-utf8.txt
+?? stdout-diag-out.txt
+?? stdout-diag.ps1
+?? stdout-diag.txt
+?? steps.txt
+?? summary.txt
+?? tagpush.txt
+?? test.log.decoded
+?? tests/Aqsat.UnitTests/TestResults/
+?? tmp_dump.py
+?? tmp_dump2.py
+?? tmp_dump3.py
+?? tmp_inspect.py
+?? tmp_inspect2.py
+?? tmp_inspect3.py
+?? tmp_inspect4.py
+?? user_msgs.txt
+?? verify-db.txt
+?? web.config.stdout
+?? wipe-console.txt
+?? wipe-out.txt

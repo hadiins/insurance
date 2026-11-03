@@ -51,11 +51,16 @@ public sealed class TodayController(
         var today = IranClock.Today(timeProvider);
         var nowUtc = timeProvider.GetUtcNow();
 
+        // NOTE: These queries must run SEQUENTIALLY on the shared AppDbContext. EF Core's
+        // DbContext is not thread-safe, so running them in parallel throws
+        // "A second operation was started on this context instance ..." (see git history of this
+        // file — a parallel attempt in 1.9.4 broke the Today page with a 500).
         var figures = await BuildFiguresAsync(today, ct);
         var goal = await BuildGoalAsync(today, ct);
         var trend = await BuildTrendAsync(today, goal.DailyTarget, ct);
         var activity = await BuildActivityAsync(today, ct);
         var sync = await BuildSyncAsync(nowUtc, ct);
+        var deferredDownPayments = await BuildDeferredDownPaymentsAsync(today, ct);
 
         return Ok(new TodayDashboardDto(
             figures,
@@ -63,7 +68,8 @@ public sealed class TodayController(
             goal,
             activity,
             sync,
-            connectionRegistry.DistinctAppUserCount(currentUser.ActiveOrganizationId)));
+            connectionRegistry.DistinctAppUserCount(currentUser.ActiveOrganizationId),
+            deferredDownPayments));
     }
 
     private async Task<TodayFiguresDto> BuildFiguresAsync(DateOnly today, CancellationToken ct)
@@ -237,5 +243,34 @@ public sealed class TodayController(
             : (int?)Math.Max(0, (int)(nowUtc - lastSyncAt.Value).TotalMinutes);
 
         return new TodaySyncDto(lastSyncAt, agoMinutes, openMismatches);
+    }
+
+    /// <summary>Promised-but-unreceived down payments (owner decision 2026-11-02, «پیش‌پرداخت
+    /// معوق») — the follow-up list behind the deferred-collection feature. A policy qualifies when
+    /// it carries a promised due date, still has a positive down payment, is live (Active or
+    /// awaiting final confirmation), and has no down-payment Payment row yet — the exact same
+    /// receipt test FinalizationReadinessErrorAsync uses, so both gates agree on "received".
+    /// Agency scoping rides the global query filters; the list is capped at 50 rows sorted by the
+    /// oldest promise first, because this is a worklist, not a report.</summary>
+    private async Task<IReadOnlyList<TodayDeferredDownPaymentDto>> BuildDeferredDownPaymentsAsync(
+        DateOnly today, CancellationToken ct)
+    {
+        var receivedPolicyIds = dbContext.Payments.AsNoTracking()
+            .Where(p => p.Method == WellKnownPaymentMethods.DownPayment && !p.IsDeleted)
+            .Select(p => p.InstallmentIdHint);
+
+        var rows = await dbContext.Policies.AsNoTracking()
+            .Where(p => !p.IsDeleted
+                && p.DownPaymentDueDate != null
+                && p.DownPayment > 0
+                && (p.Status == PolicyStatus.Active || p.Status == PolicyStatus.PendingConfirmation)
+                && !receivedPolicyIds.Contains(p.Id))
+            .OrderBy(p => p.DownPaymentDueDate)
+            .Select(p => new TodayDeferredDownPaymentDto(
+                p.Id, p.PolicyNumber, p.Customer.FullName, p.DownPayment, p.DownPaymentDueDate!.Value,
+                p.DownPaymentDueDate!.Value < today))
+            .Take(50)
+            .ToListAsync(ct);
+        return rows;
     }
 }

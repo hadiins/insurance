@@ -47,13 +47,21 @@ public sealed record TodaySyncDto(
     int? LastSyncAgoMinutes,
     int OpenMismatchCount);
 
+/// <summary>One promised-but-not-yet-received down payment (owner decision 2026-11-02, «پیش‌پرداخت
+/// معوق»). The agent finalized the policy without the receipt, so this is a tracked receivable:
+/// Amount and the promised DueDate are the follow-up; Overdue is true once the due date has passed
+/// with no receipt recorded.</summary>
+public sealed record TodayDeferredDownPaymentDto(
+    Guid PolicyId, string PolicyNumber, string CustomerFullName, decimal Amount, DateOnly DueDate, bool Overdue);
+
 public sealed record TodayDashboardDto(
     TodayFiguresDto Figures,
     IReadOnlyList<TodayTrendPointDto> Trend,
     TodayGoalDto Goal,
     IReadOnlyList<TodayActivityDto> Activity,
     TodaySyncDto Sync,
-    int ActiveUsers);
+    int ActiveUsers,
+    IReadOnlyList<TodayDeferredDownPaymentDto> DeferredDownPayments);
 
 /// <summary>Sidebar badge counts. Each is a call to action, not a total — see NavBadgesController.</summary>
 public sealed record NavBadgesDto(

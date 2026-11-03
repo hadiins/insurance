@@ -1,0 +1,16 @@
+﻿Merge made by the 'ort' strategy.
+ .github/workflows/ci.yml                           | 21 +++++++++
+ .../Deployment/DatabaseBackupJobTests.cs           | 53 ++++++++++++++++++++--
+ 2 files changed, 70 insertions(+), 4 deletions(-)
+git : To https://github.com/hadiins/insurance.git
+At line:1 char:160
++ ... TEXITCODE"; git push origin claude/project-access-f2b3ec 
+2>&1 | Out-F ...
++                 
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (To https://gith.. 
+   .s/insurance.git:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   b1045e4..00b0341  claude/project-access-f2b3ec -> 
+claude/project-access-f2b3ec

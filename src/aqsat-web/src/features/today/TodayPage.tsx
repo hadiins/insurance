@@ -63,6 +63,17 @@ interface TodaySyncDto {
   openMismatchCount: number;
 }
 
+/** One promised-but-unreceived down payment («پیش‌پرداخت معوق») — tracked receivable with the
+ * promised date; overdue means the date passed with no receipt. */
+interface DeferredDownPaymentDto {
+  policyId: string;
+  policyNumber: string;
+  customerFullName: string;
+  amount: number;
+  dueDate: string;
+  overdue: boolean;
+}
+
 interface TodayDashboardDto {
   figures: TodayFiguresDto;
   trend: TodayTrendPointDto[];
@@ -70,6 +81,7 @@ interface TodayDashboardDto {
   activity: TodayActivityDto[];
   sync: TodaySyncDto;
   activeUsers: number;
+  deferredDownPayments: DeferredDownPaymentDto[];
 }
 
 type Urgency = "Overdue" | "Critical" | "Warning" | "Upcoming" | "Future";
@@ -473,6 +485,9 @@ export function TodayPage() {
   ).length;
 
   const pendingRemittanceTotal = remittances?.reduce((sum, r) => sum + r.amount, 0) ?? 0;
+
+  const deferredDps = dash?.deferredDownPayments ?? [];
+  const deferredDpOverdueCount = deferredDps.filter((d) => d.overdue).length;
 
   function openPolicy(policyId: string, policyNumber: string) {
     openTab({
@@ -937,6 +952,53 @@ export function TodayPage() {
             onOpenCustomers={() => openSingleton("customer-completion", "customer-completion", "تکمیل پروندهٔ مشتریان")}
             onOpenRenewals={() => openSingleton("policies-renewal", "renewal-watches", "سررسید تمدید")}
           />
+
+          <Panel
+            title="پیش‌پرداخت‌های معوق"
+            aside={
+              deferredDps.length > 0
+                ? deferredDpOverdueCount > 0
+                  ? `${fa(deferredDps.length)} مورد · ${fa(deferredDpOverdueCount)} گذشته از موعد`
+                  : `${fa(deferredDps.length)} مورد`
+                : undefined
+            }
+          >
+            {deferredDps.length === 0 ? (
+              <div className="py-3 text-center text-[12.5px] text-(--ice-3)">
+                پیش‌پرداخت معوقی وجود ندارد.
+              </div>
+            ) : (
+              <ul className="space-y-1.5">
+                {deferredDps.map((d) => (
+                  <li key={d.policyId}>
+                    <button
+                      type="button"
+                      onClick={() => openPolicy(d.policyId, d.policyNumber)}
+                      className="flex w-full items-center justify-between gap-2 rounded-(--r) border border-(--edge) px-2.5 py-2 text-start transition-colors hover:bg-(--hov)"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-[12.5px] font-semibold text-(--ice)">
+                          {d.customerFullName}
+                        </span>
+                        <span className="block text-[11px] text-(--ice-3)">
+                          <span className="tabular-nums">{d.policyNumber}</span> · تعهد{" "}
+                          <span className="tabular-nums">{toJalaliDisplay(d.dueDate)}</span>
+                        </span>
+                      </span>
+                      <span className="flex flex-none items-center gap-2">
+                        {d.overdue && (
+                          <span className="rounded-full border border-(--ember)/40 bg-(--ember)/10 px-2 py-0.5 text-[10.5px] font-semibold text-(--ember)">
+                            گذشته از موعد
+                          </span>
+                        )}
+                        <b className="tabular-nums text-[12.5px] text-(--ice)">{money(d.amount)}</b>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
 
           {canSeeFinance && (
             <Panel title="سود و زیان این ماه">

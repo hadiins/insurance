@@ -1,0 +1,18 @@
+﻿ .env.example                                       |  15 +
+ .gitignore                                         |   7 +
+ Aqsat.sln                                          | 135 +++---
+ README.md                                          |  11 +
+ docker-compose.prod.yml                            |  10 +
+ docs/RESTORE-RUNBOOK.md                            |  42 +-
+ src/Aqsat.Api/Controllers/InternalOpsController.cs | 537 +++++++++++++++++++++
+ src/Aqsat.BackupDecrypt/Aqsat.BackupDecrypt.csproj |  22 +
+ src/Aqsat.BackupDecrypt/Program.cs                 |  89 ++++
+ .../Backup/BackupFileEncryptor.cs                  | 314 ++++++++++++
+ .../Backup/GoogleDriveOffsiteUploader.cs           | 381 +++++++++++++++
+ .../Backup/IOffsiteBackupUploader.cs               |  11 +
+ src/Aqsat.Infrastructure/DependencyInjection.cs    |   7 +
+ src/Aqsat.Infrastructure/Jobs/DatabaseBackupJob.cs |  18 +-
+ .../Deployment/BackupFileEncryptorTests.cs         | 168 +++++++
+ .../Deployment/GoogleDriveOffsiteUploaderTests.cs  | 283 +++++++++++
+ .../InternalOps/InternalOpsWipeEndpointTests.cs    | 167 +++++++
+ 17 files changed, 2148 insertions(+), 69 deletions(-)

@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
-import { toJalaliDateTimeDisplay, toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
+import { toJalaliDateTimeDisplay, toJalaliDisplay } from "../../lib/jalali";
 import { CreditReportCard, type CreditReportDto } from "../../components/CreditReportCard";
 import { WaiverNotice } from "../../components/WaiverNotice";
-import { JalaliDateField } from "../../components/JalaliDateField";
 
 /// Wizard step 3.5 (owner decision 2026-09-01, funding reworked by 2026-10-13 change 1) — the
 /// operator side of the issuance-verification chain: starting it fires the api.ir credit inquiries
@@ -49,10 +48,16 @@ const POLL_MS = 4000;
 
 export function PolicyVerificationStep({
   policyId,
+  deferredDownPayment = false,
+  deferredDueDate = null,
   onChainCompleted,
   onRejected,
 }: {
   policyId: string;
+  /** True when the schedule promised the down payment for a later date — the CustomerApproved
+   * stage then offers «ادامه» without demanding a receipt (the wizard's step 5 + «امروز» follow up). */
+  deferredDownPayment?: boolean;
+  deferredDueDate?: string | null;
   /** paidOnline=false → the operator will record the down payment manually in the next step. */
   onChainCompleted: (paidOnline: boolean) => void;
   onRejected: () => void;
@@ -62,10 +67,6 @@ export function PolicyVerificationStep({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [postponePaidOn, setPostponePaidOn] = useState<string | null>(null);
-  const [postponing, setPostponing] = useState(false);
-  const [postponeError, setPostponeError] = useState<string | null>(null);
-  const [showingPostpone, setShowingPostpone] = useState(false);
   const [confirmingReject, setConfirmingReject] = useState(false);
 
   const load = useCallback(async () => {
@@ -113,26 +114,6 @@ export function PolicyVerificationStep({
     ).then(() => {
       if (!approve) onRejected();
     });
-
-  const handlePostpone = async () => {
-    if (!postponePaidOn) return;
-    setPostponing(true);
-    setPostponeError(null);
-    try {
-      await api.post(`/policies/${policyId}/verification/down-payment/paid-on`, {
-        paidOn: postponePaidOn,
-      });
-      setShowingPostpone(false);
-      setPostponePaidOn(null);
-      await load();
-    } catch (err) {
-      setPostponeError(
-        err instanceof ApiError ? err.message : "تأجیل تاریخ پیشپرداخت ناموفق بود.",
-      );
-    } finally {
-      setPostponing(false);
-    }
-  };
 
   function copyLink() {
     if (!dto?.token) return;
@@ -317,11 +298,20 @@ export function PolicyVerificationStep({
                     onClick={() => onChainCompleted(false)}
                     className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105"
                   >
-                    دریافت پیشپرداخت بهصورت دستی
+                    {deferredDownPayment ? "ادامه — پیشپرداخت معوق است" : "دریافت پیشپرداخت بهصورت دستی"}
                   </button>
-                  <span className="text-[11.5px] leading-relaxed text-(--ice-3)">
-                    یا منتظر بمانید تا مشتری پیشپرداخت را آنلاین پرداخت کند.
-                  </span>
+                  {deferredDownPayment ? (
+                    <span className="text-[11.5px] leading-relaxed text-(--ice-3)">
+                      پیشپرداخت با تعهد به تاریخ{" "}
+                      <b className="tabular-nums">{deferredDueDate ? toJalaliDisplay(deferredDueDate) : "—"}</b>{" "}
+                      بعداً جمع‌آوری میشود؛ ثبت نهایی بدون دریافت انجام میشود و تاریخ تعهد در «امروز»
+                      برای پیگیری میماند. اگر زودتر دریافت کردید، در گام بعد ثبتش کنید.
+                    </span>
+                  ) : (
+                    <span className="text-[11.5px] leading-relaxed text-(--ice-3)">
+                      یا منتظر بمانید تا مشتری پیشپرداخت را آنلاین پرداخت کند.
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -336,35 +326,6 @@ export function PolicyVerificationStep({
                       <span className="font-semibold">{toJalaliDisplay(dto.downPaymentPaidAtUtc)}</span>
                     </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setShowingPostpone(!showingPostpone)}
-                    disabled={postponing}
-                    className="rounded-(--r) border border-(--edge-2) bg-transparent px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--hov) disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    تأجیل تاریخ دریافت
-                  </button>
-                  {showingPostpone && !postponing && (
-                    <div className="flex items-center gap-2">
-                      <JalaliDateField
-                        value={postponePaidOn ?? todayIsoLocal()}
-                        onChange={setPostponePaidOn}
-                        className="w-[160px]"
-                      />
-                      <button
-                        type="button"
-                        onClick={handlePostpone}
-                        disabled={!postponePaidOn}
-                        className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        ثبت
-                      </button>
-                      {postponeError && (
-                        <span className="text-[11px] text-(--ember)">{postponeError}</span>
-                      )}
-                    </div>
-                  )}
-                  {postponing && <span className="text-[12px] text-(--ice-3)">در حال ثبت…</span>}
                   <button
                     type="button"
                     onClick={() => onChainCompleted(true)}

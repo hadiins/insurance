@@ -284,6 +284,10 @@ export function NewPolicyPage() {
   const [scheduling, setScheduling] = useState(false);
   const [scheduleResult, setScheduleResult] = useState<ScheduleResultDto | null>(null);
   const [scheduledDownPayment, setScheduledDownPayment] = useState(0);
+  // What the /schedule call ACTUALLY sent for the down payment — snapshot at generate-time, not
+  // the live toggle, so «ثبت نهایی» reflects the saved contract (same idea as scheduledDownPayment).
+  const [scheduledDeferred, setScheduledDeferred] = useState(false);
+  const [scheduledDeferredDate, setScheduledDeferredDate] = useState<string | null>(null);
 
   // The owner's live verification switch (platform payment settings). When off, an installment
   // policy stamps RequiresVerification=false at creation and the wizard skips step 4 (3 → 5),
@@ -853,6 +857,8 @@ export function NewPolicyPage() {
       });
       setScheduleResult(result);
       setScheduledDownPayment(Number(downPayment) || 0);
+      setScheduledDeferred(deferDp);
+      setScheduledDeferredDate(deferDp ? deferDpDate : null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "تولید اقساط ناموفق بود.");
     } finally {
@@ -958,10 +964,14 @@ export function NewPolicyPage() {
   // Owner decision 2026-08-28: «ثبت نهایی» only enables once the defined down payment has actually
   // been received; with no down payment at all the agent finalizes right after reviewing the file
   // summary above. The cash path needs its one full payment recorded instead.
+  // Deferred collection (owner decision 2026-11-02): when the schedule was generated with a
+  // promised DP due date, finalize is allowed WITHOUT the receipt — the server's finalize gate
+  // accepts it (FinalizationReadinessErrorAsync skips the DP check when DownPaymentDueDate is set),
+  // and the promise surfaces in «امروز» for follow-up.
   const canFinalize =
     paymentType === "cash"
       ? received
-      : scheduleResult !== null && (scheduledDownPayment <= 0 || received);
+      : scheduleResult !== null && (scheduledDownPayment <= 0 || received || scheduledDeferred);
 
   const stepOrder: Step[] =
     paymentType === "cash"
@@ -1027,6 +1037,8 @@ export function NewPolicyPage() {
     setScheduling(false);
     setScheduleResult(null);
     setScheduledDownPayment(0);
+    setScheduledDeferred(false);
+    setScheduledDeferredDate(null);
     setReceivePaidOn(TODAY);
     setReceiveMethodType("Cash");
     setReceiveCashBoxId("");
@@ -1540,6 +1552,8 @@ export function NewPolicyPage() {
           </div>
           <PolicyVerificationStep
             policyId={created.policyId}
+            deferredDownPayment={scheduledDeferred}
+            deferredDueDate={scheduledDeferredDate}
             onChainCompleted={(paidOnline) => {
               if (paidOnline) setReceived(true);
               setStep(5);
@@ -1587,12 +1601,27 @@ export function NewPolicyPage() {
               <>
                 <div>پیشپرداخت: <b className="tabular-nums text-(--ice)">{money(scheduledDownPayment)}</b> تومان</div>
                 <div>تعداد اقساط: <b className="tabular-nums text-(--ice)">{fa(scheduleResult!.installments.length)}</b></div>
+                {scheduledDeferred && scheduledDeferredDate && (
+                  <div className="col-span-2">
+                    وضعیت پیشپرداخت: <b className="text-(--amber)">معوق — تاریخ تعهد{" "}
+                    <span className="tabular-nums">{toJalaliDisplay(scheduledDeferredDate)}</span>
+                    </b>
+                  </div>
+                )}
               </>
             )}
           </div>
 
           {(paymentType === "cash" || scheduledDownPayment > 0) && (
             <div className="mb-4 border-t border-(--edge)/50 pt-3">
+              {!received && paymentType === "installment" && scheduledDeferred && (
+                <div className="mb-3 rounded-(--r) border border-(--amber)/40 bg-(--amber)/10 px-3 py-2 text-[12.5px] leading-relaxed text-(--amber)">
+                  پیش‌پرداخت <b>معوق</b> شد — تاریخ تعهد:{" "}
+                  <b className="tabular-nums">{toJalaliDisplay(scheduledDeferredDate!)}</b>. ثبت نهایی
+                  اکنون بدون دریافت مجاز است؛ این تاریخ در صفحهٔ «امروز» برای پیگیری نشان داده می‌شود.
+                  اگر زودتر دریافت شد، با فرم زیر ثبتش کنید.
+                </div>
+              )}
               {received ? (
                 <>
                   <div className="text-[12.5px] font-semibold text-(--mint)">
@@ -1713,7 +1742,7 @@ export function NewPolicyPage() {
             </button>
           </div>
           {((paymentType === "cash" && !received) ||
-            (paymentType === "installment" && scheduledDownPayment > 0 && !received)) && (
+            (paymentType === "installment" && scheduledDownPayment > 0 && !received && !scheduledDeferred)) && (
             <div className="mt-2 text-[11.5px] text-(--ice-3)">
               «ثبت نهایی» پس از ثبت {paymentType === "cash" ? "پرداخت کامل" : "دریافت پیشپرداخت"} فعال میشود.
             </div>

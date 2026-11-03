@@ -1,0 +1,6 @@
+﻿start 2026-10-12T18:42:42.8667678+03:30
+OK=web.config
+SIZE_app_offline.htm=MISSING
+SIZE_Aqsat.Api.runtimeconfig.json=557
+SIZE_Aqsat.Api.deps.json=132793
+done 2026-10-12T18:42:46.0958830+03:30

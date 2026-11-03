@@ -1,0 +1,16 @@
+{
+  "version": "1.0.0",
+  "lastUpdated": "2026-09-28T13:13:42.399Z",
+  "plugins": {
+    "@claude-flow/plugin-code-intelligence": {
+      "name": "@claude-flow/plugin-code-intelligence",
+      "version": "3.0.0-alpha.3",
+      "installedAt": "2026-09-28T13:13:42.399Z",
+      "enabled": true,
+      "source": "npm",
+      "path": "/mnt/win_share/new app/.claude/worktrees/project-access-f2b3ec/.claude-flow/plugins/node_modules/@claude-flow/plugin-code-intelligence",
+      "commands": [],
+      "hooks": []
+    }
+  }
+}

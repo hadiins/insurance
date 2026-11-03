@@ -1,0 +1,40 @@
+﻿24: import { PolicyVerificationStep } from "./PolicyVerificationStep";
+116: /** Step 4 (اعتبارسنجی) only exists on the installment path; cash jumps 2 → 5. When the
+119: type Step = 1 | 2 | 3 | 4 | 5;
+124: step: Step;
+136: const STEP_LABELS: Record<Step, string> = {
+208: * ID (step 1), then the policy is issued in full (step 2), then the schedule — down payment plus
+209: * installments — is generated right here (step 3), and the wizard finishes only after the defined
+210: * down payment is actually received (step 4); with no down payment at all the agent finalizes
+219: const [step, setStep] = useState<Step>(1);
+226: // Step 1 — national-ID lookup. customerMode records which path the agent took: an existing
+237: // Step 1's credit status strip — tells the agent up front whether step 4 will reuse a fresh
+279: // Step 3 — the schedule. The policy row itself is created at the step-2→3 transition.
+289: // policy stamps RequiresVerification=false at creation and the wizard skips step 4 (3 → 5),
+291: // never renders the 3 → 5 jump before the first status call answers. Re-read on every step
+293: // a stale "on" is exactly what used to strand operators on step 4 (incident 2026-10-06 —
+304: }, [step, loadVerificationStatus]);
+305: // If the switch goes off while the operator sits on step 4, release the screen the same way the
+306: // step-3 button would: jump straight to the down-payment receipt. The server gates accept it
+310: if (step === 4 && created && scheduleResult && !verificationEnabled) setStep(5);
+311: }, [step, created, scheduleResult, verificationEnabled]);
+313: // Step 4 — down-payment receipt + finalize, same shape as SchedulePolicyPage's receipt block.
+329: // Step 2's نقدی/اقساطی choice (owner decision 2026-09-01) — it decides the whole tail of the
+335: // Draft survival across refresh — only steps 1-2 are safe to restore: from step 3 on the policy
+341: if (draft === null || draft.step > 2) {
+351: setStep(draft.step);
+359: // Once the policy exists server-side (step > 2) or the wizard is finished, the draft must
+361: if (finalized || step > 2) {
+366: step,
+376: }, [draftRestored, step, form, plate, nationalIdInput, serialInput, manualEntry, manualNumberInput, paymentType]);
+502: // Step 3 — suggest the down payment for the entered installment count (the server-side
+518: // Step 5 — cash boxes / bank accounts are only needed once the receipt form is reachable.
+520: if (step !== 5) return;
+533: }, [step]);
+546: // Step 1 — the «بررسی» button: normalize the entered key, validate it locally (Iranian OR 996
+652: setStep(2);
+661: setStep(2);
+666: // same action. The wizard then continues on the existing-customer path, and step 4 reuses the
+821: setStep(paymentType === "cash" ? 5 : 3);
+897: // Step 5, cash path — the whole policy is settled in one shot (record-full-payment), reusing
+957: const stepOrder: Step[] =

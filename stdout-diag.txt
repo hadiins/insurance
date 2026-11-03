@@ -1,0 +1,12 @@
+﻿start 2026-10-12T19:03:35.7500545+03:30
+web.config(stdout=true) uploaded
+HTTP http://ins2.runasp.net/ => 200
+HTTP http://ins2.runasp.net/api/health => 200
+HTTP http://ins2.runasp.net/ => 200
+LOGS_LISTING:
+  -rw-rw-rw- 1 ftp ftp            0 Oct 12 17:33 stdout_20261012153337_43948.log
+  -rw-rw-rw- 1 ftp ftp      1507925 Oct 12 10:56 aqsat-api-20261012.log
+  -rw-rw-rw- 1 ftp ftp      2057057 Oct 12 13:29 aqsat-api-20261012_005.log
+  -rw-rw-rw- 1 ftp ftp      2366205 Oct 12 15:55 aqsat-api-20261012_006.log
+DL=stdout_20261012153337_43948.log
+done 2026-10-12T19:03:57.2966739+03:30

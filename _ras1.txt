@@ -1,0 +1,154 @@
+﻿        // Pass 1 without the limit (rule 5 needs the limit, which needs the final level first â€”
+        // the level-forcing rules never depend on the limit, so ordering is safe).
+        var pass1Rules = RiskRuleEngine.Evaluate(features, settings, effectiveCreditLimit: 0);
+        var forcedLevel = RiskRuleEngine.ForcedLevel(pass1Rules);
+        var finalLevel = forcedLevel is { } forced && forced > bandLevel ? forced : bandLevel;
+
+        var (creditLimit, isOverride) = CreditLimitEngine.Compute(finalLevel, settings, manualLimit?.LimitToman);
+        var rules = RiskRuleEngine.Evaluate(features, settings, creditLimit);
+        var decision = RiskDecisionEngine.Decide(score, finalLevel, rules, settings);
+
+        var assessment = new RiskAssessment
+        {
+            // Client-side sequential GUID (rule 1) â€” the warnings' FK and the audit row's EntityId
+            // must reference it inside the same SaveChanges, before SQL Server ever sees it.
+            Id = SequentialGuidGenerator.Next(),
+            AgencyId = agencyId,
+            CustomerId = customerId,
+            Score = score,
+            RiskLevel = finalLevel,
+            Decision = decision,
+            CurrentDebtToman = features.CurrentDebtToman,
+            OverdueAmountToman = features.OverdueAmountToman,
+            OverdueCount = features.OverdueCount,
+            MaxDaysOverdue = features.MaxDaysOverdue,
+            ReturnedChequeCount = features.ReturnedChequeCount,
+            OnTimeRatePercent = features.OnTimeRatePercent ?? 0,
+            SettledInstallmentCount = features.SettledInstallmentCount,
+            TenureMonths = features.TenureMonths,
+            CreditExposureToman = features.CurrentDebtToman,
+            CreditLimitToman = creditLimit,
+            CreditLimitIsOverride = isOverride,
+            FactorsJson = JsonSerializer.Serialize(factors, JsonOptions),
+            TriggeredRulesJson = JsonSerializer.Serialize(rules, JsonOptions),
+            Source = source,
+            CalculatedAt = now,
+        };
+
+        // Phase 2B â€” advisory PD beside the rule engine, NEVER replacing it (docs Phase 2A آ§33 /
+        // CLAUDE.md "AI/ML never replaces the rule engine"). The score/level/decision above were
+        // computed by the rule engine and are untouched. When a PD model is deployed, Predict
+        // returns a calibrated probability we record on the snapshot for the dashboard; when no
+        // model is loaded it returns null (fail-soft) and the row stays exactly as Phase 2A wrote
+        // it â€” ModelVersion "rules-2a", ScoreSource "rule-engine", ProbabilityOfDefault null.
+        // Per-agency switch (RiskSettings.MlPdEnabled): when off, skip the model call entirely so
+        // ProbabilityOfDefault stays null exactly as if no model were ever deployed; the decision
+        // computed above by the rule engine is untouched either way.
+        var pd = settings.MlPdEnabled ? pdInference?.Predict(features) : null;
+        if (pd is not null)
+        {
+            assessment.ProbabilityOfDefault = pd.ProbabilityOfDefault;
+            // ScoreSource deliberately stays "rule-engine" â€” the engine still decides. We only
+            // annotate which model produced the advisory PD so a stale deployed model is visible.
+            assessment.ModelVersion = $"rules-2a+{pd.ModelVersion}";
+        }
+
+        dbContext.RiskAssessments.Add(assessment);
+
+        foreach (var warning in BuildWarnings(customer.FullName, previous, assessment, features, settings))
+        {
+            dbContext.RiskWarnings.Add(new RiskWarning
+            {
+                Id = SequentialGuidGenerator.Next(),
+                AgencyId = agencyId,
+                CustomerId = customerId,
+                AssessmentId = assessment.Id,
+                Type = warning.Type,
+                Message = warning.Message,
+                CreatedAt = now,
+            });
+        }
+
+        // Doc آ§15 â€” a MANUAL_REVIEW decision opens a case in the review queue, one open case per
+        // customer: re-assessing an already-queued customer refreshes the assessment, not the queue.
+        if (decision == RiskDecision.ManualReview)
+        {
+            var hasOpenReview = await dbContext.ManualReviews.AsNoTracking()
+                .AnyAsync(r => r.CustomerId == customerId
+                    && (r.Status == ManualReviewStatus.Pending
+                        || r.Status == ManualReviewStatus.InReview
+                        || r.Status == ManualReviewStatus.RequestMoreInfo), ct);
+            if (!hasOpenReview)
+            {
+                dbContext.ManualReviews.Add(new ManualReview
+                {
+                    Id = SequentialGuidGenerator.Next(),
+                    AgencyId = agencyId,
+                    CustomerId = customerId,
+                    AssessmentId = assessment.Id,
+                    Status = ManualReviewStatus.Pending,
+                    RecommendedDecision = decision,
+                    CreatedAt = now,
+                });
+            }
+        }
+
+        // Phase 2B-1 cross-agency sharing â€” the status-only derived row, upserted in this same
+        // SaveChanges (rule 29). Written even while the platform switch is OFF: it is derived
+        // data with no amounts or identity, so enabling the switch later needs no backfill.
+        // A customer with no usable national ID simply never gets a network row â€” deliberate for
+        // passport-only foreign nationals too (owner decision 2026-09-21): shared passport risk
+        // is a later phase, and their assessments run on internal history alone.
+        var nationalIdHash = customer.NationalIdHash;
+        if (nationalIdHash is null && !string.IsNullOrWhiteSpace(customer.NationalId))
+        {
+            var normalized = DigitNormalizer.ToLatin(customer.NationalId).Trim();
+            if (normalized.Length > 0)
+            {
+                nationalIdHash = fieldEncryptor.Hash(normalized);
+            }
+        }
+
+        if (nationalIdHash is not null)
+        {
+            // The customer row was loaded no-tracking, so the freshly derived hash is persisted
+            // with a targeted update â€” later paths (dedupe, the plate-index sync) then read it
+            // instead of recomputing. Derived data: safe even if the assessment below rolls back.
+            if (customer.NationalIdHash is null)
+            {
+                await dbContext.Customers
+                    .Where(c => c.Id == customerId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(c => c.NationalIdHash, nationalIdHash), ct);
+            }
+
+            var profile = await dbContext.NetworkRiskProfiles
+                .FirstOrDefaultAsync(p => p.AgencyId == agencyId && p.NationalIdHash == nationalIdHash, ct);
+            if (profile is null)
+            {
+                dbContext.NetworkRiskProfiles.Add(new NetworkRiskProfile
+                {
+                    Id = SequentialGuidGenerator.Next(),
+                    AgencyId = agencyId,
+                    CustomerId = customerId,
+                    NationalIdHash = nationalIdHash,
+                    Score = score,
+                    RiskLevel = finalLevel,
+                    Decision = decision,
+                    OverdueCount = features.OverdueCount,
+                    MaxDaysOverdue = features.MaxDaysOverdue,
+                    ReturnedChequeCount = features.ReturnedChequeCount,
+                    OnTimeRatePercent = features.OnTimeRatePercent ?? 0,
+                    TenureMonths = features.TenureMonths,
+                    SettledInstallmentCount = features.SettledInstallmentCount,
+                    CalculatedAt = now,
+                });
+            }
+            else
+            {
+                profile.CustomerId = customerId;
+                profile.Score = score;
+                profile.RiskLevel = finalLevel;
+                profile.Decision = decision;
+                profile.OverdueCount = features.OverdueCount;
+                profile.MaxDaysOverdue = features.MaxDaysOverdue;
+                profile.ReturnedChequeCount = features.ReturnedChequeCount;
