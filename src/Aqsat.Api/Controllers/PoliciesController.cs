@@ -1418,9 +1418,15 @@ public sealed class PoliciesController(
             .Select(a => new TimelineEntryDto(a.UserDisplayName, a.OccurredAt, a.Description))
             .ToListAsync(ct);
 
+        // Same single-source-of-truth received test as FinalizationReadinessErrorAsync (line ~534)
+        // and TodayController.BuildDeferredDownPaymentsAsync — keep the three aligned.
+        var downPaymentReceived = policy.DownPayment > 0 && await dbContext.Payments.AsNoTracking()
+            .AnyAsync(p => p.InstallmentIdHint == policy.Id && p.Method == DownPaymentMethod && !p.IsDeleted, ct);
+
         return Ok(new PolicyFileDto(
             policy.Id, policy.PolicyNumber, policy.CustomerId, policy.Customer.FullName, policy.InsuranceLine.NameFa, policy.Status.ToString(),
-            policy.NetPremium, policy.ServiceFee, policy.TotalReceivable, policy.DownPayment, policy.Marketer?.FullName,
+            policy.NetPremium, policy.ServiceFee, policy.TotalReceivable, policy.DownPayment,
+            policy.DownPaymentDueDate, downPaymentReceived, policy.Marketer?.FullName,
             installments, endorsements, commissions, timeline));
     }
 

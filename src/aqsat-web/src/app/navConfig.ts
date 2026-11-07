@@ -158,6 +158,7 @@ export const NAV: NavGroup[] = [
     items: [
       { navType: "reports-pnl", title: "سود و زیان", kind: "singleton", page: "pnl", requiresPermission: "Finance.Read" },
       { navType: "reports-aging", title: "سنی معوقات", kind: "singleton", page: "aging-report", requiresPermission: "Finance.Read" },
+      { navType: "reports-deferred-dp", title: "پیش‌پرداخت‌های معوق", kind: "singleton", page: "deferred-down-payments", requiresPermission: "Finance.Read" },
       { navType: "reports-receipts", title: "گزارش دریافتی‌ها", kind: "singleton", page: "receipts-report", requiresPermission: "Report.Read" },
       { navType: "reports-expenses", title: "گزارش هزینه‌ها", kind: "singleton", page: "expenses", requiresPermission: "Finance.Read" },
       { navType: "reports-insurer-remittance", title: "گزارش پرداخت به بیمه‌گر", kind: "singleton", page: "insurer-remittance", requiresPermission: "Finance.Read" },

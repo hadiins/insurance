@@ -53,6 +53,7 @@ export type PageKind =
   | "cheques-list"
   | "cash-flow"
   | "aging-report"
+  | "deferred-down-payments"
   | "risk-dashboard"
   | "risk-assessment"
   | "risk-network"

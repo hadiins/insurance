@@ -4271,6 +4271,9 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<int>("OffsetDays")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("PolicyId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("ProviderMessageId")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -4311,6 +4314,8 @@ namespace Aqsat.Infrastructure.Migrations
 
                     b.HasIndex("InstallmentId");
 
+                    b.HasIndex("PolicyId");
+
                     b.HasIndex("RenewalWatchId");
 
                     b.HasIndex("AgencyId", "InstallmentId", "OffsetDays", "RecipientType")
@@ -4320,6 +4325,10 @@ namespace Aqsat.Infrastructure.Migrations
                     b.HasIndex("AgencyId", "RenewalWatchId", "OffsetDays", "RecipientType")
                         .IsUnique()
                         .HasFilter("[RenewalWatchId] IS NOT NULL AND [IsDeleted] = 0");
+
+                    b.HasIndex("AgencyId", "PolicyId", "OffsetDays", "RecipientType")
+                        .IsUnique()
+                        .HasFilter("[PolicyId] IS NOT NULL AND [InstallmentId] IS NULL AND [IsDeleted] = 0");
 
                     b.ToTable("ReminderLogs");
                 });
@@ -5928,9 +5937,16 @@ namespace Aqsat.Infrastructure.Migrations
                         .HasForeignKey("RenewalWatchId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Aqsat.Domain.Policy", "Policy")
+                        .WithMany()
+                        .HasForeignKey("PolicyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Installment");
 
                     b.Navigation("RenewalWatch");
+
+                    b.Navigation("Policy");
                 });
 
             modelBuilder.Entity("Aqsat.Domain.RenewalWatch", b =>

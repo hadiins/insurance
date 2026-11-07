@@ -199,6 +199,130 @@ public sealed class SmsReminderJob(
                 }
             }
 
+            // Deferred down-payment reminders (owner decision 2026-11-02) — the same
+            // conditional-at-send-time shape as the installment loop above, applied to the PROMISED
+            // down-payment date: only Active policies whose DownPaymentDueDate matches a configured
+            // offset today, that have NOT received the payment yet (checked here at send time — the
+            // customer may have paid between generation and this run, rule 25), and only once per
+            // offset. A policy has a single DP promise, so the dedupe key is (policy, offset) —
+            // ReminderLog.PolicyId, the third anchor next to InstallmentId/RenewalWatchId.
+            var dpCustomBody = await dbContext.SmsTemplates.AsNoTracking()
+                .Where(t => t.Key == DownPaymentReminderTemplate.Key)
+                .Select(t => t.Body)
+                .FirstOrDefaultAsync(ct);
+
+            // One round trip for the whole "already received" set: one DP payment per policy, so
+            // this is bounded by the agency's deferred-DP population, not by installment count.
+            var receivedPolicyIds = (await dbContext.Payments.AsNoTracking()
+                    .Where(p => p.Method == WellKnownPaymentMethods.DownPayment && !p.IsDeleted)
+                    .Select(p => p.InstallmentIdHint)
+                    .ToListAsync(ct))
+                .ToHashSet();
+
+            var dpCandidates = await dbContext.Policies.AsNoTracking()
+                .Where(p => !p.IsDeleted
+                    && p.Status == PolicyStatus.Active
+                    && p.DownPaymentDueDate != null
+                    && p.DownPayment > 0
+                    && p.DownPaymentDueDate <= latestRelevantDue)
+                .Select(p => new
+                {
+                    p.Id,
+                    p.CustomerId,
+                    p.PolicyNumber,
+                    Amount = p.DownPayment,
+                    DueDate = p.DownPaymentDueDate!.Value,
+                    Mobile = p.Customer.Mobile,
+                })
+                .ToListAsync(ct);
+
+            var dpSentOffsets = await dbContext.ReminderLogs.AsNoTracking()
+                .Where(r => r.PolicyId != null
+                            && r.RecipientType == ReminderRecipientType.Customer
+                            && r.TemplateKey == DownPaymentReminderTemplate.Key
+                            && offsets.Contains(r.OffsetDays)
+                            && r.SentAt >= oldestRelevantUtc)
+                .Select(r => new { r.PolicyId, r.OffsetDays })
+                .ToListAsync(ct);
+            var dpSent = dpSentOffsets
+                .Where(r => r.PolicyId.HasValue)
+                .GroupBy(r => r.PolicyId!.Value)
+                .ToDictionary(
+                    g => g.Key,
+                    g => (HashSet<int>)g.Select(x => x.OffsetDays).ToHashSet());
+
+            foreach (var dp in dpCandidates)
+            {
+                // Rule 25 verbatim, applied to the DP: paid since the last run → never matches again.
+                if (receivedPolicyIds.Contains(dp.Id))
+                {
+                    continue;
+                }
+
+                var daysUntilDue = dp.DueDate.DayNumber - todayDayNumber;
+                var sentOffsets = dpSent.TryGetValue(dp.Id, out var found)
+                    ? found
+                    : [];
+                var offset = ReminderOffsetSelector.SelectReminderOffset(daysUntilDue, offsets, sentOffsets);
+                if (offset is null)
+                {
+                    continue;
+                }
+
+                var mobile = dp.Mobile;
+                if (string.IsNullOrWhiteSpace(mobile))
+                {
+                    continue;
+                }
+
+                // Same portal-link degradation as the installment reminder: minting the link must
+                // never cost the customer their reminder (rule 15).
+                string? paymentLink = null;
+                if (orgSettings?.CustomerPortalEnabled == true)
+                {
+                    try
+                    {
+                        var link = await paymentLinkService.EnsureLinkAsync(
+                            dp.CustomerId, Guid.Empty, ct);
+                        paymentLink = $"{configuration["Portal:PublicBaseUrl"]?.TrimEnd('/')}/pay/{link.Token}";
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.LogWarning(ex,
+                            "Failed to ensure payment link for customer {CustomerId} (DP reminder); reminder goes out without a link.",
+                            dp.CustomerId);
+                    }
+                }
+
+                var text = DownPaymentReminderTemplate.Render(
+                    dp.PolicyNumber, dp.Amount, dp.DueDate, dpCustomBody, paymentLink);
+                var sent = await smsSender.SendAsync(mobile, text, agencyId, ct);
+
+                dbContext.ReminderLogs.Add(new ReminderLog
+                {
+                    AgencyId = agencyId,
+                    PolicyId = dp.Id,
+                    RecipientType = ReminderRecipientType.Customer,
+                    Mobile = mobile,
+                    OffsetDays = offset.Value,
+                    TemplateKey = DownPaymentReminderTemplate.Key,
+                    Channel = ReminderChannel.Sms,
+                    Status = sent ? ReminderSendStatus.Sent : ReminderSendStatus.Failed,
+                    SentAt = DateTimeOffset.UtcNow,
+                });
+
+                // Per-reminder commit, same as the installment loop: a duplicate (policy, offset)
+                // costs only its own row, never the whole day's batch.
+                try
+                {
+                    await dbContext.SaveChangesAsync(ct);
+                }
+                catch (DbUpdateException)
+                {
+                    dbContext.ChangeTracker.Clear();
+                }
+            }
+
             // No trailing batch save: every reminder above committed its own log inside the loop.
             // This final Clear just drops the read-only projections' tracker entries.
             dbContext.ChangeTracker.Clear();
@@ -246,6 +370,37 @@ public static class InstallmentReminderTemplate
         // The default body carries no {PaymentLink} slot (it must stay valid for agencies with the
         // portal off), so the link is appended as its own line; a custom template that already has
         // the placeholder gets it substituted in place instead.
+        return body.Contains("{PaymentLink}")
+            ? body.Replace("{PaymentLink}", paymentLink)
+            : $"{body}\nپرداخت آنلاین: {paymentLink}";
+    }
+}
+
+/// <summary>{PolicyNumber}/{Amount}/{DueDate}/{PaymentLink} placeholders — same contract as
+/// <see cref="InstallmentReminderTemplate"/> but for the DEFERRED down payment's promised date
+/// (owner decision 2026-11-02). Key = down-payment-reminder-v1; an agency's own SmsTemplate row
+/// overrides DefaultBody, absence falls back to it.</summary>
+public static class DownPaymentReminderTemplate
+{
+    public const string Key = "down-payment-reminder-v1";
+
+    public const string DefaultBody =
+        "بیمه‌گذار گرامی، پیش‌پرداخت بیمه‌نامهٔ {PolicyNumber} به مبلغ {Amount} تومان تا تاریخ {DueDate} برای پرداخت وعده داده شده است.";
+
+    public static string Render(
+        string policyNumber, decimal amount, DateOnly dueDate,
+        string? customBody = null, string? paymentLink = null)
+    {
+        var body = (customBody ?? DefaultBody)
+            .Replace("{PolicyNumber}", PersianText.ToPersianDigits(policyNumber))
+            .Replace("{Amount}", PersianText.ToPersianDigits(amount.ToString("N0")))
+            .Replace("{DueDate}", PersianText.JalaliDate(dueDate));
+
+        if (paymentLink is null)
+        {
+            return body;
+        }
+
         return body.Contains("{PaymentLink}")
             ? body.Replace("{PaymentLink}", paymentLink)
             : $"{body}\nپرداخت آنلاین: {paymentLink}";

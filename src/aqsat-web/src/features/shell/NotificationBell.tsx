@@ -17,6 +17,7 @@ interface IncompleteProfileSummaryDto {
 interface TodaySummaryDto {
   overdueInstallments: number;
   dueRenewals: number;
+  deferredDownPayments: number;
   incompleteProfiles: IncompleteProfileSummaryDto;
 }
 
@@ -63,8 +64,9 @@ export function NotificationBell() {
 
   const overdue = summary?.overdueInstallments ?? 0;
   const renewals = summary?.dueRenewals ?? 0;
+  const deferredDps = summary?.deferredDownPayments ?? 0;
   const incomplete = summary?.incompleteProfiles.total ?? 0;
-  const total = overdue + renewals + incomplete;
+  const total = overdue + renewals + deferredDps + incomplete;
 
   return (
     <div ref={rootRef} className="relative flex-none">
@@ -88,6 +90,15 @@ export function NotificationBell() {
             label="اقساط معوق"
             count={overdue}
             tone={overdue > 0 ? "ember" : "mute"}
+            onClick={() => {
+              openTab({ navType: "today", page: "today", kind: "singleton", title: "امروز", pinned: true });
+              setOpen(false);
+            }}
+          />
+          <BellRow
+            label="پیش‌پرداخت معوق"
+            count={deferredDps}
+            tone={deferredDps > 0 ? "amber" : "mute"}
             onClick={() => {
               openTab({ navType: "today", page: "today", kind: "singleton", title: "امروز", pinned: true });
               setOpen(false);

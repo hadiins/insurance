@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTabsStore } from "../../app/store/tabsStore";
 import { useTabKey } from "../shell/TabContext";
 import { useLiveReload } from "../shell/useLiveReload";
@@ -63,6 +63,8 @@ interface PolicyFileDto {
   serviceFee: number;
   totalReceivable: number;
   downPayment: number;
+  downPaymentDueDate: string | null;
+  downPaymentReceived: boolean;
   marketerFullName: string | null;
   installments: PolicyInstallmentDto[];
   endorsements: PolicyEndorsementDto[];
@@ -203,8 +205,18 @@ export function PolicyFilePage() {
             <Fig label="حق‌بیمهٔ خالص" value={money(file.netPremium)} />
             <Fig label="کارمزد خدمات" value={money(file.serviceFee)} />
             <Fig label="جمع دریافتی" value={money(file.totalReceivable)} />
-            <Fig label="پیش‌پرداخت" value={money(file.downPayment)} />
+            <Fig label="پیش‌پرداخت" value={money(file.downPayment)} caption={downPaymentStatusCaption(file)} />
           </div>
+
+          {file.downPaymentDueDate && !file.downPaymentReceived && (
+            <div className="mb-4.5 flex items-center gap-2 rounded-(--r-lg) border border-(--amber)/40 bg-(--amber)/10 px-3.5 py-2.5 text-[13px] text-(--amber)">
+              <ClockIcon size={17} weight="bold" />
+              <span>
+                پیش‌پرداخت <b>معوق</b> — تاریخ تعهد:{" "}
+                <b className="tabular-nums">{toJalaliDisplay(file.downPaymentDueDate)}</b>
+              </span>
+            </div>
+          )}
 
           <div className="mb-3 flex gap-2">
             {(
@@ -383,11 +395,25 @@ export function PolicyFilePage() {
   );
 }
 
-function Fig({ label, value }: { label: string; value: string }) {
+function Fig({ label, value, caption }: { label: string; value: string; caption?: ReactNode }) {
   return (
     <div className="rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5">
       <div className="mb-1 text-[10.5px] tracking-[0.16em] text-(--ice-3)">{label}</div>
       <div className="text-[20px] font-extrabold tracking-tight text-(--ice)">{value}</div>
+      {caption && <div className="mt-1.5 text-[11.5px] font-semibold">{caption}</div>}
     </div>
   );
+}
+
+/** < 40-character caption for the پیش‌پرداخت figure: the received/unpaid state, shown only when a
+ * figure belongs (DP defined) and distinct from the amber banner just below for the deferred case. */
+function downPaymentStatusCaption(file: PolicyFileDto): ReactNode | undefined {
+  if (file.downPayment <= 0) return undefined;
+  if (file.downPaymentReceived) {
+    return <span className="text-(--mint)">دریافت‌شده ✓</span>;
+  }
+  if (file.downPaymentDueDate) {
+    return undefined; // the banner below already spells the deferred state out
+  }
+  return <span className="text-(--ice-3)">دریافت‌نشده</span>;
 }

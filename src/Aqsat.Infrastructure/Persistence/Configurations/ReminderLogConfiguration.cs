@@ -16,6 +16,7 @@ public sealed class ReminderLogConfiguration : AqsatEntityConfiguration<Reminder
 
         builder.HasOne(r => r.Installment).WithMany().HasForeignKey(r => r.InstallmentId);
         builder.HasOne(r => r.RenewalWatch).WithMany().HasForeignKey(r => r.RenewalWatchId);
+        builder.HasOne(r => r.Policy).WithMany().HasForeignKey(r => r.PolicyId);
 
         // The idempotency key rule 25 depends on: "if already sent (installmentId, offset): skip".
         builder.HasIndex(r => new { r.AgencyId, r.InstallmentId, r.OffsetDays, r.RecipientType })
@@ -24,5 +25,10 @@ public sealed class ReminderLogConfiguration : AqsatEntityConfiguration<Reminder
         builder.HasIndex(r => new { r.AgencyId, r.RenewalWatchId, r.OffsetDays, r.RecipientType })
             .IsUnique()
             .HasFilter("[RenewalWatchId] IS NOT NULL AND [IsDeleted] = 0");
+        // Deferred down-payment reminders key on (policy, offset) the same way — a policy has one
+        // promised DP, so (policy, offset) is the full dedupe key (rule 25 applied to DP).
+        builder.HasIndex(r => new { r.AgencyId, r.PolicyId, r.OffsetDays, r.RecipientType })
+            .IsUnique()
+            .HasFilter("[PolicyId] IS NOT NULL AND [InstallmentId] IS NULL AND [IsDeleted] = 0");
     }
 }

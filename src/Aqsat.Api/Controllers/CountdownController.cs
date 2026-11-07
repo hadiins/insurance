@@ -90,6 +90,19 @@ public sealed class CountdownController(AppDbContext dbContext, TimeProvider tim
             .CountAsync(w => w.Status == RenewalWatchStatus.Watching
                 && w.CurrentExpiryDate <= today.AddDays(w.NotifyDaysBefore), ct);
 
+        // Deferred down payments not yet collected — same predicate as
+        // TodayController.BuildDeferredDownPaymentsAsync (owner decision 2026-11-02): a policy has
+        // a promised DP date, DP > 0, is live/pending, and no پیش‌پرداخت payment row exists yet.
+        var receivedPolicyIds = dbContext.Payments.AsNoTracking()
+            .Where(p => p.Method == WellKnownPaymentMethods.DownPayment && !p.IsDeleted)
+            .Select(p => p.InstallmentIdHint);
+        var deferredDownPayments = await dbContext.Policies.AsNoTracking()
+            .CountAsync(p => !p.IsDeleted
+                && p.DownPaymentDueDate != null
+                && p.DownPayment > 0
+                && (p.Status == PolicyStatus.Active || p.Status == PolicyStatus.PendingConfirmation)
+                && !receivedPolicyIds.Contains(p.Id), ct);
+
         var counts = await dbContext.Customers.AsNoTracking()
             .Where(c => !c.IsProfileComplete)
             .GroupBy(_ => 1)
@@ -106,6 +119,7 @@ public sealed class CountdownController(AppDbContext dbContext, TimeProvider tim
 
         return Ok(new TodaySummaryDto(overdue, dueRenewals, new IncompleteProfileSummaryDto(
             counts?.Total ?? 0, counts?.WithoutMobile ?? 0, counts?.WithoutNationalId ?? 0,
-            counts?.WithoutAddress ?? 0, counts?.WithoutPostalCode ?? 0, counts?.WithoutName ?? 0)));
+            counts?.WithoutAddress ?? 0, counts?.WithoutPostalCode ?? 0, counts?.WithoutName ?? 0),
+            deferredDownPayments));
     }
 }
