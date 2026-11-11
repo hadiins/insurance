@@ -19,4 +19,13 @@ export default defineConfig({
       '/hubs': { target: 'http://localhost:5027', ws: true },
     },
   },
+  // `vite preview` (serving a built dist) does NOT inherit server.proxy — without this, every
+  // /api and /hubs call through the preview server hits the static fallback instead of the API
+  // and the app times out on «امروز» (found the hard way 2026-11-11). Keep both in sync.
+  preview: {
+    proxy: {
+      '/api': 'http://localhost:5027',
+      '/hubs': { target: 'http://localhost:5027', ws: true },
+    },
+  },
 })
