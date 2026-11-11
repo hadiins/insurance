@@ -37,7 +37,9 @@ public sealed class PoliciesController(
     /// against any specific installment).</summary>
     public const string DownPaymentMethod = WellKnownPaymentMethods.DownPayment;
 
-    /// <summary>docs/TASK-24-POLICY-NUMBER.md §2/§3 — backs the issuance form's locked
+    public sealed record UpdatePolicyNumberRequest(string PolicyNumber);
+
+    /// <summary>docs/POLICY-NUMBER.md §2/§3 — backs the issuance form's locked
     /// line/agency/year display and its serial suggestion.</summary>
     [HttpGet("number-suggestion")]
     [Authorize(Policy = Permissions.PolicyWrite)]
@@ -1428,6 +1430,104 @@ public sealed class PoliciesController(
             policy.NetPremium, policy.ServiceFee, policy.TotalReceivable, policy.DownPayment,
             policy.DownPaymentDueDate, downPaymentReceived, policy.Marketer?.FullName,
             installments, endorsements, commissions, timeline));
+    }
+
+    /// <summary>
+    /// Edits the policy number. Allowed only while the policy has not been finalized
+    /// (status != Active). Once Active, the policy is locked — installments and documents
+    /// have been issued with that number and it must not change.
+    /// The same-number check is case-insensitive and scoped to the caller's agency (RLS), so
+    /// a duplicate across agencies is not detected (they can't see each other's policies).
+    /// </summary>
+    [HttpPut("{id:guid}/number")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
+    public async Task<ActionResult> UpdatePolicyNumber(Guid id, [FromBody] UpdatePolicyNumberRequest request, CancellationToken ct)
+    {
+        var policy = await dbContext.Policies.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (policy is null)
+        {
+            return NotFound();
+        }
+
+        if (policy.Status == PolicyStatus.Active)
+        {
+            return ValidationProblem("شمارهٔ بیمه‌نامه پس از نهایی‌شدن قابل ویرایش نیست.");
+        }
+
+        var trimmed = request.PolicyNumber.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return ValidationProblem("شمارهٔ بیمه‌نامه نمی‌تواند خالی باشد.");
+        }
+
+        if (policy.PolicyNumber.Equals(trimmed, StringComparison.OrdinalIgnoreCase))
+        {
+            return NoContent(); // no-op, already correct
+        }
+
+        var duplicate = await dbContext.Policies.AsNoTracking()
+            .AnyAsync(p => p.PolicyNumber == trimmed && !p.IsDeleted, ct);
+        if (duplicate)
+        {
+            return ValidationProblem(DuplicateNumberMessage(Guid.Empty, false));
+        }
+
+        policy.PolicyNumber = trimmed;
+        await dbContext.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Cancels a policy. Allowed only when NO payment of any kind has been received against it —
+    /// down payment and full payment carry InstallmentIdHint = policy.Id, installment payments
+    /// carry the installment's Id, so the guard unions both. A policy whose installments are all
+    /// unsettled/unpaid can be cancelled; its open installments simply stay as historical rows of
+    /// a cancelled policy (the established Cancelled-status contract: countdown, Today, reminders,
+    /// worklists and the DP report all exclude Status == Cancelled). The policy itself stays
+    /// visible in its file with the «باطل‌شده» badge — soft status, never a hard delete (rule 7).
+    /// </summary>
+    [HttpPut("{id:guid}/cancel")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
+    public async Task<ActionResult> Cancel(Guid id, CancellationToken ct)
+    {
+        var policy = await dbContext.Policies.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (policy is null)
+        {
+            return NotFound();
+        }
+
+        if (policy.Status == PolicyStatus.Cancelled)
+        {
+            return ValidationProblem("این بیمه‌نامه قبلاً لغو شده است.");
+        }
+
+        // Any payment row against this policy — down payment / full payment (hint = policy.Id) or
+        // an installment payment (hint = installment.Id) — means money changed hands: no cancel.
+        var policyInstallmentIds = dbContext.Installments.AsNoTracking()
+            .Where(i => i.PolicyId == id)
+            .Select(i => i.Id);
+        var anyPayment = await dbContext.Payments.AsNoTracking()
+            .AnyAsync(p => !p.IsDeleted
+                && (p.InstallmentIdHint == policy.Id || policyInstallmentIds.Contains(p.InstallmentIdHint)), ct);
+        if (anyPayment)
+        {
+            return ValidationProblem(
+                "این بیمه‌نامه پرداخت ثبت‌شده دارد و قابل لغو نیست. برای ابطال باید از مسیر اصلاحیهٔ بیمه استفاده شود.");
+        }
+
+        // Belt-and-suspenders: a settled installment without a visible payment row (manual
+        // settlement edge case) also blocks cancellation.
+        var settledInstallmentExists = await dbContext.Installments.AsNoTracking()
+            .AnyAsync(i => i.PolicyId == id && i.Status == InstallmentStatus.Settled, ct);
+        if (settledInstallmentExists)
+        {
+            return ValidationProblem(
+                "این بیمه‌نامه اقساط تسویه‌شده دارد و قابل لغو نیست. برای ابطال باید از مسیر اصلاحیهٔ بیمه استفاده شود.");
+        }
+
+        policy.Status = PolicyStatus.Cancelled;
+        await dbContext.SaveChangesAsync(ct);
+        return NoContent();
     }
 
     /// <summary>CLAUDE.md rule 11 — a cheque's CashBoxId must point at a real cash box inside the

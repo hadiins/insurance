@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useTabsStore } from "../../app/store/tabsStore";
 import { useTabKey } from "../shell/TabContext";
 import { useLiveReload } from "../shell/useLiveReload";
@@ -9,7 +10,7 @@ import { StatusBadge } from "../../components/StatusBadge";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { EditInstallmentDialog, type EditInstallmentTarget } from "../installments/EditInstallmentDialog";
-import { CalendarBlankIcon, ClockIcon, CoinsIcon, PaperclipIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, ClockIcon, CoinsIcon, PaperclipIcon, PencilSimpleIcon, ProhibitIcon } from "@phosphor-icons/react";
 
 interface PolicyFilePayload {
   policyId: string;
@@ -105,6 +106,13 @@ export function PolicyFilePage() {
   const [busy, setBusy] = useState(false);
   const [editingInstallment, setEditingInstallment] = useState<EditInstallmentTarget | null>(null);
   const [tabSection, setTabSection] = useState<"installments" | "endorsements" | "commissions" | "timeline">("installments");
+  const [editNumberOpen, setEditNumberOpen] = useState(false);
+  const [numberInput, setNumberInput] = useState("");
+  const [savingNumber, setSavingNumber] = useState(false);
+  const [numberError, setNumberError] = useState<string | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     if (!payload?.policyId) return;
@@ -151,6 +159,43 @@ export function PolicyFilePage() {
     });
   }
 
+  function openEditNumber() {
+    if (!file) return;
+    setNumberInput(file.policyNumber);
+    setNumberError(null);
+    setEditNumberOpen(true);
+  }
+
+  async function saveNumber() {
+    if (!payload?.policyId) return;
+    setSavingNumber(true);
+    setNumberError(null);
+    try {
+      await api.put(`/policies/${payload.policyId}/number`, { policyNumber: numberInput.trim() });
+      setEditNumberOpen(false);
+      load();
+    } catch (err) {
+      setNumberError(err instanceof ApiError ? err.message : "ویرایش شمارهٔ بیمه‌نامه ناموفق بود.");
+    } finally {
+      setSavingNumber(false);
+    }
+  }
+
+  async function cancelPolicy() {
+    if (!payload?.policyId) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      await api.put(`/policies/${payload.policyId}/cancel`, {});
+      setCancelOpen(false);
+      load();
+    } catch (err) {
+      setCancelError(err instanceof ApiError ? err.message : "لغو بیمه‌نامه ناموفق بود.");
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   return (
     <div>
       {error && (
@@ -164,8 +209,18 @@ export function PolicyFilePage() {
       {file && (
         <>
           <div className="mb-4.5 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xl font-extrabold tracking-tight text-(--ice)">
+            <h2 className="flex items-center gap-1.5 text-xl font-extrabold tracking-tight text-(--ice)">
               پروندهٔ <em className="font-extralight not-italic text-(--ice-2)">{fa(file.policyNumber)}</em>
+              {file.status !== "Active" && (
+                <button
+                  type="button"
+                  onClick={openEditNumber}
+                  title="ویرایش شمارهٔ بیمه‌نامه — تا پیش از نهایی‌شدن پرونده"
+                  className="grid h-6 w-6 place-items-center rounded-(--r) text-(--ice-3) transition-colors hover:bg-(--hov) hover:text-(--ice)"
+                >
+                  <PencilSimpleIcon size={13} weight="bold" />
+                </button>
+              )}
             </h2>
             <div className="flex items-center gap-2">
               <StatusBadge tone={STATUS_TONE[file.status] ?? "neutral"}>
@@ -189,6 +244,20 @@ export function PolicyFilePage() {
                   className="rounded-(--r) border border-(--mint) bg-(--mint) px-2.5 py-1 text-[11.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   تأیید مشتری
+                </button>
+              )}
+              {(file.status === "Active" || file.status === "PendingConfirmation") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCancelError(null);
+                    setCancelOpen(true);
+                  }}
+                  disabled={busy}
+                  title="لغو بیمه‌نامه — فقط تا پیش از ثبت هر پرداختی"
+                  className="inline-flex items-center gap-1 rounded-(--r) border border-(--ember)/60 bg-transparent px-2.5 py-1 text-[11.5px] font-semibold text-(--ember) transition-colors hover:bg-(--ember)/10 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ProhibitIcon size={13} weight="bold" /> لغو بیمه‌نامه
                 </button>
               )}
             </div>
@@ -391,6 +460,68 @@ export function PolicyFilePage() {
           onSaved={load}
         />
       )}
+
+      <Dialog.Root open={editNumberOpen} onOpenChange={(open) => !open && !savingNumber && setEditNumberOpen(false)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
+          <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
+            <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+              <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ویرایش شمارهٔ بیمه‌نامه</Dialog.Title>
+              <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
+                شمارهٔ جدید را وارد کنید. ویرایش فقط تا پیش از نهایی‌شدن پرونده ممکن است و شمارهٔ تکراری پذیرفته نمی‌شود.
+              </Dialog.Description>
+              <input
+                value={numberInput}
+                onChange={(e) => setNumberInput(e.target.value)}
+                placeholder="شمارهٔ بیمه‌نامه"
+                className="mt-3.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+              />
+              {numberError && (
+                <div className="mt-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12px] text-(--ember)">{numberError}</div>
+              )}
+              <div className="mt-5 flex justify-end gap-2">
+                <button type="button" onClick={() => setEditNumberOpen(false)} disabled={savingNumber} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
+                <button
+                  type="button"
+                  onClick={() => void saveNumber()}
+                  disabled={savingNumber || !numberInput.trim()}
+                  className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {savingNumber ? "در حال ذخیره…" : "ذخیره"}
+                </button>
+              </div>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root open={cancelOpen} onOpenChange={(open) => !open && !cancelling && setCancelOpen(false)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
+          <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
+            <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+              <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">لغو بیمه‌نامه</Dialog.Title>
+              <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
+                آیا از لغو بیمه‌نامهٔ «{file ? fa(file.policyNumber) : ""}» مطمئن هستید؟ لغو فقط تا پیش از ثبت هر پرداختی مجاز است؛ پس از لغو، این بیمه‌نامه از همهٔ فهرست‌های کاری حذف می‌شود و وضعیت آن «باطل‌شده» می‌ماند.
+              </Dialog.Description>
+              {cancelError && (
+                <div className="mt-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12px] text-(--ember)">{cancelError}</div>
+              )}
+              <div className="mt-5 flex justify-end gap-2">
+                <button type="button" onClick={() => setCancelOpen(false)} disabled={cancelling} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
+                <button
+                  type="button"
+                  onClick={() => void cancelPolicy()}
+                  disabled={cancelling}
+                  className="rounded-(--r) border border-(--ember) bg-(--ember) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {cancelling ? "در حال لغو…" : "لغو بیمه‌نامه"}
+                </button>
+              </div>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   );
 }
