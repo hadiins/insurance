@@ -55,6 +55,13 @@ public class Customer : AgencyOwnedEntity
     /// <summary>Deliberately must never equal <see cref="Mobile"/> — see §2's rule.</summary>
     public string? EmergencyMobile { get; set; }
 
+    /// <summary>نام کسی که مشتری را تایید کرده است (ضامن تاییدیه) — ثبت می‌شود فقط وقتی مشتری برای
+    /// بار اول در گام ۱ سیستم وارد می‌شود. اختیاری است و در پرونده مشتری قابل مشاهده است.</summary>
+    public string? GuarantorName { get; set; }
+
+    /// <summary>شماره همراه ضامن تاییدیه — همراه با GuarantorName ثبت می‌شود، انتخابی است.</summary>
+    public string? GuarantorMobile { get; set; }
+
     public string? Address { get; set; }
     public string? PostalCode { get; set; }
 

@@ -92,7 +92,11 @@ public sealed record CreatePolicyRequest(
     /// inquiries. Ignored when CustomerId points at an existing customer.</summary>
     CustomerKind CustomerKind = CustomerKind.Iranian,
     [MaxLength(20)] string? CustomerPassportNumber = null,
-    DateOnly? CustomerPassportExpiry = null);
+    DateOnly? CustomerPassportExpiry = null,
+    /// <summary>نام ضامن تاییدیه مشتری جدید — فقط هنگام ثبت مشتری جدید در گام ۱ emissions; انتخابی.</summary>
+    [MaxLength(120)] string? CustomerGuarantorName = null,
+    /// <summary>شماره همراه ضامن تاییدیه مشتری جدید — همراه با CustomerGuarantorName ثبت می‌شود.</summary>
+    [MaxLength(15)] string? CustomerGuarantorMobile = null);
 
 public sealed record CreatePolicyResultDto(Guid PolicyId, string PolicyNumber, Guid CustomerId);
 

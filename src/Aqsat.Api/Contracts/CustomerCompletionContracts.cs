@@ -30,7 +30,8 @@ public sealed record CompleteCustomerProfileRequest(
 public sealed record CustomerLookupProfileDto(
     Guid Id, string FullName, string? FirstName, string? LastName, string? NationalId,
     string? Mobile, string? EmergencyMobile, string? Address, string? PostalCode, bool IsProfileComplete,
-    CustomerKind Kind = CustomerKind.Iranian, string? PassportNumber = null, DateOnly? PassportExpiry = null);
+    CustomerKind Kind = CustomerKind.Iranian, string? PassportNumber = null, DateOnly? PassportExpiry = null,
+    string? GuarantorName = null, string? GuarantorMobile = null);
 
 /// <summary>Found=false for a valid-but-unknown ID (the wizard then offers inline new-customer
 /// registration); PolicyCount lets the UI surface "این مشتری N بیمهنامه دارد" before issuing
@@ -48,4 +49,9 @@ public sealed record CreateCustomerRequest(
     /// required and whether external credit inquiries ever run (owner decision 2026-09-21).</summary>
     CustomerKind Kind = CustomerKind.Iranian,
     /// <summary>Required for ForeignPassportOnly; optional for the other kinds.</summary>
-    string? PassportNumber = null, DateOnly? PassportExpiry = null);
+    string? PassportNumber = null, DateOnly? PassportExpiry = null,
+    /// <summary>نام کسی که مشتری را تایید کرده است (ضامن تاییدیه) — فقط هنگام ثبت مشتری جدید
+    /// در گام ۱ emisión; اختیاری و در پرونده مشتری قابل مشاهده است.</summary>
+    string? GuarantorName = null,
+    /// <summary>شماره همراه ضامن تاییدیه — همراه با GuarantorName ثبت می‌شود، انتخابی است.</summary>
+    string? GuarantorMobile = null);

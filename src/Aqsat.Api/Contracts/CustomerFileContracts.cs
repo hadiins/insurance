@@ -17,6 +17,10 @@ public sealed record CustomerFileDto(
     /// badge and the passport instead of a national ID for ForeignPassportOnly customers.</summary>
     Aqsat.Domain.Enums.CustomerKind Kind = Aqsat.Domain.Enums.CustomerKind.Iranian,
     string? PassportNumber = null,
+    /// <summary>نام ضامن تاییدیه مشتری (در صورت ثبت شده در گام ۱ emissions) — قابل مشاهده در پرونده مشتری.</summary>
+    string? GuarantorName = null,
+    /// <summary>شماره همراه ضامن تاییدیه مشتری (در صورت ثبت شده در گام ۱ émissions) — قابل مشاهده در پرونده مشتری.</summary>
+    string? GuarantorMobile = null,
     /// <summary>Every installment across every one of the customer's policies, due date included —
     /// the payment-history screen builds a real ledger (قسط due on a date / پرداخت on a date) from
     /// this plus <c>Payments</c>. Before this the screen could only show when money came in, never

@@ -85,6 +85,8 @@ interface CustomerFileDto {
   timeline: TimelineEntryDto[];
   kind: CustomerKind;
   passportNumber: string | null;
+  guarantorName: string | null;
+  guarantorMobile: string | null;
 }
 
 const timeLabel = toJalaliDateTimeDisplay;
@@ -262,6 +264,16 @@ export function CustomerFilePage() {
                 }
               >
                 اتباع
+              </span>
+            )}
+            {file.guarantorName && (
+              <span
+                className="flex items-center gap-1 text-[11.5px] text-(--ice-2)"
+                title="ضامن تاییدیه مشتری — ثبت شده در گام ۱ emissions"
+              >
+                <CreditCardIcon size={12} />
+                <span>ضامن: {file.guarantorName}</span>
+                {file.guarantorMobile && <span className="tabular-nums">— {fa(file.guarantorMobile)}</span>}
               </span>
             )}
           </div>

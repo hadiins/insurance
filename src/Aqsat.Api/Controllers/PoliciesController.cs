@@ -236,7 +236,8 @@ public sealed class PoliciesController(
                         request.CustomerFullName!, request.CustomerFirstName, request.CustomerLastName,
                         request.CustomerNationalId, request.CustomerMobile, request.CustomerEmergencyMobile,
                         request.CustomerPostalCode, request.CustomerAddress,
-                        request.CustomerKind, request.CustomerPassportNumber, request.CustomerPassportExpiry),
+                        request.CustomerKind, request.CustomerPassportNumber, request.CustomerPassportExpiry,
+                        request.CustomerGuarantorName, request.CustomerGuarantorMobile),
                     ct);
                 customerId = customer.Id;
             }

@@ -49,7 +49,8 @@ public sealed class CustomersController(
                 .Select(c => new CustomerLookupProfileDto(
                     c.Id, c.FullName, c.FirstName, c.LastName, c.NationalId,
                     c.Mobile, c.EmergencyMobile, c.Address, c.PostalCode, c.IsProfileComplete,
-                    c.Kind, c.PassportNumber, c.PassportExpiry))
+                    c.Kind, c.PassportNumber, c.PassportExpiry,
+                    c.GuarantorName, c.GuarantorMobile))
                 .FirstOrDefaultAsync(ct);
 
             if (passportCustomer is null)
@@ -80,7 +81,8 @@ public sealed class CustomersController(
             .Select(c => new CustomerLookupProfileDto(
                 c.Id, c.FullName, c.FirstName, c.LastName, c.NationalId,
                 c.Mobile, c.EmergencyMobile, c.Address, c.PostalCode, c.IsProfileComplete,
-                c.Kind, c.PassportNumber, c.PassportExpiry))
+                c.Kind, c.PassportNumber, c.PassportExpiry,
+                c.GuarantorName, c.GuarantorMobile))
             .FirstOrDefaultAsync(ct);
 
         if (customer is null)
@@ -136,7 +138,8 @@ public sealed class CustomersController(
                     $"{request.FirstName.Trim()} {request.LastName.Trim()}",
                     request.FirstName, request.LastName, request.NationalId, request.Mobile,
                     request.EmergencyMobile, request.PostalCode, request.Address,
-                    request.Kind, request.PassportNumber, request.PassportExpiry),
+                    request.Kind, request.PassportNumber, request.PassportExpiry,
+                    request.GuarantorName, request.GuarantorMobile),
                 ct);
         }
         catch (Aqsat.Infrastructure.Customers.CustomerCreationException ex)
@@ -149,7 +152,8 @@ public sealed class CustomersController(
             .Select(c => new CustomerLookupProfileDto(
                 c.Id, c.FullName, c.FirstName, c.LastName, c.NationalId,
                 c.Mobile, c.EmergencyMobile, c.Address, c.PostalCode, c.IsProfileComplete,
-                c.Kind, c.PassportNumber, c.PassportExpiry))
+                c.Kind, c.PassportNumber, c.PassportExpiry,
+                c.GuarantorName, c.GuarantorMobile))
             .FirstAsync(ct);
 
         return Ok(new CustomerLookupResultDto(true, profile, 0));
@@ -590,7 +594,8 @@ public sealed class CustomersController(
             customer.Id, customer.FullName, customer.Mobile, customer.NationalId,
             policySummaries.Sum(p => p.Balance),
             policySummaries, paymentDtos, collateral, timeline,
-            customer.Kind, customer.PassportNumber, installments));
+            customer.Kind, customer.PassportNumber,
+            customer.GuarantorName, customer.GuarantorMobile, installments));
     }
 
     [HttpGet("{id:guid}/open-installments")]

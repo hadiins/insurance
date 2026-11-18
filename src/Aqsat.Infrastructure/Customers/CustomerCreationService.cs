@@ -13,7 +13,8 @@ public sealed record CreateCustomerInput(
     string FullName, string? FirstName, string? LastName, string? NationalId,
     string? Mobile, string? EmergencyMobile, string? PostalCode, string? Address,
     Aqsat.Domain.Enums.CustomerKind Kind = Aqsat.Domain.Enums.CustomerKind.Iranian,
-    string? PassportNumber = null, DateOnly? PassportExpiry = null);
+    string? PassportNumber = null, DateOnly? PassportExpiry = null,
+    string? GuarantorName = null, string? GuarantorMobile = null);
 
 /// <summary>
 /// The single manual-customer-creation path, shared by the issuance wizard's inline registration
@@ -45,6 +46,8 @@ public sealed class CustomerCreationService(AppDbContext dbContext, IFieldEncryp
             FullName = input.FullName.Trim(),
             FirstName = string.IsNullOrWhiteSpace(input.FirstName) ? null : input.FirstName.Trim(),
             LastName = string.IsNullOrWhiteSpace(input.LastName) ? null : input.LastName.Trim(),
+            GuarantorName = string.IsNullOrWhiteSpace(input.GuarantorName) ? null : input.GuarantorName.Trim(),
+            GuarantorMobile = string.IsNullOrWhiteSpace(input.GuarantorMobile) ? null : input.GuarantorMobile.Trim(),
         };
 
         // Identity rules (owner decision 2026-09-21): an Iranian customer keeps the legacy shape —
