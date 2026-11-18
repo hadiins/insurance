@@ -53,11 +53,11 @@ public class CollateralEndpointTests : IClassFixture<WebApplicationFactory<Progr
         var policy = await policyResponse.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
 
         var missingSayad = await client.PostAsJsonAsync("/api/collateral", new CreateCollateralRequest(
-            policy!.PolicyId, "ChequeSayadi", null, null, "بانک ملی", 3_000_000m, today.AddDays(20)));
+            policy!.PolicyId.ToString(), "ChequeSayadi", null, null, "بانک ملی", 3_000_000m, today.AddDays(20)));
         Assert.Equal(HttpStatusCode.BadRequest, missingSayad.StatusCode);
 
         var createResponse = await client.PostAsJsonAsync("/api/collateral", new CreateCollateralRequest(
-            policy.PolicyId, "ChequeSayadi", "IR010203040506070809101112", null, "بانک ملی", 3_000_000m, today.AddDays(20)));
+            policy.PolicyId.ToString(), "ChequeSayadi", "IR010203040506070809101112", null, "بانک ملی", 3_000_000m, today.AddDays(20)));
         createResponse.EnsureSuccessStatusCode();
         var created = await createResponse.Content.ReadFromJsonAsync<CollateralDto>();
         Assert.Equal("Held", created!.Status);

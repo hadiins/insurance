@@ -47,7 +47,13 @@ const METHOD_LABEL: Record<string, string> = {
   Cheque: "چک",
   PosDirect: "پوز مستقیم بیمه‌گر",
 };
-const CHEQUE_STATUS_LABEL: Record<string, string> = { Held: "نزد صندوق", AtBank: "نزد بانک", Cleared: "وصول‌شده", Bounced: "برگشتی" };
+const CHEQUE_STATUS_LABEL: Record<string, string> = {
+  Held: "نزد صندوق",
+  AtBank: "نزد بانک",
+  Cleared: "وصول‌شده",
+  Bounced: "برگشتی",
+  Returned: "عودت به مشتری",
+};
 
 const TODAY = todayIsoLocal();
 const MONTH_AGO = isoLocalDaysAgo(30);

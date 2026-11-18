@@ -3,8 +3,9 @@ import { useTabsStore } from "../../app/store/tabsStore";
 import { useTabKey } from "../shell/TabContext";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
-import { toJalaliDisplay } from "../../lib/jalali";
+import { toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { EmptyState } from "../../components/EmptyState";
+import { StatusBadge } from "../../components/StatusBadge";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { CreditCardIcon, FileTextIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 
@@ -35,6 +36,17 @@ interface CustomerPaymentDto {
   allocatedTo: string[];
 }
 
+interface CustomerInstallmentDto {
+  id: string;
+  policyNumber: string;
+  insuranceLineNameFa: string;
+  seqNo: number;
+  dueDate: string;
+  amount: number;
+  paidAmount: number;
+  status: string;
+}
+
 interface CustomerFileDto {
   customerId: string;
   fullName: string;
@@ -42,7 +54,20 @@ interface CustomerFileDto {
   aggregateBalance: number;
   policies: CustomerPolicySummaryDto[];
   payments: CustomerPaymentDto[];
+  installments: CustomerInstallmentDto[] | null;
 }
+
+const INSTALLMENT_STATUS_LABEL: Record<string, string> = {
+  Unpaid: "پرداخت‌نشده",
+  Partial: "پرداخت بخشی",
+  Settled: "تسویه‌شده",
+};
+
+const INSTALLMENT_STATUS_TONE: Record<string, "ember" | "amber" | "moss" | "neutral"> = {
+  Unpaid: "ember",
+  Partial: "amber",
+  Settled: "moss",
+};
 
 const HEADING: Record<Mode, { title: string; sub: string }> = {
   payments: { title: "سابقهٔ پرداخت", sub: "جست‌وجوی مشتری و مشاهدهٔ همهٔ پرداخت‌های ثبت‌شده" },
@@ -82,6 +107,10 @@ export function CustomerLookupPage() {
   }
 
   const { title, sub } = HEADING[mode];
+  // One comparison point for the whole render — an installment is «معوق» only while its due date is
+  // behind today's local date (the server's UTC clock would flag a due-today installment at 20:30).
+  const today = todayIsoLocal();
+  const installments = selected?.installments ?? [];
 
   return (
     <div>
@@ -185,33 +214,95 @@ export function CustomerLookupPage() {
                 </Table>
               )}
             </>
-          ) : selected.payments.length === 0 ? (
-            <EmptyState
-              icon={CreditCardIcon}
-              title="پرداختی ثبت نشده."
-              description="برای این مشتری هنوز پرداختی در سیستم ثبت نشده است."
-            />
           ) : (
-            <Table>
-              <thead>
-                <tr>
-                  {["تاریخ", "مبلغ", "روش", "شمارهٔ پیگیری", "بابت"].map((h) => (
-                    <Th key={h}>{h}</Th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {selected.payments.map((p) => (
-                  <Tr key={p.id}>
-                    <Td className="py-2.5">{toJalaliDisplay(p.paidOn)}</Td>
-                    <Td className="py-2.5 font-bold">{money(p.amount)}</Td>
-                    <Td className="py-2.5 text-(--ice-3)">{p.method}</Td>
-                    <Td className="py-2.5 text-(--ice-3)">{p.referenceNo ?? "—"}</Td>
-                    <Td className="py-2.5 text-(--ice-3)">{p.allocatedTo.join("، ")}</Td>
-                  </Tr>
-                ))}
-              </tbody>
-            </Table>
+            <div className="space-y-6">
+              {/* اقساط و سررسیدها — the half of the ledger that was missing: a payment list alone
+                  cannot answer «این قسط سررسیدش کِی بود؟» or «پرداخت زودتر/دیرتر انجام شد؟». */}
+              <section>
+                <div className="mb-2 flex items-baseline justify-between gap-2">
+                  <div className="text-[12.5px] font-semibold text-(--ice-2)">اقساط و سررسیدها</div>
+                  <div className="text-[11.5px] text-(--ice-3)">{fa(installments.length)} قسط</div>
+                </div>
+                {installments.length === 0 ? (
+                  <EmptyState
+                    icon={FileTextIcon}
+                    title="قسطی ثبت نشده."
+                    description="برای بیمه‌نامه‌های این مشتری جدول اقساطی وجود ندارد (بیمه‌نامهٔ نقدی است یا هنوز اقساط آن تولید نشده)."
+                  />
+                ) : (
+                  <Table>
+                    <thead>
+                      <tr>
+                        {["بیمه‌نامه", "قسط", "سررسید", "مبلغ", "پرداخت‌شده", "مانده", "وضعیت"].map((h) => (
+                          <Th key={h}>{h}</Th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {installments.map((i) => {
+                        const remaining = i.amount - i.paidAmount;
+                        const overdue = i.status !== "Settled" && i.dueDate < today;
+                        return (
+                          <Tr key={i.id}>
+                            <Td className="py-2.5 font-semibold">{fa(i.policyNumber)}</Td>
+                            <Td className="py-2.5 tabular-nums text-(--ice-3)">{fa(i.seqNo)}</Td>
+                            <Td className={`py-2.5 tabular-nums ${overdue ? "font-bold text-(--ember)" : ""}`}>
+                              {toJalaliDisplay(i.dueDate)}
+                              {overdue && <span className="mr-1 text-[10.5px] font-semibold">معوق</span>}
+                            </Td>
+                            <Td className="py-2.5">{money(i.amount)}</Td>
+                            <Td className="py-2.5 text-(--ice-3)">{money(i.paidAmount)}</Td>
+                            <Td className={`py-2.5 font-bold ${remaining > 0 ? "text-(--ice)" : "text-(--ice-3)"}`}>
+                              {money(remaining)}
+                            </Td>
+                            <Td className="py-2.5">
+                              <StatusBadge tone={overdue ? "ember" : (INSTALLMENT_STATUS_TONE[i.status] ?? "neutral")}>
+                                {INSTALLMENT_STATUS_LABEL[i.status] ?? i.status}
+                              </StatusBadge>
+                            </Td>
+                          </Tr>
+                        );
+                      })}
+                    </tbody>
+                  </Table>
+                )}
+              </section>
+
+              <section>
+                <div className="mb-2 flex items-baseline justify-between gap-2">
+                  <div className="text-[12.5px] font-semibold text-(--ice-2)">پرداخت‌های ثبت‌شده</div>
+                  <div className="text-[11.5px] text-(--ice-3)">{fa(selected.payments.length)} پرداخت</div>
+                </div>
+                {selected.payments.length === 0 ? (
+                  <EmptyState
+                    icon={CreditCardIcon}
+                    title="پرداختی ثبت نشده."
+                    description="برای این مشتری هنوز پرداختی در سیستم ثبت نشده است."
+                  />
+                ) : (
+                  <Table>
+                    <thead>
+                      <tr>
+                        {["تاریخ", "مبلغ", "روش", "شمارهٔ پیگیری", "بابت"].map((h) => (
+                          <Th key={h}>{h}</Th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selected.payments.map((p) => (
+                        <Tr key={p.id}>
+                          <Td className="py-2.5">{toJalaliDisplay(p.paidOn)}</Td>
+                          <Td className="py-2.5 font-bold">{money(p.amount)}</Td>
+                          <Td className="py-2.5 text-(--ice-3)">{p.method}</Td>
+                          <Td className="py-2.5 text-(--ice-3)">{p.referenceNo ?? "—"}</Td>
+                          <Td className="py-2.5 text-(--ice-3)">{p.allocatedTo.join("، ")}</Td>
+                        </Tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                )}
+              </section>
+            </div>
           )}
         </div>
       )}

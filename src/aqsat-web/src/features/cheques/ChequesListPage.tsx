@@ -27,7 +27,7 @@ interface UnifiedChequeRowDto {
   bankName: string;
   amount: number;
   dueDate: string | null;
-  status: "Held" | "AtBank" | "Cleared" | "Bounced";
+  status: "Held" | "AtBank" | "Cleared" | "Bounced" | "Returned";
   presenterName: string | null;
   cashBoxName: string | null;
 }
@@ -42,13 +42,17 @@ const STATUS_LABEL: Record<UnifiedChequeRowDto["status"], string> = {
   AtBank: "نزد بانک",
   Cleared: "پاس‌شده",
   Bounced: "برگشتی",
+  Returned: "عودت به مشتری",
 };
 
-const STATUS_TONE: Record<UnifiedChequeRowDto["status"], "mint" | "moss" | "amber" | "ember"> = {
+const STATUS_TONE: Record<UnifiedChequeRowDto["status"], "mint" | "moss" | "amber" | "ember" | "neutral"> = {
   Held: "mint",
   AtBank: "amber",
   Cleared: "moss",
   Bounced: "ember",
+  // Deliberately not red: a returned cheque is a normal business event, while «برگشتی» is the
+  // bank refusing it and must stay the alarming one.
+  Returned: "neutral",
 };
 
 /** GET /api/cheques merges guarantee cheques (Collateral) with cheques received toward payments
@@ -97,6 +101,18 @@ export function ChequesListPage() {
     }
   }
 
+  /** عودت به مشتری — the agency hands the cheque back. For a payment cheque this must unwind the
+   * payment it backed (the server does that through the same reversal a bounce uses), so it asks
+   * first: an accidental click would reopen an installment and pull a commission back. */
+  function returnToCustomer(row: UnifiedChequeRowDto) {
+    const message =
+      row.source === "Payment"
+        ? "چک به مشتری عودت داده شود؟ پرداختی که با این چک ثبت شده برگشت می‌خورد و قسط مربوطه دوباره باز می‌شود."
+        : "چک وثیقه به مشتری عودت داده شود؟ این وضعیت پایانی است و قابل بازگشت نیست.";
+    if (!window.confirm(message)) return;
+    void setStatus(row, "Returned");
+  }
+
   const visible = rows?.filter((r) => !sourceFilter || r.source === sourceFilter) ?? null;
   const hasActiveFilters = Boolean(statusFilter || upcomingOnly || sourceFilter);
 
@@ -123,7 +139,7 @@ export function ChequesListPage() {
           className={FILTER_SELECT}
         >
           <option value="">همهٔ وضعیت‌ها</option>
-          {(["Held", "AtBank", "Cleared", "Bounced"] as const).map((s) => (
+          {(["Held", "AtBank", "Cleared", "Bounced", "Returned"] as const).map((s) => (
             <option key={s} value={s}>
               {STATUS_LABEL[s]}
             </option>
@@ -250,6 +266,13 @@ export function ChequesListPage() {
                           className="rounded-(--r) border border-(--ember) px-2 py-1 text-[10.5px] text-(--ember) transition-colors hover:bg-(--ember)/10"
                         >
                           برگشت خورد
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => returnToCustomer(c)}
+                          className="rounded-(--r) border border-(--edge-2) px-2 py-1 text-[10.5px] text-(--ice-2) transition-colors hover:bg-(--hov)"
+                        >
+                          عودت به مشتری
                         </button>
                       </>
                     )}

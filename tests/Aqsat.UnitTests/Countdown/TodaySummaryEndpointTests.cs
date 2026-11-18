@@ -48,7 +48,9 @@ public class TodaySummaryEndpointTests : IClassFixture<WebApplicationFactory<Pro
         var policyResponse = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
             $"POL-SU-{uniqueTag}", lineId, null, $"مشتری خلاصهٔ امروز {uniqueTag}", null, null,
             Vehicle: new VehicleInput("۹۹ج۱۱۱", null, null, null, null, null), Property: null,
-            today.AddMonths(-3), today.AddMonths(-3), today.AddYears(1), 9_000_000m, 0m, null, null, false));
+            // Coverage is capped at 12 Persian months from StartDate (PoliciesController), so a
+            // backdated start cannot also carry a full year forward from today.
+            today.AddMonths(-3), today.AddMonths(-3), today.AddMonths(9), 9_000_000m, 0m, null, null, false));
         policyResponse.EnsureSuccessStatusCode();
         var policy = await policyResponse.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
         var schedule = await client.PostAsJsonAsync(

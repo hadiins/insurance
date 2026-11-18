@@ -16,13 +16,22 @@ public sealed record CustomerFileDto(
     /// <summary>Identity kind (owner decision 2026-09-21) — the file header shows the «اتباع»
     /// badge and the passport instead of a national ID for ForeignPassportOnly customers.</summary>
     Aqsat.Domain.Enums.CustomerKind Kind = Aqsat.Domain.Enums.CustomerKind.Iranian,
-    string? PassportNumber = null);
+    string? PassportNumber = null,
+    /// <summary>Every installment across every one of the customer's policies, due date included —
+    /// the payment-history screen builds a real ledger (قسط due on a date / پرداخت on a date) from
+    /// this plus <c>Payments</c>. Before this the screen could only show when money came in, never
+    /// when it was due, so an agent could not tell an early payment from a missed one.</summary>
+    IReadOnlyList<CustomerInstallmentDto>? Installments = null);
 
 public sealed record CustomerPolicySummaryDto(
     Guid PolicyId, string PolicyNumber, string InsuranceLineNameFa, string Status, decimal TotalReceivable, decimal Balance);
 
 public sealed record CustomerPaymentDto(
     Guid Id, decimal Amount, DateOnly PaidOn, string Method, string? ReferenceNo, IReadOnlyList<string> AllocatedTo);
+
+public sealed record CustomerInstallmentDto(
+    Guid Id, string PolicyNumber, string InsuranceLineNameFa, int SeqNo, DateOnly DueDate,
+    decimal Amount, decimal PaidAmount, string Status);
 
 public sealed record CustomerCollateralDto(
     Guid Id, string PolicyNumber, string Type, decimal Amount, DateOnly? DueDate, string Status);

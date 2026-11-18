@@ -86,20 +86,24 @@ public sealed class PaymentChequesController(
             return NotFound();
         }
 
-        // A bounced cheque already unwound its payment (soft-deleted, installments re-opened,
-        // commission back to Pending). Any later status change here would show a healthy cheque
-        // on top of a reversed ledger with no path to un-reverse it — Bounced is terminal, and
+        // A bounced or returned cheque already unwound its payment (soft-deleted, installments
+        // re-opened, commission back to Pending). Any later status change here would show a healthy
+        // cheque on top of a reversed ledger with no path to un-reverse it — both are terminal, and
         // the money comes back as a replacement payment instead.
-        if (cheque.Status == CollateralStatus.Bounced)
+        if (cheque.Status is CollateralStatus.Bounced or CollateralStatus.Returned)
         {
-            return ValidationProblem("چک برگشتی پایانی است؛ برای این قسط پرداخت جایگزین ثبت کنید.");
+            return ValidationProblem(cheque.Status == CollateralStatus.Returned
+                ? "چک عودت‌شده به مشتری پایانی است؛ برای این قسط پرداخت جایگزین ثبت کنید."
+                : "چک برگشتی پایانی است؛ برای این قسط پرداخت جایگزین ثبت کنید.");
         }
 
         cheque.Status = status;
 
-        // Bouncing must undo whatever the cheque's receipt made payable — same path a manual
-        // reversal takes, never a second copy of the unwind logic.
-        if (status == CollateralStatus.Bounced)
+        // Both terminal outcomes mean the money never arrived: Bounced = the bank refused it,
+        // Returned = the agency handed it back to the customer. Either way the payment it backed
+        // must be undone — same path a manual reversal takes, never a second copy of the unwind
+        // logic (soft-delete the Payment, re-open installments, send commission back to Pending).
+        if (status is CollateralStatus.Bounced or CollateralStatus.Returned)
         {
             await reversalService.ReverseAsync(cheque.PaymentId, currentUser.UserId, currentUser.DisplayName, ct);
         }

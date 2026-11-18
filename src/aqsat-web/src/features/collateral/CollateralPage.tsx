@@ -31,7 +31,7 @@ interface CollateralDto {
   bankName: string | null;
   amount: number;
   dueDate: string | null;
-  status: "Held" | "AtBank" | "Cleared" | "Bounced";
+  status: "Held" | "AtBank" | "Cleared" | "Bounced" | "Returned";
   colorCode: string | null;
   checkedAt: string | null;
 }
@@ -53,13 +53,15 @@ const STATUS_LABEL: Record<CollateralDto["status"], string> = {
   AtBank: "نزد بانک",
   Cleared: "پاس‌شده",
   Bounced: "برگشتی",
+  Returned: "عودت به مشتری",
 };
 
-const STATUS_TONE: Record<CollateralDto["status"], "mint" | "moss" | "amber" | "ember"> = {
+const STATUS_TONE: Record<CollateralDto["status"], "mint" | "moss" | "amber" | "ember" | "neutral"> = {
   Held: "mint",
   AtBank: "amber",
   Cleared: "moss",
   Bounced: "ember",
+  Returned: "neutral",
 };
 
 export function CollateralPage() {
@@ -256,7 +258,7 @@ export function CollateralPage() {
           className={FILTER_SELECT}
         >
           <option value="">همهٔ وضعیت‌ها</option>
-          {(["Held", "AtBank", "Cleared", "Bounced"] as const).map((s) => (
+          {(["Held", "AtBank", "Cleared", "Bounced", "Returned"] as const).map((s) => (
             <option key={s} value={s}>
               {STATUS_LABEL[s]}
             </option>
@@ -361,6 +363,21 @@ export function CollateralPage() {
                           className="rounded-(--r) border border-(--ember) px-2 py-1 text-[10.5px] text-(--ember) transition-colors hover:bg-(--ember)/10"
                         >
                           برگشت خورد
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                "این چک/سفته به مشتری عودت داده شود؟ وضعیت پایانی است و قابل بازگشت نیست.",
+                              )
+                            ) {
+                              void setStatus(c.id, "Returned");
+                            }
+                          }}
+                          className="rounded-(--r) border border-(--edge-2) px-2 py-1 text-[10.5px] text-(--ice-2) transition-colors hover:bg-(--hov)"
+                        >
+                          عودت به مشتری
                         </button>
                       </>
                     )}

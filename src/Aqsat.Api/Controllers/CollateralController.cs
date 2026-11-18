@@ -42,7 +42,8 @@ public sealed class CollateralController(AppDbContext dbContext, IApiIrClient ap
             var today = IranClock.Today();
             var horizon = today.AddDays(days);
             query = query.Where(c => c.DueDate != null && c.DueDate >= today && c.DueDate <= horizon
-                && c.Status != CollateralStatus.Cleared && c.Status != CollateralStatus.Bounced);
+                && c.Status != CollateralStatus.Cleared && c.Status != CollateralStatus.Bounced
+                && c.Status != CollateralStatus.Returned);
         }
 
         var items = await query
@@ -135,13 +136,14 @@ public sealed class CollateralController(AppDbContext dbContext, IApiIrClient ap
             return NotFound();
         }
 
-        // Cleared and Bounced are terminal — a cashed or returned guarantee cheque is a historical
-        // fact; "un-cashing" one would falsify the collateral history (the same terminal rule the
-        // payment-cheque view enforces). Held ↔ AtBank stays free: a deposit can legitimately be
-        // postponed, and a branch may record Held → Cleared/Bounced without the bank stage.
-        if (collateral.Status is CollateralStatus.Cleared or CollateralStatus.Bounced)
+        // Cleared, Bounced and Returned are terminal — a cashed, bank-refused, or handed-back
+        // guarantee cheque is a historical fact; "un-cashing" one would falsify the collateral
+        // history (the same terminal rule the payment-cheque view enforces). Held ↔ AtBank stays
+        // free: a deposit can legitimately be postponed, and a branch may record Held →
+        // Cleared/Bounced without the bank stage.
+        if (collateral.Status is CollateralStatus.Cleared or CollateralStatus.Bounced or CollateralStatus.Returned)
         {
-            return ValidationProblem("چک تسویه‌شده یا برگشتی پایانی است و وضعیت آن قابل تغییر نیست.");
+            return ValidationProblem("چک تسویه‌شده، برگشتی یا عودت‌شده پایانی است و وضعیت آن قابل تغییر نیست.");
         }
 
         collateral.Status = status;

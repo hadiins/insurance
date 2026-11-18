@@ -46,6 +46,7 @@ interface CreatePolicyResultDto {
 interface MarketerOptionDto {
   id: string;
   fullName: string;
+  mobile: string;
   isActive: boolean;
 }
 
@@ -230,6 +231,14 @@ export function NewPolicyPage() {
   const [lookupCustomer, setLookupCustomer] = useState<CustomerLookupProfileDto | null>(null);
   const [lookupPolicyCount, setLookupPolicyCount] = useState(0);
   const [customerMode, setCustomerMode] = useState<"none" | "existing" | "new">("none");
+  // Step 1 — the introducer (معرف). Owner requirement: the introducer's NAME and MOBILE must be
+  // captured in step 1, not buried in step 2, because a policy that loses its introducer is a
+  // commission the agency can never reconstruct later. Three explicit modes keep the field
+  // mandatory-by-choice without blocking the legitimate direct-customer policy.
+  const [marketerMode, setMarketerMode] = useState<"existing" | "new" | "none">("existing");
+  const [newMarketerName, setNewMarketerName] = useState("");
+  const [newMarketerMobile, setNewMarketerMobile] = useState("");
+  const [creatingMarketer, setCreatingMarketer] = useState(false);
   // Phase 2B-1 — when the local lookup misses, the same national ID goes to the network lookup so
   // the agent sees the person's cross-agency status under the new-customer form (non-blocking).
   const [networkNationalId, setNetworkNationalId] = useState<string | null>(null);
@@ -653,7 +662,67 @@ export function NewPolicyPage() {
     return null;
   }
 
+  /** The chosen introducer, whichever way it was picked — used to show name AND mobile back to the
+   * agent in both step 1 and step 2. */
+  const selectedMarketer = useMemo(
+    () => marketers?.find((m) => m.id === form.marketerId) ?? null,
+    [marketers, form.marketerId],
+  );
+
+  // Quick-create for an introducer who is not in the list yet: name + mobile are the two fields the
+  // agency actually has. Type is Independent by default — the panel login and commission rates stay
+  // in the marketers screen, this only guarantees the policy carries its introducer.
+  async function createMarketerInline() {
+    const name = newMarketerName.trim();
+    const mobile = toLatinDigits(newMarketerMobile.trim()).replace(/\D/g, "");
+    if (name.length < 3) {
+      setError("نام و نام خانوادگی معرف را کامل وارد کنید.");
+      return;
+    }
+    if (!/^09\d{9}$/.test(mobile)) {
+      setError("شمارهٔ همراه معرف باید ۱۱ رقم و با ۰۹ شروع شود.");
+      return;
+    }
+    setCreatingMarketer(true);
+    setError(null);
+    try {
+      const createdMarketer = await api.post<MarketerOptionDto>("/marketers", {
+        fullName: name,
+        mobile,
+        nationalId: null,
+        type: "Independent",
+        appUserId: null,
+      });
+      setMarketers((prev) =>
+        [...(prev ?? []), createdMarketer].sort((a, b) => a.fullName.localeCompare(b.fullName, "fa")),
+      );
+      update("marketerId", createdMarketer.id);
+      setNewMarketerName("");
+      setNewMarketerMobile("");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "ثبت معرف جدید ناموفق بود.");
+    } finally {
+      setCreatingMarketer(false);
+    }
+  }
+
+  function marketerProblem(): string | null {
+    if (marketerMode === "none") return null;
+    if (marketerMode === "new" && !form.marketerId) {
+      return "اطلاعات معرف جدید را وارد کنید و «ثبت معرف» را بزنید، یا «بدون معرف» را انتخاب کنید.";
+    }
+    if (!form.marketerId) {
+      return "معرف را از فهرست انتخاب کنید، معرف جدید ثبت کنید، یا «بدون معرف» را انتخاب کنید.";
+    }
+    return null;
+  }
+
   function goFromCustomerToPolicy() {
+    const introducerProblem = marketerProblem();
+    if (introducerProblem) {
+      setError(introducerProblem);
+      return;
+    }
     if (customerMode === "existing" && lookupCustomer) {
       if (paymentType === "installment" && !lookupCustomer.isProfileComplete) {
         setError("برای بیمه‌نامهٔ اقساطی، پروفایل مشتری باید کامل باشد. ابتدا اطلاعات ناقص را تکمیل کنید.");
@@ -1113,6 +1182,99 @@ export function NewPolicyPage() {
             </button>
           </div>
 
+          {/* معرف — owner requirement: the introducer's name AND mobile are captured here, in
+              step 1, together with the customer. Rendered outside both customer paths so it shows
+              for an existing customer and for a brand-new one alike. */}
+          <div className="mt-4 rounded-(--r) border border-(--edge-2) bg-(--fld) p-4">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[12.5px] font-semibold text-(--ice)">معرف / بازاریاب بیمه‌نامه</div>
+              {selectedMarketer ? (
+                <div className="text-[11.5px] text-(--mint)">
+                  انتخاب‌شده: <b>{selectedMarketer.fullName}</b> —{" "}
+                  <span className="tabular-nums">{fa(selectedMarketer.mobile)}</span>
+                </div>
+              ) : marketerMode === "none" ? (
+                <div className="text-[11.5px] text-(--ice-3)">بدون معرف — مشتری مستقیم</div>
+              ) : null}
+            </div>
+
+            <div className="mb-2.5 flex flex-wrap gap-1.5">
+              {([
+                ["existing", "انتخاب از فهرست"],
+                ["new", "ثبت معرف جدید"],
+                ["none", "بدون معرف"],
+              ] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => {
+                    setMarketerMode(value);
+                    if (value === "none") update("marketerId", "");
+                  }}
+                  className={`rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors ${
+                    marketerMode === value
+                      ? "bg-(--mint) text-(--on-mint)"
+                      : "border border-(--edge-2) text-(--ice-3) hover:bg-(--hov)"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {marketerMode === "existing" &&
+              (marketers === null ? (
+                <div className="text-[11.5px] leading-relaxed text-(--ember)">
+                  فهرست بازاریابان در دسترس نیست (دسترسی «مدیریت بازاریاب» را ندارید). «ثبت معرف جدید» را
+                  بزنید یا «بدون معرف» را انتخاب کنید.
+                </div>
+              ) : (
+                <select
+                  value={form.marketerId}
+                  onChange={(e) => update("marketerId", e.target.value)}
+                  className={INPUT_CLASS}
+                >
+                  <option value="">— انتخاب معرف —</option>
+                  {marketers.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.fullName} — {fa(m.mobile)}
+                    </option>
+                  ))}
+                </select>
+              ))}
+
+            {marketerMode === "new" && (
+              <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                <Field
+                  label="نام و نام خانوادگی معرف"
+                  value={newMarketerName}
+                  onChange={setNewMarketerName}
+                  placeholder="مثلاً علی رضایی"
+                />
+                <Field
+                  label="شمارهٔ همراه معرف"
+                  value={newMarketerMobile}
+                  onChange={(v) => setNewMarketerMobile(toLatinDigits(v).replace(/\D/g, "").slice(0, 11))}
+                  placeholder="۰۹۱۲۳۴۵۶۷۸۹"
+                />
+                <button
+                  type="button"
+                  onClick={createMarketerInline}
+                  disabled={creatingMarketer}
+                  className={`${BTN_SECONDARY} mb-0.5`}
+                >
+                  {creatingMarketer ? "در حال ثبت..." : "ثبت معرف"}
+                </button>
+              </div>
+            )}
+
+            {marketerMode === "none" && (
+              <div className="text-[11.5px] leading-relaxed text-(--ice-3)">
+                با این انتخاب، بیمه‌نامه بدون معرف ثبت می‌شود و برای این بیمه‌نامه پورسانتی تولید نمی‌شود.
+              </div>
+            )}
+          </div>
+
                     {customerMode === "existing" && lookupCustomer && (
             <div className="mt-4 rounded-(--r) border border-(--mint)/30 bg-(--mint)/8 p-4">
               <div className="mb-2 flex items-center justify-between gap-2">
@@ -1374,7 +1536,7 @@ export function NewPolicyPage() {
                   <option value="">بدون بازاریاب</option>
                   {marketers.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.fullName}
+                      {m.fullName} — {fa(m.mobile)}
                     </option>
                   ))}
                 </select>

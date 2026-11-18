@@ -560,6 +560,18 @@ public sealed class CustomersController(
                 p.Allocations.Select(a => $"{a.Installment.Policy.PolicyNumber} — قسط {a.Installment.SeqNo}").ToList()))
             .ToList();
 
+        // Installments carry the DUE dates — the half of the ledger a payment-only list can never
+        // show (owner request: «تاریخ اقساط هم نمایش داده شود»). Oldest first, matching how the
+        // agent reads a schedule.
+        var installments = await dbContext.Installments.AsNoTracking()
+            .Where(i => policyIds.Contains(i.PolicyId))
+            .Include(i => i.Policy).ThenInclude(p => p.InsuranceLine)
+            .OrderBy(i => i.DueDate).ThenBy(i => i.SeqNo)
+            .Select(i => new CustomerInstallmentDto(
+                i.Id, i.Policy.PolicyNumber, i.Policy.InsuranceLine.NameFa, i.SeqNo, i.DueDate,
+                i.Amount, i.PaidAmount, i.Status.ToString()))
+            .ToListAsync(ct);
+
         var collateral = await dbContext.Collaterals.AsNoTracking()
             .Where(c => policyIds.Contains(c.PolicyId))
             .Include(c => c.Policy)
@@ -578,7 +590,7 @@ public sealed class CustomersController(
             customer.Id, customer.FullName, customer.Mobile, customer.NationalId,
             policySummaries.Sum(p => p.Balance),
             policySummaries, paymentDtos, collateral, timeline,
-            customer.Kind, customer.PassportNumber));
+            customer.Kind, customer.PassportNumber, installments));
     }
 
     [HttpGet("{id:guid}/open-installments")]

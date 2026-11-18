@@ -4,6 +4,7 @@ using Aqsat.Application.Common;
 using Aqsat.Domain;
 using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Persistence;
+using Aqsat.Infrastructure.Renewals;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,12 @@ public sealed class RenewalWatchesController(AppDbContext dbContext, ICurrentUse
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<RenewalWatchDto>>> List([FromQuery] string? status, CancellationToken ct)
     {
+        // The screen derives its rows from the agency's own policies, not from the nightly job
+        // having run: on shared hosting an idle app pool skips whole days, and any policy that
+        // passed its end date unwatched used to disappear from this list permanently. Idempotent,
+        // so calling it on every load is safe.
+        await RenewalAutoWatch.EnsureAsync(dbContext, currentUser.ActiveOrganizationId, IranClock.Today(), ct);
+
         var query = dbContext.RenewalWatches.AsNoTracking()
             .Include(w => w.Customer)
             .Include(w => w.InsuranceLine)

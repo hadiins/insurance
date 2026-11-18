@@ -64,7 +64,7 @@ public class UnifiedChequesEndpointTests : IClassFixture<WebApplicationFactory<P
 
         // Source 1: a guarantee cheque registered on the collateral page.
         var collateralResponse = await client.PostAsJsonAsync("/api/collateral", new CreateCollateralRequest(
-            policy.PolicyId, "ChequeSayadi", "IR010203040506070809101112", null, "بانک ملی", 3_000_000m, today.AddDays(20)));
+            policy.PolicyId.ToString(), "ChequeSayadi", "IR010203040506070809101112", null, "بانک ملی", 3_000_000m, today.AddDays(20)));
         collateralResponse.EnsureSuccessStatusCode();
         var collateral = await collateralResponse.Content.ReadFromJsonAsync<CollateralDto>();
 
@@ -117,5 +117,93 @@ public class UnifiedChequesEndpointTests : IClassFixture<WebApplicationFactory<P
 
         var agencyBRows = await clientB.GetFromJsonAsync<List<UnifiedChequeRowDto>>("/api/cheques");
         Assert.DoesNotContain(agencyBRows!, r => r.Id == collateral!.Id || r.Id == paymentRow.Id);
+    }
+
+    /// <summary>«عودت به مشتری» — the agency hands the cheque back. Distinct from Bounced (the bank
+    /// refused it), but the money semantics are the same: the receipt it backed must be unwound, or
+    /// the customer looks paid while physically holding the cheque again. Terminal once applied.</summary>
+    [Fact]
+    public async Task Returning_a_payment_cheque_unwinds_its_payment_and_a_collateral_cheque_can_be_returned_too()
+    {
+        await using var seedContext = TestDbContextFactory.Create();
+        var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
+        await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
+        var lineId = await seedContext.InsuranceLines
+            .Where(l => l.Code == InsuranceLineSeeder.ThirdPartyCode).Select(l => l.Id).FirstAsync();
+
+        AgencyContext.Current = fixture.AgencyAId;
+        var cashBox = new CashBox { AgencyId = fixture.AgencyAId, Name = "صندوق عودت چک" };
+        seedContext.CashBoxes.Add(cashBox);
+        await seedContext.SaveChangesAsync();
+
+        var client = _factory.CreateClient();
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login", new LoginRequest(fixture.DualAgencyManagerMobile, DevSeeder.SeededUserPassword));
+        loginResponse.EnsureSuccessStatusCode();
+        var token = (await loginResponse.Content.ReadFromJsonAsync<LoginResponse>())!.Token;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        client.DefaultRequestHeaders.Add("X-Organization-Id", fixture.AgencyAId.ToString());
+
+        var today = IranClock.Today();
+        var policyResponse = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
+            $"POL-RT-{Guid.NewGuid():N}"[..16], lineId, null, "بیمه‌گذار عودت چک", null, null,
+            Vehicle: new VehicleInput("۲۲س۲۲۲", null, null, null, null, null), Property: null,
+            today, today, today.AddYears(1), 6_000_000m, 0m, null, null, false));
+        policyResponse.EnsureSuccessStatusCode();
+        var policy = await policyResponse.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
+
+        await client.PostAsJsonAsync($"/api/policies/{policy!.PolicyId}/schedule", new ScheduleRequest(0m, 3));
+
+        var beforePayment = await client.GetFromJsonAsync<List<InstallmentWorklistRowDto>>(
+            $"/api/installments?search={policy.PolicyNumber}");
+        var installment = beforePayment!.First(i => i.PolicyId == policy.PolicyId);
+
+        var paymentResponse = await client.PostAsJsonAsync("/api/payments", new RecordPaymentRequest(
+            installment.InstallmentId, 1_000_000m, today, "چک", null,
+            MethodType: PaymentMethod.Cheque,
+            Cheque: new ChequeDetailsRequest("999111", "بانک ملت", today.AddDays(10), "خود بیمه‌گذار", cashBox.Id)));
+        paymentResponse.EnsureSuccessStatusCode();
+
+        var paidRows = await client.GetFromJsonAsync<List<InstallmentWorklistRowDto>>(
+            $"/api/installments?search={policy.PolicyNumber}");
+        var paidInstallment = paidRows!.Single(i => i.InstallmentId == installment.InstallmentId);
+        Assert.Equal(1_000_000m, paidInstallment.PaidAmount);
+        Assert.Equal("Partial", paidInstallment.Status);
+
+        var paymentCheque = (await client.GetFromJsonAsync<List<UnifiedChequeRowDto>>("/api/cheques"))!
+            .Single(r => r.Source == "Payment" && r.ChequeNumber == "999111");
+
+        var returned = await client.PutAsJsonAsync(
+            $"/api/payment-cheques/{paymentCheque.Id}/status", new UpdatePaymentChequeStatusRequest("Returned"));
+        Assert.Equal(HttpStatusCode.OK, returned.StatusCode);
+
+        // The cheque is now the customer's again, so the installment must be owed in full.
+        var afterReturn = await client.GetFromJsonAsync<List<InstallmentWorklistRowDto>>(
+            $"/api/installments?search={policy.PolicyNumber}");
+        var reopened = afterReturn!.Single(i => i.InstallmentId == installment.InstallmentId);
+        Assert.Equal(0m, reopened.PaidAmount);
+        Assert.Equal("Unpaid", reopened.Status);
+
+        var returnedRows = await client.GetFromJsonAsync<List<UnifiedChequeRowDto>>("/api/cheques?status=Returned");
+        Assert.Contains(returnedRows!, r => r.Id == paymentCheque.Id && r.Source == "Payment");
+
+        // Terminal — a second change must not resurrect a cheque whose payment is gone.
+        var again = await client.PutAsJsonAsync(
+            $"/api/payment-cheques/{paymentCheque.Id}/status", new UpdatePaymentChequeStatusRequest("Cleared"));
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+
+        // A guarantee cheque has no payment behind it, but the same status exists so collateral
+        // can be handed back without abusing Bounced (which is a bank event).
+        var collateralResponse = await client.PostAsJsonAsync("/api/collateral", new CreateCollateralRequest(
+            policy.PolicyId.ToString(), "ChequeSayadi", "IR990203040506070809101112", null, "بانک ملی", 2_000_000m, today.AddDays(15)));
+        collateralResponse.EnsureSuccessStatusCode();
+        var collateral = await collateralResponse.Content.ReadFromJsonAsync<CollateralDto>();
+
+        var collateralReturned = await client.PutAsJsonAsync(
+            $"/api/collateral/{collateral!.Id}/status", new UpdateCollateralStatusRequest("Returned"));
+        Assert.Equal(HttpStatusCode.OK, collateralReturned.StatusCode);
+        Assert.DoesNotContain(
+            (await client.GetFromJsonAsync<List<UnifiedChequeRowDto>>("/api/cheques?upcomingDays=30"))!,
+            r => r.Id == collateral.Id);
     }
 }

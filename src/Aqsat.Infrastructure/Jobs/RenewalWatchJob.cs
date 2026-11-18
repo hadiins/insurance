@@ -3,6 +3,7 @@ using Aqsat.Application.Sms;
 using Aqsat.Domain;
 using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Persistence;
+using Aqsat.Infrastructure.Renewals;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aqsat.Infrastructure.Jobs;
@@ -37,50 +38,12 @@ public sealed class RenewalWatchJob(AppDbContext dbContext, ISmsSender smsSender
         }
     }
 
-    private async Task CreateAutoWatchesAsync(Guid agencyId, DateOnly today, CancellationToken ct)
-    {
-        var org = await dbContext.Organizations.AsNoTracking()
-            .Where(o => o.Id == agencyId).Select(o => o.InsurerName).FirstOrDefaultAsync(ct);
-        var orgSettings = await dbContext.OrgSettings.AsNoTracking()
-            .FirstOrDefaultAsync(s => s.OrganizationId == agencyId, ct);
-        var leadDays = orgSettings?.RenewalAutoWatchLeadDays ?? 60;
-        var horizon = today.AddDays(leadDays);
+    /// <summary>Same helper the list endpoint calls on every page load — a daily job alone is not
+    /// a reliable trigger on shared hosting (idle app pools skip it), and policies that slipped past
+    /// their end date while it was not running used to be excluded forever.</summary>
+    private Task CreateAutoWatchesAsync(Guid agencyId, DateOnly today, CancellationToken ct) =>
+        RenewalAutoWatch.EnsureAsync(dbContext, agencyId, today, ct);
 
-        var expiringPolicies = await dbContext.Policies
-            .Where(p => p.Status == PolicyStatus.Active && p.EndDate >= today && p.EndDate <= horizon)
-            .ToListAsync(ct);
-
-        foreach (var policy in expiringPolicies)
-        {
-            // Dedup key: the expiring policy's own (customer, line, expiry) triple — PolicyId on
-            // RenewalWatch is reserved for the NEW policy a conversion links to, so it can't double
-            // as "which policy is this watch tracking".
-            var alreadyWatched = await dbContext.RenewalWatches.AsNoTracking().AnyAsync(
-                w => w.CustomerId == policy.CustomerId && w.InsuranceLineId == policy.InsuranceLineId
-                    && w.CurrentExpiryDate == policy.EndDate, ct);
-            if (alreadyWatched)
-            {
-                continue;
-            }
-
-            dbContext.RenewalWatches.Add(new RenewalWatch
-            {
-                AgencyId = agencyId,
-                CustomerId = policy.CustomerId,
-                InsuranceLineId = policy.InsuranceLineId,
-                CurrentInsurer = org,
-                CurrentExpiryDate = policy.EndDate,
-                NotifyDaysBefore = 2,
-                MarketerId = policy.MarketerId,
-                Status = RenewalWatchStatus.Watching,
-            });
-        }
-
-        if (expiringPolicies.Count > 0)
-        {
-            await SaveIgnoringDuplicatesAsync(ct);
-        }
-    }
 
     private async Task SendDueRemindersAsync(Guid agencyId, DateOnly today, CancellationToken ct)
     {

@@ -47,7 +47,8 @@ public sealed class ChequesController(AppDbContext dbContext, ICurrentUserContex
             .Where(c => parsedStatus == null || c.Status == parsedStatus)
             .Where(c => horizon == null
                 || (c.DueDate != null && c.DueDate >= today && c.DueDate <= horizon
-                    && c.Status != CollateralStatus.Cleared && c.Status != CollateralStatus.Bounced))
+                    && c.Status != CollateralStatus.Cleared && c.Status != CollateralStatus.Bounced
+                    && c.Status != CollateralStatus.Returned))
             .OrderBy(c => c.DueDate)
             .Select(c => new UnifiedChequeRowDto(
                 "Collateral", c.Id, c.PolicyId, c.Policy.PolicyNumber, c.Policy.Customer.FullName,
@@ -66,7 +67,8 @@ public sealed class ChequesController(AppDbContext dbContext, ICurrentUserContex
             .Where(c => parsedStatus == null || c.Status == parsedStatus)
             .Where(c => horizon == null
                 || (c.DueDate >= today && c.DueDate <= horizon
-                    && c.Status != CollateralStatus.Cleared && c.Status != CollateralStatus.Bounced))
+                    && c.Status != CollateralStatus.Cleared && c.Status != CollateralStatus.Bounced
+                    && c.Status != CollateralStatus.Returned))
             .OrderBy(c => c.DueDate)
             .Select(c => new UnifiedChequeRowDto(
                 "Payment", c.Id, c.PolicyId, c.Policy.PolicyNumber, c.Payment.Customer.FullName,

@@ -54,7 +54,7 @@ public class HighRiskCustomersEndpointTests : IClassFixture<WebApplicationFactor
         scheduleResponse.EnsureSuccessStatusCode();
 
         var collateralResponse = await client.PostAsJsonAsync("/api/collateral", new CreateCollateralRequest(
-            policy.PolicyId, "ChequeSayadi", "1234567890123456789012345", null, "بانک آزمایشی", 1_000_000m, today));
+            policy.PolicyId.ToString(), "ChequeSayadi", "1234567890123456789012345", null, "بانک آزمایشی", 1_000_000m, today));
         collateralResponse.EnsureSuccessStatusCode();
         var collateral = await collateralResponse.Content.ReadFromJsonAsync<CollateralDto>();
 
