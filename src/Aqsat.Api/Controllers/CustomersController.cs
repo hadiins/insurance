@@ -567,14 +567,33 @@ public sealed class CustomersController(
         // Installments carry the DUE dates — the half of the ledger a payment-only list can never
         // show (owner request: «تاریخ اقساط هم نمایش داده شود»). Oldest first, matching how the
         // agent reads a schedule.
-        var installments = await dbContext.Installments.AsNoTracking()
+        var paymentDatesByInstallment = new Dictionary<Guid, DateOnly?>();
+        if (payments.Count > 0)
+        {
+            var grouped = payments
+                .Where(p => p.Allocations?.Any() == true)
+                .SelectMany(p => p.Allocations.Select(a => new { a.InstallmentId, p.PaidOn }))
+                .GroupBy(x => x.InstallmentId);
+
+            foreach (var group in grouped)
+            {
+                var latestDate = group.Max(x => x.PaidOn);
+                paymentDatesByInstallment[group.Key] = (DateOnly?)latestDate;
+            }
+        }
+
+        var installmentEntities = await dbContext.Installments.AsNoTracking()
             .Where(i => policyIds.Contains(i.PolicyId))
             .Include(i => i.Policy).ThenInclude(p => p.InsuranceLine)
             .OrderBy(i => i.DueDate).ThenBy(i => i.SeqNo)
+            .ToListAsync(ct);
+
+        var installments = installmentEntities
             .Select(i => new CustomerInstallmentDto(
                 i.Id, i.Policy.PolicyNumber, i.Policy.InsuranceLine.NameFa, i.SeqNo, i.DueDate,
-                i.Amount, i.PaidAmount, i.Status.ToString()))
-            .ToListAsync(ct);
+                i.Amount, i.PaidAmount, i.Status.ToString(),
+                paymentDatesByInstallment.TryGetValue(i.Id, out var paidOn) ? paidOn : (DateOnly?)null))
+            .ToList();
 
         var collateral = await dbContext.Collaterals.AsNoTracking()
             .Where(c => policyIds.Contains(c.PolicyId))

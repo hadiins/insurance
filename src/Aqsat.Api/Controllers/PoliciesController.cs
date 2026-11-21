@@ -1395,11 +1395,23 @@ public sealed class PoliciesController(
             return NotFound();
         }
 
-        var installments = await dbContext.Installments.AsNoTracking()
+        var installmentEntities = await dbContext.Installments.AsNoTracking()
             .Where(i => i.PolicyId == id)
             .OrderBy(i => i.SeqNo)
-            .Select(i => new PolicyInstallmentDto(i.Id, i.SeqNo, i.DueDate, i.SettlementDeadline, i.Amount, i.PaidAmount, i.Balance, i.Status.ToString(), i.IsManuallyEdited))
             .ToListAsync(ct);
+
+        var installmentIds = installmentEntities.Select(i => i.Id).ToList();
+
+        var latestPaymentDates = await dbContext.PaymentAllocations.AsNoTracking()
+            .Where(pa => installmentIds.Contains(pa.InstallmentId) && pa.Payment != null && !pa.Payment.IsDeleted)
+            .GroupBy(pa => pa.InstallmentId)
+            .Select(g => new { InstallmentId = g.Key, LatestPaidOn = g.Max(pa => pa.Payment.PaidOn) })
+            .ToDictionaryAsync(g => g.InstallmentId, g => g.LatestPaidOn, ct);
+
+        var installments = installmentEntities
+            .Select(i => new PolicyInstallmentDto(i.Id, i.SeqNo, i.DueDate, i.SettlementDeadline, i.Amount, i.PaidAmount, i.Balance, i.Status.ToString(), i.IsManuallyEdited,
+                latestPaymentDates.TryGetValue(i.Id, out var paidOn) ? paidOn : (DateOnly?)null))
+            .ToList();
 
         var endorsements = await dbContext.Endorsements.AsNoTracking()
             .Where(e => e.PolicyId == id)

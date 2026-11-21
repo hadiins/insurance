@@ -35,7 +35,7 @@ public sealed record CustomerPaymentDto(
 
 public sealed record CustomerInstallmentDto(
     Guid Id, string PolicyNumber, string InsuranceLineNameFa, int SeqNo, DateOnly DueDate,
-    decimal Amount, decimal PaidAmount, string Status);
+    decimal Amount, decimal PaidAmount, string Status, DateOnly? PaidOn = null);
 
 public sealed record CustomerCollateralDto(
     Guid Id, string PolicyNumber, string Type, decimal Amount, DateOnly? DueDate, string Status);

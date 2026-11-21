@@ -26,6 +26,7 @@ interface PolicyInstallmentDto {
   balance: number;
   status: string;
   isManuallyEdited: boolean;
+  paidOn: string | null;
 }
 
 interface PolicyEndorsementDto {
@@ -320,7 +321,7 @@ export function PolicyFilePage() {
               <Table>
                 <thead>
                   <tr>
-                    {["قسط", "سررسید", "مهلت تسویه", "مبلغ", "پرداخت‌شده", "مانده", "وضعیت", ""].map((h) => (
+                    {["قسط", "سررسید", "تاریخ پرداخت", "مهلت تسویه", "مبلغ", "پرداخت‌شده", "مانده", "وضعیت", ""].map((h) => (
                       <Th key={h}>{h}</Th>
                     ))}
                   </tr>
@@ -337,6 +338,7 @@ export function PolicyFilePage() {
                         )}
                       </Td>
                       <Td className="py-2.5 !text-[12.5px] text-(--ice-2)">{toJalaliDisplay(i.dueDate)}</Td>
+                      <Td className="py-2.5 !text-[12.5px] text-(--ice-2)">{i.paidOn ? toJalaliDisplay(i.paidOn) : <span className="text-(--ice-3)">—</span>}</Td>
                       <Td className="py-2.5 !text-[12.5px] text-(--ice-2)">{toJalaliDisplay(i.settlementDeadline)}</Td>
                       <Td className="py-2.5 !text-[12.5px] text-(--ice-2)">{money(i.amount)}</Td>
                       <Td className="py-2.5 !text-[12.5px] text-(--ice-2)">{money(i.paidAmount)}</Td>

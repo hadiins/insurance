@@ -7,6 +7,7 @@ import { fa, money, type CustomerKind } from "../../lib/persian";
 import { toJalaliDateTimeDisplay, toJalaliDisplay } from "../../lib/jalali";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
+import { StatusBadge } from "../../components/StatusBadge";
 import { CreditReportCard, type CreditReportDto } from "../../components/CreditReportCard";
 import { CustomerRiskPanel } from "../risk/CustomerRiskPanel";
 import { CreditCardIcon, FileTextIcon, LinkIcon, LockIcon, ReceiptIcon } from "@phosphor-icons/react";
@@ -22,6 +23,18 @@ interface CustomerPolicySummaryDto {
   status: string;
   totalReceivable: number;
   balance: number;
+}
+
+interface CustomerInstallmentDto {
+  id: string;
+  policyNumber: string;
+  insuranceLineNameFa: string;
+  seqNo: number;
+  dueDate: string;
+  amount: number;
+  paidAmount: number;
+  status: string;
+  paidOn: string | null;
 }
 
 interface CustomerPaymentDto {
@@ -80,6 +93,7 @@ interface CustomerFileDto {
   nationalIdMasked: string | null;
   aggregateBalance: number;
   policies: CustomerPolicySummaryDto[];
+  installments: CustomerInstallmentDto[] | null;
   payments: CustomerPaymentDto[];
   collateral: CustomerCollateralDto[];
   timeline: TimelineEntryDto[];
@@ -99,7 +113,7 @@ export function CustomerFilePage() {
 
   const [file, setFile] = useState<CustomerFileDto | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [section, setSection] = useState<"policies" | "payments" | "collateral" | "risk" | "portal" | "timeline">("policies");
+  const [section, setSection] = useState<"policies" | "installments" | "payments" | "collateral" | "risk" | "portal" | "timeline">("policies");
 
   const [invitations, setInvitations] = useState<PortalInvitationDto[] | null>(null);
   const [invitationsError, setInvitationsError] = useState<string | null>(null);
@@ -303,6 +317,7 @@ export function CustomerFilePage() {
             {(
               [
                 ["policies", `بیمه‌نامه‌ها (${fa(file.policies.length)})`],
+                ["installments", `اقساط (${fa(file.installments?.length ?? 0)})`],
                 ["payments", `پرداخت‌ها (${fa(file.payments.length)})`],
                 ["collateral", `وثیقه (${fa(file.collateral.length)})`],
                 ["risk", "اعتبار و ریسک"],
@@ -354,6 +369,47 @@ export function CustomerFilePage() {
                 </tbody>
               </Table>
             ))}
+
+          {section === "installments" && (
+            (file.installments === null || file.installments.length === 0) ? (
+              <EmptyState
+                icon={CreditCardIcon}
+                title="قسطی ثبت نشده."
+                description="برای بیمه‌نامه‌های این مشتری قسطی ثبت نشده است."
+              />
+            ) : (
+              <Table>
+                <thead>
+                  <tr>
+                    {["بیمه‌نامه", "قسط", "سررسید", "تاریخ پرداخت", "مبلغ", "پرداخت‌شده", "وضعیت"].map((h) => (
+                      <Th key={h}>{h}</Th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {file.installments.map((i) => (
+                    <Tr key={i.id}>
+                      <Td className="py-2.75 font-semibold">{fa(i.policyNumber)}</Td>
+                      <Td className="py-2.75 tabular-nums text-(--ice-3)">{fa(i.seqNo)}</Td>
+                      <Td className="py-2.75">{toJalaliDisplay(i.dueDate)}</Td>
+                      <Td className="py-2.75">
+                        {i.paidOn ? toJalaliDisplay(i.paidOn) : <span className="text-(--ice-3)">—</span>}
+                      </Td>
+                      <Td className="py-2.75">{money(i.amount)}</Td>
+                      <Td className="py-2.75 text-(--ice-3)">{money(i.paidAmount)}</Td>
+                      <Td className="py-2.75">
+                        <StatusBadge
+                          tone={i.status === "Settled" ? "moss" : i.status === "Partial" ? "amber" : "ember"}
+                        >
+                          {i.status === "Settled" ? "تسویه‌شده" : i.status === "Partial" ? "پرداخت بخشی" : "پرداخت‌نشده"}
+                        </StatusBadge>
+                      </Td>
+                    </Tr>
+                  ))}
+                </tbody>
+              </Table>
+            )
+          )}
 
           {section === "payments" &&
             (file.payments.length === 0 ? (
