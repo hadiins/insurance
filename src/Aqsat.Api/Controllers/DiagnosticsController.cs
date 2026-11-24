@@ -1,4 +1,4 @@
-using Aqsat.Application.Auth;
+﻿using Aqsat.Application.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,9 +11,10 @@ namespace Aqsat.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/_diagnostics")]
-public sealed class DiagnosticsController : ControllerBase
+[ApiExplorerSettings(IgnoreApi = true)]
+public sealed class DiagnosticsController(IWebHostEnvironment env) : ControllerBase
 {
     [HttpGet("payment-write-probe")]
     [Authorize(Policy = Permissions.PaymentWrite)]
-    public IActionResult PaymentWriteProbe() => Ok(new { ok = true });
+    public IActionResult PaymentWriteProbe() => env.IsDevelopment() ? Ok(new { ok = true }) : NotFound();
 }

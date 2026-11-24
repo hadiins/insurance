@@ -1,4 +1,4 @@
-using Aqsat.Application.Common;
+﻿using Aqsat.Application.Common;
 
 namespace Aqsat.Infrastructure.Persistence;
 
@@ -21,7 +21,7 @@ public static class AgencyContext
     /// <summary>
     /// When true, the RLS FILTER predicate widens from <see cref="Current"/> to that organization's
     /// whole subtree (migration AddAgencyHierarchyReadScope): a Regional or Headquarters tenant reads
-    /// the rows of every tenant below it. Writes never widen — the policy's BLOCK predicates stay on
+    /// the rows of every tenant below it. Writes never widen â€” the policy's BLOCK predicates stay on
     /// the strict-equality function, so a widened session cannot insert into or update a subordinate
     /// agency's rows.
     ///
@@ -36,7 +36,7 @@ public static class AgencyContext
     }
 
     /// <summary>
-    /// Scoped assignment with automatic restore — the RLS-safe way to work inside a specific
+    /// Scoped assignment with automatic restore â€” the RLS-safe way to work inside a specific
     /// agency outside a request (jobs, the public portal token flow):
     /// <code>using (AgencyContext.BeginScope(agencyId)) { ... }</code>
     /// A bare <c>Current = agencyId</c> leaks the value to whatever ran after the block in the
@@ -61,9 +61,4 @@ public static class AgencyContext
             HierarchyRead = previousHierarchy;
         }
     }
-}
-
-public sealed class AgencyContextAccessor : ICurrentAgencyAccessor
-{
-    public Guid? AgencyId => AgencyContext.Current;
 }

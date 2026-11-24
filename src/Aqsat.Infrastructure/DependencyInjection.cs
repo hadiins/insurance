@@ -1,4 +1,4 @@
-using Aqsat.Application.ApiIr;
+﻿using Aqsat.Application.ApiIr;
 using Aqsat.Application.Common;
 using Aqsat.Application.Concurrency;
 using Aqsat.Application.Platform;
@@ -28,7 +28,6 @@ public static class DependencyInjection
         this IServiceCollection services, IConfiguration configuration, bool enableHangfireServer = true)
     {
         services.AddSingleton<AgencySessionContextInterceptor>();
-        services.AddScoped<ICurrentAgencyAccessor, AgencyContextAccessor>();
         services.AddScoped<IScopeGuard, ScopeGuard>();
         services.AddSingleton<IFieldEncryptor, AesFieldEncryptor>();
 
@@ -47,10 +46,10 @@ public static class DependencyInjection
             var commandTimeout = configuration.GetValue<int?>("Aqsat:CommandTimeoutSeconds");
             options.UseSqlServer(configuration.GetConnectionString("Default"), sql =>
                 {
-                    // Optional ops knob (unset in production → EF's 30s default). The test host runs
+                    // Optional ops knob (unset in production â†’ EF's 30s default). The test host runs
                     // the full 600-test suite against one shared database on a memory-starved
                     // machine, where the heaviest report endpoints can outlive 30s purely from
-                    // buffer-pool pressure — the same queries pass in isolation. Development's
+                    // buffer-pool pressure â€” the same queries pass in isolation. Development's
                     // appsettings raises it to 90s.
                     if (commandTimeout is > 0)
                     {
@@ -70,12 +69,12 @@ public static class DependencyInjection
         services.AddSingleton<EfCommandDurationInterceptor>();
         services.AddScoped<SecurityEventWriter>();
 
-        // Owner decision 2026-09-23 (docs/PHASE-1-SPEC.md §6): the paid api.ir holiday lookup
-        // (IsHoliday, 150 Toman per distinct date) is NOT called — the registered IHolidayChecker is
+        // Owner decision 2026-09-23 (docs/PHASE-1-SPEC.md آ§6): the paid api.ir holiday lookup
+        // (IsHoliday, 150 Toman per distinct date) is NOT called â€” the registered IHolidayChecker is
         // the Friday-only WeekendOnlyHolidayChecker below, so a deadline shifts on Fridays only and
         // no IsHoliday call is ever billed. The api.ir path is parked, not deleted:
         // IApiIrClient.IsHolidayAsync is still implemented and tested, so switching the paid lookup
-        // back on means restoring the thin ApiIrHolidayChecker adapter and this registration line —
+        // back on means restoring the thin ApiIrHolidayChecker adapter and this registration line â€”
         // no schema change, no data migration.
         services.AddMemoryCache();
         services.Configure<ApiIrOptions>(configuration.GetSection(ApiIrOptions.SectionName));
@@ -86,11 +85,11 @@ public static class DependencyInjection
             })
             .AddStandardResilienceHandler();
         services.AddScoped<ISmsSender, ApiIrSmsSender>();
-        // Scoped, not Singleton — it depends on the Scoped ISmsSender, and a Singleton capturing a
+        // Scoped, not Singleton â€” it depends on the Scoped ISmsSender, and a Singleton capturing a
         // Scoped dependency is exactly the captive-dependency bug ASP.NET Core's DI validation
         // (ValidateScopes, on by default under the Development environment every test runs under)
         // catches at builder.Build() time. The OTP codes themselves still persist correctly across
-        // requests regardless — they live in IMemoryCache, which really is a singleton.
+        // requests regardless â€” they live in IMemoryCache, which really is a singleton.
         services.AddScoped<IPlatformOtpService, PlatformOtpService>();
         // Scoped for the same captive-dependency reason as PlatformOtpService above; the codes
         // themselves live in the singleton IMemoryCache.
@@ -98,12 +97,12 @@ public static class DependencyInjection
         // Scoped for the same captive-dependency reason; codes live in the singleton IMemoryCache.
         services.AddScoped<ISignupOtpService, SignupOtpService>();
         services.AddSingleton<IMaintenanceModeService, MaintenanceModeService>();
-        // docs/TASKS.md Task 23 — only actually resolved when POST /api/platform/updates/register
+        // docs/TASKS.md Task 23 â€” only actually resolved when POST /api/platform/updates/register
         // is hit, so an unset Updater:SigningPublicKeyPem (the normal state until Aqsat.Updater is
         // deployed) never breaks startup, only that one endpoint.
         services.AddSingleton<IPackageSignatureVerifier, PackageSignatureVerifier>();
 
-        // docs/TASKS.md Task 22 — the only outbound call from Aqsat.Api to Aqsat.Updater. Base
+        // docs/TASKS.md Task 22 â€” the only outbound call from Aqsat.Api to Aqsat.Updater. Base
         // address defaults to the compose service name; unset/misconfigured just means the panel's
         // calls fail closed (no update can start), never silently no-ops.
         services.AddHttpClient<IUpdaterClient, UpdaterClient>((sp, http) =>
@@ -122,7 +121,7 @@ public static class DependencyInjection
         services.AddScoped<SmsReminderJob>();
         services.AddScoped<RenewalWatchJob>();
         services.AddScoped<DatabaseBackupJob>();
-        // Offsite backup leg — opt-in via Backup:Offsite:FolderId; without it the uploader no-ops.
+        // Offsite backup leg â€” opt-in via Backup:Offsite:FolderId; without it the uploader no-ops.
         // Typed HttpClient (pooled handler + 10-min timeout: multi-GB uploads over slow links beat
         // the 100s default) exactly like ApiIrClient/UpdaterClient above.
         services.AddHttpClient<Backup.IOffsiteBackupUploader, Backup.GoogleDriveOffsiteUploader>((_, http) =>
@@ -140,13 +139,13 @@ public static class DependencyInjection
         // The portal's gateway abstraction, registered open: the services inject
         // IEnumerable<IPaymentGateway> and pick by Provider, so wiring a PSP is one block here.
         //
-        // Mock stays first and needs no credential — a fresh install must still complete the whole
+        // Mock stays first and needs no credential â€” a fresh install must still complete the whole
         // portal flow before any PSP account exists. The two real PSPs are typed HttpClients
         // (pooled handlers + standard resilience, same pattern as ApiIrClient above) whose
-        // BaseAddress comes from configuration, which is what lets زرينپال be pointed at its
+        // BaseAddress comes from configuration, which is what lets ط²ط±ظٹظ†ظ¾ط§ظ„ be pointed at its
         // sandbox host without a code change. Each is then re-registered behind the interface so
         // all three remain discoverable through the single IEnumerable the services already take.
-        // Refuses simulated money in Production — see PaymentGatewaySafetyGuard. Registered BEFORE
+        // Refuses simulated money in Production â€” see PaymentGatewaySafetyGuard. Registered BEFORE
         // the coordinator so the container always injects it (its constructor parameter is optional
         // only to keep direct test construction compiling).
         services.AddSingleton<Aqsat.Infrastructure.Payments.IPaymentGatewaySafetyGuard,
@@ -190,7 +189,7 @@ public static class DependencyInjection
         services.AddScoped<Aqsat.Infrastructure.Risk.NetworkRiskQueryService>();
         services.AddScoped<Aqsat.Infrastructure.Risk.RiskReviewService>();
 
-        // Phase 2B — advisory Probability-of-Default layer, beside the rule engine (never replacing
+        // Phase 2B â€” advisory Probability-of-Default layer, beside the rule engine (never replacing
         // it). The inference service is a process-wide singleton that lazily loads a pre-trained
         // model on first use (PdInferenceService.Load); with no model files deployed it stays in
         // rule-engine-only mode and every Predict returns null, so registration can never break
@@ -211,7 +210,7 @@ public static class DependencyInjection
             .UseRecommendedSerializerSettings()
             .UseSqlServerStorage(configuration.GetConnectionString("Default")));
 
-        // The worker that actually executes jobs. Skipped under the test host — recurring jobs
+        // The worker that actually executes jobs. Skipped under the test host â€” recurring jobs
         // iterate every agency on a real timer and would write to the same shared LocalDB that test
         // fixtures use, corrupting unrelated tests' freshly-seeded data.
         if (enableHangfireServer)
