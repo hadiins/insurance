@@ -10,6 +10,7 @@ import { Table, Td, Th, Tr } from "../../components/Table";
 import { EmptyState } from "../../components/EmptyState";
 import { FILTER_SELECT } from "../../components/form";
 import { ReceiptIcon } from "@phosphor-icons/react";
+import { ChequeCalendar } from "./ChequeCalendar";
 
 interface ChequesFilterPayload {
   status?: string;
@@ -69,6 +70,8 @@ export function ChequesListPage() {
   const [upcomingOnly, setUpcomingOnly] = useState(Boolean(initial.upcomingDays));
   const [sourceFilter, setSourceFilter] = useState<"" | "Collateral" | "Payment">("");
   const [error, setError] = useState<string | null>(null);
+  const [showCalendar, setShowCalendar] = useState(false);
+  const [dayFilter, setDayFilter] = useState<string | null>(null);
 
   const reload = useCallback(() => {
     const params = new URLSearchParams();
@@ -113,7 +116,9 @@ export function ChequesListPage() {
     void setStatus(row, "Returned");
   }
 
-  const visible = rows?.filter((r) => !sourceFilter || r.source === sourceFilter) ?? null;
+  const bySource = rows?.filter((r) => !sourceFilter || r.source === sourceFilter) ?? null;
+  const visible =
+    bySource?.filter((r) => !showCalendar || !dayFilter || r.dueDate?.slice(0, 10) === dayFilter) ?? null;
   const hasActiveFilters = Boolean(statusFilter || upcomingOnly || sourceFilter);
 
   return (
@@ -154,6 +159,18 @@ export function ChequesListPage() {
         >
           فقط پیشِ رو (۳۰ روز)
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            setShowCalendar((v) => !v);
+            setDayFilter(null);
+          }}
+          className={`rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors ${
+            showCalendar ? "bg-(--mint) text-(--on-mint)" : "border border-(--edge-2) text-(--ice-3) hover:bg-(--hov)"
+          }`}
+        >
+          تقویم سررسید
+        </button>
         {hasActiveFilters && (
           <button
             type="button"
@@ -173,6 +190,10 @@ export function ChequesListPage() {
         <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
           {error}
         </div>
+      )}
+
+      {showCalendar && bySource && (
+        <ChequeCalendar rows={bySource} selectedIso={dayFilter} onSelect={setDayFilter} />
       )}
 
       {visible !== null && <div className="mb-2 text-[11.5px] text-(--ice-3)">{fa(visible.length)} چک</div>}
