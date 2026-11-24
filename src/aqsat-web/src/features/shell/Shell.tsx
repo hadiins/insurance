@@ -10,6 +10,7 @@ import { ConfirmCloseDialog } from "./ConfirmCloseDialog";
 import { ThemeToggle } from "./ThemeToggle";
 import { ThemePalettePicker } from "./ThemePalettePicker";
 import { Toast } from "./Toast";
+import { CommandPalette } from "./CommandPalette";
 import { NotificationBell } from "./NotificationBell";
 import { CreditChip } from "./CreditChip";
 import { MaintenanceBanner } from "../platform/MaintenanceBanner";
@@ -116,6 +117,7 @@ export function Shell() {
 
       <ConfirmCloseDialog />
       <Toast />
+      <CommandPalette />
     </div>
   );
 }
