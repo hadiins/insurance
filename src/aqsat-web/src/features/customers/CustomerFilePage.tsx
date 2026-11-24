@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTabsStore } from "../../app/store/tabsStore";
 import { useTabKey } from "../shell/TabContext";
 import { useLiveReload } from "../shell/useLiveReload";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
 import { fa, money, type CustomerKind } from "../../lib/persian";
 import { toJalaliDateTimeDisplay, toJalaliDisplay } from "../../lib/jalali";
 import { EmptyState } from "../../components/EmptyState";
@@ -113,6 +113,25 @@ export function CustomerFilePage() {
 
   const [file, setFile] = useState<CustomerFileDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  async function exportStatement(customerId: string) {
+    const headers = new Headers();
+    const token = getToken();
+    const orgId = getActiveOrgId();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (orgId) headers.set("X-Organization-Id", orgId);
+    const response = await fetch(`/api/customers/${customerId}/statement/export`, { headers });
+    if (!response.ok) {
+      setError("دریافت صورتحساب ناموفق بود.");
+      return;
+    }
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `statement-${customerId.slice(0, 8)}.xlsx`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
   const [section, setSection] = useState<"policies" | "installments" | "payments" | "collateral" | "risk" | "portal" | "timeline">("policies");
 
   const [invitations, setInvitations] = useState<PortalInvitationDto[] | null>(null);
@@ -258,6 +277,13 @@ export function CustomerFilePage() {
             پروندهٔ <em className="font-extralight not-italic text-(--ice-2)">{file.fullName}</em>
           </h2>
           <div className="mb-4.5 flex flex-wrap items-center gap-2 text-[12.5px] text-(--ice-3)">
+            <button
+              type="button"
+              onClick={() => exportStatement(file.customerId)}
+              className="rounded-(--r) border border-(--edge-2) px-2.5 py-1 text-[11.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--hov)"
+            >
+              صورتحساب (Excel)
+            </button>
             <span>
               {file.mobile ? fa(file.mobile) : "بدون شمارهٔ همراه"}
               {file.kind === "ForeignPassportOnly"

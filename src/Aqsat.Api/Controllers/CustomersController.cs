@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
@@ -525,6 +526,65 @@ public sealed class CustomersController(
         return ids.Except(blocked).ToHashSet();
     }
 
+    /// <summary>صورتحساب مشتری — a dated ledger built from the same data the customer file shows:
+    /// every installment is a debit on its due date, every payment a credit on the day it was paid,
+    /// with a running balance. Reuses File() so agency scoping and soft-delete rules are identical.</summary>
+    [HttpGet("{id:guid}/statement/export")]
+    public async Task<IActionResult> StatementExport(Guid id, CancellationToken ct)
+    {
+        var result = await File(id, ct);
+        if (result.Result is NotFoundResult) return NotFound();
+        if (result.Result is not OkObjectResult { Value: CustomerFileDto dto }) return StatusCode(StatusCodes.Status500InternalServerError);
+
+        var pc = new System.Globalization.PersianCalendar();
+        string J(DateOnly d)
+        {
+            var dt = d.ToDateTime(TimeOnly.MinValue);
+            return $"{pc.GetYear(dt):0000}/{pc.GetMonth(dt):00}/{pc.GetDayOfMonth(dt):00}";
+        }
+
+        var lines = (dto.Installments ?? [])
+            .Select(i => (Date: i.DueDate, Kind: 0, Desc: $"قسط {i.SeqNo} — بیمهنامه {i.PolicyNumber} ({i.InsuranceLineNameFa})", Debit: i.Amount, Credit: 0m))
+            .Concat(dto.Payments.Select(p => (Date: p.PaidOn, Kind: 1,
+                Desc: $"پرداخت ({p.Method}){(string.IsNullOrWhiteSpace(p.ReferenceNo) ? "" : " — مرجع " + p.ReferenceNo)}", Debit: 0m, Credit: p.Amount)))
+            .OrderBy(l => l.Date).ThenBy(l => l.Kind)
+            .ToList();
+
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add("صورتحساب");
+        sheet.RightToLeft = true;
+        sheet.Cell(1, 1).Value = $"صورتحساب {dto.FullName}";
+        sheet.Cell(2, 1).Value = $"تاریخ تهیه: {J(IranClock.Today())}";
+        string[] headers = ["تاریخ", "شرح", "بدهکار (قسط)", "بستانکار (پرداخت)", "مانده"];
+        for (var h = 0; h < headers.Length; h++) sheet.Cell(4, h + 1).Value = headers[h];
+        sheet.Row(4).Style.Font.Bold = true;
+
+        decimal running = 0;
+        var row = 5;
+        foreach (var l in lines)
+        {
+            running += l.Debit - l.Credit;
+            sheet.Cell(row, 1).Value = J(l.Date);
+            sheet.Cell(row, 2).Value = l.Desc;
+            if (l.Debit != 0) sheet.Cell(row, 3).Value = l.Debit;
+            if (l.Credit != 0) sheet.Cell(row, 4).Value = l.Credit;
+            sheet.Cell(row, 5).Value = running;
+            row++;
+        }
+        sheet.Cell(row + 1, 2).Value = "جمع";
+        sheet.Cell(row + 1, 3).Value = lines.Sum(l => l.Debit);
+        sheet.Cell(row + 1, 4).Value = lines.Sum(l => l.Credit);
+        sheet.Cell(row + 1, 5).Value = running;
+        sheet.Row(row + 1).Style.Font.Bold = true;
+        sheet.Range(5, 3, row + 1, 5).Style.NumberFormat.Format = "#,##0";
+        sheet.Columns().AdjustToContents();
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return base.File(stream.ToArray(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"statement-{IranClock.Today():yyyyMMdd}.xlsx");
+    }
     [HttpGet("{id:guid}/file")]
     public async Task<ActionResult<CustomerFileDto>> File(Guid id, CancellationToken ct)
     {
