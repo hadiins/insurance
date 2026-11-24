@@ -1,3 +1,4 @@
+import { OnboardingChecklist } from "./OnboardingChecklist";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlarmIcon,
@@ -573,6 +574,7 @@ export function TodayPage() {
 
   return (
     <div>
+      <OnboardingChecklist />
       <div className="mb-3.5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-extrabold tracking-tight text-(--ice)">
