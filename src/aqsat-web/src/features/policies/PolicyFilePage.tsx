@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useTabsStore } from "../../app/store/tabsStore";
 import { useTabKey } from "../shell/TabContext";
+import { PresenceLockBar } from "../concurrency/PresenceLockBar";
 import { useLiveReload } from "../shell/useLiveReload";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
@@ -209,6 +210,7 @@ export function PolicyFilePage() {
 
       {file && (
         <>
+          <PresenceLockBar entityType="Policy" entityId={payload.policyId} />
           <div className="mb-4.5 flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-xl font-extrabold tracking-tight text-(--ice)">
               پروندهٔ <em className="font-extralight not-italic text-(--ice-2)">{fa(file.policyNumber)}</em>
