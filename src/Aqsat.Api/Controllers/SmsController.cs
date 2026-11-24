@@ -1,4 +1,4 @@
-﻿using Aqsat.Api.Contracts;
+using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
 using Aqsat.Application.Sms;
@@ -24,7 +24,13 @@ namespace Aqsat.Api.Controllers;
 [ApiController]
 [Route("api/sms")]
 [Authorize(Policy = Permissions.PolicyWrite)]
-public sealed class SmsController(AppDbContext dbContext, ISmsSender smsSender, ICurrentUserContext currentUser) : ControllerBase
+public sealed class SmsController(
+    AppDbContext dbContext,
+    ISmsSender smsSender,
+    ICurrentUserContext currentUser,
+    Aqsat.Infrastructure.Portal.InstallmentPaymentLinkService paymentLinkService,
+    IConfiguration configuration,
+    ILogger<SmsController> logger) : ControllerBase
 {
     /// <summary>A loose filter (e.g. an empty date range) would otherwise enqueue a real paid SMS
     /// to EVERY open installment in the agency in one request — at ~115 toman a message that is a
@@ -43,7 +49,7 @@ public sealed class SmsController(AppDbContext dbContext, ISmsSender smsSender, 
     public async Task<ActionResult<SmsPreviewResultDto>> Preview(SmsFilterRequest filter, CancellationToken ct)
     {
         var count = await BuildQuery(filter).CountAsync(ct);
-        return Ok(new SmsPreviewResultDto(count, count * SmsPricing.PerMessageToman));
+        return Ok(new SmsPreviewResultDto(count, count * SmsPricing.PerMessageToman, await IsPortalEnabledAsync(ct)));
     }
 
     [HttpPost("send")]
@@ -78,6 +84,11 @@ public sealed class SmsController(AppDbContext dbContext, ISmsSender smsSender, 
             .Select(k => (k.InstallmentId, k.OffsetDays))
             .ToHashSet();
 
+        // Same rule as SmsReminderJob: the link only rides when the agency opted into the portal.
+        var attachLink = filter.IncludePaymentLink && await IsPortalEnabledAsync(ct);
+        var baseUrl = configuration["Portal:PublicBaseUrl"]?.TrimEnd('/');
+        var linkByCustomer = new Dictionary<Guid, string?>();
+
         var today = IranClock.Today();
         var sentCount = 0;
         var skippedCount = 0;
@@ -99,8 +110,29 @@ public sealed class SmsController(AppDbContext dbContext, ISmsSender smsSender, 
                 continue;
             }
 
+            string? paymentLink = null;
+            if (attachLink)
+            {
+                var customerId = installment.Policy.CustomerId;
+                if (!linkByCustomer.TryGetValue(customerId, out paymentLink))
+                {
+                    // A failure to mint the link must never cost the customer the reminder (rule 15).
+                    try
+                    {
+                        var link = await paymentLinkService.EnsureLinkAsync(customerId, currentUser.UserId, ct);
+                        paymentLink = $"{baseUrl}/pay/{link.Token}";
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.LogWarning(ex, "Manual SMS: failed to ensure payment link for customer {CustomerId}; sending without a link.", customerId);
+                        paymentLink = null;
+                    }
+                    linkByCustomer[customerId] = paymentLink;
+                }
+            }
+
             var text = InstallmentReminderTemplate.Render(
-                installment.Policy.PolicyNumber, installment.SeqNo, installment.Balance, installment.DueDate, customBody);
+                installment.Policy.PolicyNumber, installment.SeqNo, installment.Balance, installment.DueDate, customBody, paymentLink);
             var sent = await smsSender.SendAsync(mobile, text, currentUser.ActiveOrganizationId, ct);
 
             dbContext.ReminderLogs.Add(new ReminderLog
@@ -131,6 +163,12 @@ public sealed class SmsController(AppDbContext dbContext, ISmsSender smsSender, 
     }
 
     /// <summary>The delivery report — docs/TASKS.md Task 14.</summary>
+    private Task<bool> IsPortalEnabledAsync(CancellationToken ct) =>
+        dbContext.OrgSettings.AsNoTracking()
+            .Where(s => s.OrganizationId == currentUser.ActiveOrganizationId)
+            .Select(s => s.CustomerPortalEnabled)
+            .FirstOrDefaultAsync(ct);
+
     [HttpGet("log")]
     public async Task<ActionResult<IReadOnlyList<ReminderLogDto>>> Log([FromQuery] int take, CancellationToken ct)
     {

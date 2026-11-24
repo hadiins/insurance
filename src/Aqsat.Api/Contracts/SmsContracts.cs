@@ -4,9 +4,9 @@ namespace Aqsat.Api.Contracts;
 /// marketer, amount → preview count and cost → confirm → send."</summary>
 public sealed record SmsFilterRequest(
     DateOnly? DueFrom, DateOnly? DueTo, string? Status, Guid? InsuranceLineId, Guid? MarketerId,
-    decimal? MinAmount, decimal? MaxAmount);
+    decimal? MinAmount, decimal? MaxAmount, bool IncludePaymentLink = false);
 
-public sealed record SmsPreviewResultDto(int Count, decimal EstimatedCostToman);
+public sealed record SmsPreviewResultDto(int Count, decimal EstimatedCostToman, bool PaymentLinkAvailable = false);
 
 public sealed record SmsSendResultDto(int SentCount, int SkippedCount, int AlreadySentTodayCount);
 

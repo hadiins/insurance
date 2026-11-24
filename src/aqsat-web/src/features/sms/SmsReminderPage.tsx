@@ -17,6 +17,7 @@ interface MarketerDto {
 interface SmsPreviewResultDto {
   count: number;
   estimatedCostToman: number;
+  paymentLinkAvailable: boolean;
 }
 
 interface SmsSendResultDto {
@@ -67,6 +68,7 @@ export function SmsReminderPage() {
   const [log, setLog] = useState<ReminderLogDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [includePaymentLink, setIncludePaymentLink] = useState(false);
 
   useEffect(() => {
     api.get<InsuranceLineDto[]>("/insurance-lines").then(setLines).catch(() => {});
@@ -87,6 +89,7 @@ export function SmsReminderPage() {
       marketerId: filter.marketerId || null,
       minAmount: filter.minAmount ? Number(filter.minAmount) : null,
       maxAmount: filter.maxAmount ? Number(filter.maxAmount) : null,
+      includePaymentLink,
     };
   }
 
@@ -211,6 +214,18 @@ export function SmsReminderPage() {
             </div>
           </div>
         </div>
+
+        <label className="mb-3.5 flex items-center gap-2 text-[12.5px] text-(--ice-2)">
+          <input
+            type="checkbox"
+            checked={includePaymentLink}
+            onChange={(e) => setIncludePaymentLink(e.target.checked)}
+          />
+          پیوست لینک پرداخت آنلاین
+          {preview && !preview.paymentLinkAvailable && includePaymentLink && (
+            <span className="text-(--ember)">— پورتال مشتری در تنظیمات نمایندگی خاموش است؛ پیامک بدون لینک میرود.</span>
+          )}
+        </label>
 
         <div className="flex items-center gap-2">
           <button
