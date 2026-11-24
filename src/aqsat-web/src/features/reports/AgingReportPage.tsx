@@ -1,3 +1,4 @@
+import { useTabsStore } from "../../app/store/tabsStore";
 import { useEffect, useState } from "react";
 import { api, ApiError, getToken, getActiveOrgId } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
@@ -31,6 +32,7 @@ interface AgingReportDto {
 /** «سنی معوقات» — every customer's open installments bucketed by days past due, worst debtors
  * first. Buckets hold the remaining balance, never the original amount. */
 export function AgingReportPage() {
+  const openTab = useTabsStore((s) => s.openTab);
   const [report, setReport] = useState<AgingReportDto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -118,7 +120,7 @@ export function AgingReportPage() {
             </thead>
             <tbody>
               {report?.rows.map((r) => (
-                <Tr key={r.customerId}>
+                <Tr key={r.customerId} onClick={() => openTab({ navType: "customer-file", page: "customer-file", kind: "multi-record", recordId: r.customerId, title: r.customerFullName, payload: { customerId: r.customerId } })}>
                   <Td className="py-2.5 font-semibold">{r.customerFullName}</Td>
                   <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-3)" ltr>{r.customerMobile ?? "—"}</Td>
                   <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-3)">{fa(r.openCount)}</Td>
