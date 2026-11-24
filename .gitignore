@@ -48,3 +48,22 @@ deploy-ftp*.ps1
 
 # Test-run scratch (TEMP redirect for sandboxed test hosts) - local only
 .tmp-test/
+
+# --- repo hygiene (2026-11-24) ---
+/*.txt
+/_*
+/tmp_*.py
+/test.log*
+/web.config.stdout
+/-w
+/server-web.config
+/check-*.ps1
+/deploy-monsterasp*.ps1
+/ef-add.bat
+publish-*/
+.swarm/*.db*
+.swarm/state.json
+.claude-flow/metrics/
+.claude-flow/swarm/
+.claude-flow/policy/state.json
+src/aqsat-web/*.zip

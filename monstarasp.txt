@@ -1,9 +1,0 @@
-server: site85775.siteasp.net
-login: site85775
-pass: mJ!8Z6k=-C2i
-port: 21 FTP · 22 SFTP/SCP
-Website root: \wwwroot
-site: http://ins2.runasp.net
-Sql:
-
-Server=db73118.databaseasp.net; Database=db73118; User Id=db73118; Password=2s?Ht#E4Jq8!; Encrypt=False; MultipleActiveResultSets=True;

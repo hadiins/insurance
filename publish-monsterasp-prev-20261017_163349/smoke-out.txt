@@ -1,3 +1,0 @@
-[18:59:04 FTL] Aqsat.Api terminated unexpectedly during startup
-System.InvalidOperationException: Jwt:Key must be at least 48 bytes of entropy (generate one with: openssl rand -base64 48).
-   at Program.<Main>$(String[] args) in D:\software\new app\.claude\worktrees\project-access-f2b3ec\src\Aqsat.Api\Program.cs:line 110

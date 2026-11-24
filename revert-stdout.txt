@@ -1,6 +1,0 @@
-﻿start 2026-10-12T19:20:00.2541422+03:30
-local server-web.config already stdout=false OK
-web.config(stdout=false) uploaded attempt=1
-HTTP http://ins2.runasp.net/ => 200 len=1709
-HTTP http://ins2.runasp.net/api/health => 200 len=1709
-done 2026-10-12T19:20:17.4635239+03:30

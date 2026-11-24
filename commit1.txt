@@ -1,9 +1,0 @@
-﻿[claude/project-access-f2b3ec 5706399] Add AES-256-GCM offsite backup with Drive upload and decrypt tool
- 15 files changed, 1444 insertions(+), 69 deletions(-)
- create mode 100644 src/Aqsat.BackupDecrypt/Aqsat.BackupDecrypt.csproj
- create mode 100644 src/Aqsat.BackupDecrypt/Program.cs
- create mode 100644 src/Aqsat.Infrastructure/Backup/BackupFileEncryptor.cs
- create mode 100644 src/Aqsat.Infrastructure/Backup/GoogleDriveOffsiteUploader.cs
- create mode 100644 src/Aqsat.Infrastructure/Backup/IOffsiteBackupUploader.cs
- create mode 100644 tests/Aqsat.UnitTests/Deployment/BackupFileEncryptorTests.cs
- create mode 100644 tests/Aqsat.UnitTests/Deployment/GoogleDriveOffsiteUploaderTests.cs
