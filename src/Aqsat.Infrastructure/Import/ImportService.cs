@@ -217,7 +217,7 @@ public sealed class ImportService(AppDbContext dbContext, IWorkbookReader workbo
             // index and land as a generic database failure.
             var alreadyExists = await dbContext.Policies.AsNoTracking()
                 .IgnoreQueryFilters()
-                .AnyAsync(p => p.PolicyNumber == parsed.PolicyNumber, ct);
+                .AnyAsync(p => p.AgencyId == agencyId && p.PolicyNumber == parsed.PolicyNumber, ct);
             if (alreadyExists)
             {
                 rowRecords.Add(NewRow(agencyId, batch.Id, rowNumber, ImportRowStatus.Duplicate));

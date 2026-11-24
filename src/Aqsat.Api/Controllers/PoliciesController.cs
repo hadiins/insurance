@@ -98,7 +98,7 @@ public sealed class PoliciesController(
         // abandoned wizard draft).
         var duplicate = await dbContext.Policies.AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(p => p.PolicyNumber == policyNumber)
+            .Where(p => p.AgencyId == currentUser.ActiveOrganizationId && p.PolicyNumber == policyNumber)
             .Select(p => new { p.Id, p.IsDeleted })
             .FirstOrDefaultAsync(ct);
         if (duplicate is not null)
@@ -460,7 +460,7 @@ public sealed class PoliciesController(
             // soft-deleted rows, so the conflicting row may be one the filtered read cannot see.
             var racedDuplicate = await dbContext.Policies.AsNoTracking()
                 .IgnoreQueryFilters()
-                .Where(p => p.PolicyNumber == policyNumber)
+                .Where(p => p.AgencyId == currentUser.ActiveOrganizationId && p.PolicyNumber == policyNumber)
                 .Select(p => new { p.Id, p.IsDeleted })
                 .FirstOrDefaultAsync(ct);
             if (racedDuplicate is not null)

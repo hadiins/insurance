@@ -59,7 +59,7 @@ public sealed class PolicyNumberSuggestionService(AppDbContext dbContext)
         // last step (production incident 2026-10-12).
         var candidates = await dbContext.Policies.AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(p => p.PnIsParsed && p.PnYear == year && p.PnSerial != null)
+            .Where(p => p.AgencyId == agencyId && p.PnIsParsed && p.PnYear == year && p.PnSerial != null)
             .Select(p => new { p.PnSerial, p.IssueDate })
             .ToListAsync(ct);
 
