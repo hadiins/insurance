@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
@@ -184,6 +185,99 @@ public sealed class MarketersController(
     /// "payment batches". Only entries already Payable can be paid; anything else in the request is
     /// silently skipped rather than erroring the whole batch, matching this codebase's established
     /// per-item isolation pattern.</summary>
+    /// <summary>صورتحساب کمیسیون بازاریاب — every commission slice (status, eligible/paid dates)
+    /// plus every payout, as one Excel file the agency can hand to the marketer. Read-only over
+    /// existing rows; agency scoping comes from the same global filters as Commissions().</summary>
+    [HttpGet("{id:guid}/commissions/export")]
+    public async Task<IActionResult> CommissionsExport(Guid id, CancellationToken ct)
+    {
+        var marketer = await dbContext.Marketers.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, ct);
+        if (marketer is null) return NotFound();
+
+        var entries = await dbContext.CommissionEntries.AsNoTracking()
+            .Where(c => c.MarketerId == id)
+            .Include(c => c.Policy).ThenInclude(p => p.Customer)
+            .Include(c => c.Installment)
+            .OrderBy(c => c.EligibleAt)
+            .ToListAsync(ct);
+        var payouts = await dbContext.CommissionPayouts.AsNoTracking()
+            .Where(p => p.MarketerId == id)
+            .OrderBy(p => p.PaidOn)
+            .ToListAsync(ct);
+
+        var pc = new System.Globalization.PersianCalendar();
+        string J(DateTime dt) => $"{pc.GetYear(dt):0000}/{pc.GetMonth(dt):00}/{pc.GetDayOfMonth(dt):00}";
+        string? JO(DateTimeOffset? d) => d is { } v ? J(v.ToOffset(TimeSpan.FromHours(3.5)).DateTime) : null;
+        string StatusFa(CommissionStatus s) => s switch
+        {
+            CommissionStatus.Pending => "در انتظار تسویهٔ قسط",
+            CommissionStatus.Payable => "قابل پرداخت",
+            CommissionStatus.Paid => "پرداختشده",
+            _ => s.ToString(),
+        };
+
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add("کمیسیونها");
+        sheet.RightToLeft = true;
+        sheet.Cell(1, 1).Value = $"صورتحساب کمیسیون {marketer.FullName}";
+        sheet.Cell(2, 1).Value = $"تاریخ تهیه: {J(IranClock.Today().ToDateTime(TimeOnly.MinValue))}";
+        string[] h1 = ["بیمهنامه", "بیمهگذار", "قسط", "مبنا", "درصد", "مبلغ کمیسیون", "وضعیت", "تاریخ قابل پرداخت", "تاریخ پرداخت"];
+        for (var i = 0; i < h1.Length; i++) sheet.Cell(4, i + 1).Value = h1[i];
+        sheet.Row(4).Style.Font.Bold = true;
+        var row = 5;
+        foreach (var e in entries)
+        {
+            sheet.Cell(row, 1).Value = e.Policy.PolicyNumber;
+            sheet.Cell(row, 2).Value = e.Policy.Customer?.FullName ?? "";
+            sheet.Cell(row, 3).Value = e.Installment is null ? "پیشپرداخت" : e.Installment.SeqNo.ToString();
+            sheet.Cell(row, 4).Value = e.BasePortion;
+            sheet.Cell(row, 5).Value = e.RatePercent;
+            sheet.Cell(row, 6).Value = e.Amount;
+            sheet.Cell(row, 7).Value = StatusFa(e.Status);
+            sheet.Cell(row, 8).Value = JO(e.EligibleAt) ?? "";
+            sheet.Cell(row, 9).Value = JO(e.PaidAt) ?? "";
+            row++;
+        }
+        sheet.Range(5, 4, Math.Max(row, 5), 4).Style.NumberFormat.Format = "#,##0";
+        sheet.Range(5, 6, Math.Max(row, 5), 6).Style.NumberFormat.Format = "#,##0";
+        row++;
+        foreach (var (label, status) in new[] { ("جمع در انتظار", CommissionStatus.Pending), ("جمع قابل پرداخت", CommissionStatus.Payable), ("جمع پرداختشده", CommissionStatus.Paid) })
+        {
+            sheet.Cell(row, 5).Value = label;
+            sheet.Cell(row, 6).Value = entries.Where(e => e.Status == status).Sum(e => e.Amount);
+            sheet.Cell(row, 6).Style.NumberFormat.Format = "#,##0";
+            sheet.Row(row).Style.Font.Bold = true;
+            row++;
+        }
+        sheet.Columns().AdjustToContents();
+
+        var paySheet = workbook.Worksheets.Add("پرداختها");
+        paySheet.RightToLeft = true;
+        string[] h2 = ["تاریخ پرداخت", "مبلغ", "روش", "شمارهٔ مرجع"];
+        for (var i = 0; i < h2.Length; i++) paySheet.Cell(1, i + 1).Value = h2[i];
+        paySheet.Row(1).Style.Font.Bold = true;
+        var prow = 2;
+        foreach (var p in payouts)
+        {
+            paySheet.Cell(prow, 1).Value = J(p.PaidOn.ToDateTime(TimeOnly.MinValue));
+            paySheet.Cell(prow, 2).Value = p.Amount;
+            paySheet.Cell(prow, 2).Style.NumberFormat.Format = "#,##0";
+            paySheet.Cell(prow, 3).Value = p.MethodType.ToString();
+            paySheet.Cell(prow, 4).Value = p.ReferenceNo ?? "";
+            prow++;
+        }
+        paySheet.Cell(prow + 1, 1).Value = "جمع";
+        paySheet.Cell(prow + 1, 2).Value = payouts.Sum(p => p.Amount);
+        paySheet.Cell(prow + 1, 2).Style.NumberFormat.Format = "#,##0";
+        paySheet.Row(prow + 1).Style.Font.Bold = true;
+        paySheet.Columns().AdjustToContents();
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return File(stream.ToArray(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"commissions-{IranClock.Today():yyyyMMdd}.xlsx");
+    }
     [HttpPost("{id:guid}/commissions/pay")]
     public async Task<ActionResult<PayCommissionsResultDto>> PayCommissions(Guid id, PayCommissionsRequest request, CancellationToken ct)
     {

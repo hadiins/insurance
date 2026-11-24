@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { todayIsoLocal } from "../../lib/jalali";
 import { ErrorState } from "../../components/ErrorState";
@@ -205,6 +205,26 @@ export function MarketersPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "قطع دسترسی پنل ناموفق بود.");
     }
+  }
+
+  async function exportCommissions() {
+    if (!selected) return;
+    const headers = new Headers();
+    const token = getToken();
+    const orgId = getActiveOrgId();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (orgId) headers.set("X-Organization-Id", orgId);
+    const response = await fetch(`/api/marketers/${selected.id}/commissions/export`, { headers });
+    if (!response.ok) {
+      setError("دریافت صورتحساب کمیسیون ناموفق بود.");
+      return;
+    }
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `commissions-${selected.id.slice(0, 8)}.xlsx`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   async function payCommissions() {
@@ -459,6 +479,15 @@ export function MarketersPage() {
                       ثبت پرداخت پورسانت
                     </button>
                   </div>
+                )}
+                {commissions && (
+                  <button
+                    type="button"
+                    onClick={exportCommissions}
+                    className="mb-2 rounded-(--r) border border-(--edge-2) px-3 py-1 text-[11.5px] font-semibold text-(--ice-2) hover:bg-(--hov)"
+                  >
+                    صورتحساب کمیسیون (Excel)
+                  </button>
                 )}
                 {commissions && (
                   <div className="mb-2 grid grid-cols-3 gap-2 text-center text-[11.5px]">
