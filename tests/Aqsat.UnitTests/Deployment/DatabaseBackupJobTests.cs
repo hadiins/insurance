@@ -194,6 +194,18 @@ public class DatabaseBackupJobTests
 
         if (OperatingSystem.IsWindows())
         {
+            // Same reason as the chmod below: the SQL Server service account (e.g. NT Service\MSSQLSERVER)
+            // is not the test runner, and a workspace-local TEMP doesn't inherit an ACE it can write
+            // through. Grant Everyone modify on this throwaway test subdir only.
+            var info = new DirectoryInfo(directory);
+            var acl = info.GetAccessControl();
+            acl.AddAccessRule(new System.Security.AccessControl.FileSystemAccessRule(
+                new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.WorldSid, null),
+                System.Security.AccessControl.FileSystemRights.Modify,
+                System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit,
+                System.Security.AccessControl.PropagationFlags.None,
+                System.Security.AccessControl.AccessControlType.Allow));
+            info.SetAccessControl(acl);
             return directory;
         }
 
