@@ -46,7 +46,9 @@ public class PolicyNumberBackfillJobTests
         // WaitAsync throws TimeoutException if this doesn't terminate — the whole point of this
         // test given the infinite-loop bug it caught during review. 90s gives enough margin for
         // the full suite's parallel DB contention (the job itself finishes in ~1s standalone).
-        await job.RunAsync().WaitAsync(TimeSpan.FromSeconds(90));
+        // Scoped to this test's agency: the shared test DB accumulates agencies from every other
+        // test (1000+ in a full run), and an unscoped run measured that, not this job's termination.
+        await job.RunAsync(new[] { agencyA.AgencyId }).WaitAsync(TimeSpan.FromSeconds(90));
 
         AgencyContext.Current = agencyA.AgencyId;
         var reloadedWellFormed = await context.Policies.AsNoTracking().FirstAsync(p => p.Id == wellFormed.Id);
