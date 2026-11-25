@@ -1,4 +1,4 @@
-﻿using Aqsat.Application.Common;
+using Aqsat.Application.Common;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Aqsat.Api.Contracts;
@@ -46,7 +46,7 @@ public class InstallmentsWorklistEndpointTests : IClassFixture<WebApplicationFac
         var policyResponse = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
             $"POL-WL-{uniqueTag}", lineId, null, $"مشتری کارتابل {uniqueTag}", null, null,
             Vehicle: new VehicleInput("۵۵د۶۶۶", null, null, null, null, null), Property: null,
-            today.AddMonths(-3), today.AddMonths(-3), today.AddYears(1), 9_000_000m, 0m, null, null, false));
+            today.AddMonths(-3), today.AddMonths(-3), today.AddMonths(-3).AddYears(1), 9_000_000m, 0m, null, null, false));
         policyResponse.EnsureSuccessStatusCode();
         var policy = await policyResponse.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
 
@@ -91,7 +91,7 @@ public class InstallmentsWorklistEndpointTests : IClassFixture<WebApplicationFac
             Vehicle: new VehicleInput(null, null, null, null, null, null,
                 PlateTwoDigit: "12", PlateLetter: "ب", PlateThreeDigit: "345", PlateIranCode: "11"),
             Property: null,
-            today.AddMonths(-3), today.AddMonths(-3), today.AddYears(1), 9_000_000m, 0m, null, null, false));
+            today.AddMonths(-3), today.AddMonths(-3), today.AddMonths(-3).AddYears(1), 9_000_000m, 0m, null, null, false));
         policyResponse.EnsureSuccessStatusCode();
         var policy = await policyResponse.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
 

@@ -1,4 +1,4 @@
-﻿using Aqsat.Application.Common;
+using Aqsat.Application.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -165,7 +165,7 @@ public class CollectionContactsEndpointTests : IClassFixture<WebApplicationFacto
         var response = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
             $"POL-CC-{unique}", lineId, null, $"مشتری تماس {unique}", null, null,
             Vehicle: new VehicleInput($"۶۶د{unique[..3]}", null, null, null, null, null), Property: null,
-            today.AddMonths(-2), today.AddMonths(-2), today.AddYears(1), 9_000_000m, 0m, null, null, false));
+            today.AddMonths(-2), today.AddMonths(-2), today.AddMonths(-2).AddYears(1), 9_000_000m, 0m, null, null, false));
         response.EnsureSuccessStatusCode();
         var policy = (await response.Content.ReadFromJsonAsync<CreatePolicyResultDto>())!;
 

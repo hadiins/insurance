@@ -1,4 +1,4 @@
-﻿using Aqsat.Application.Common;
+using Aqsat.Application.Common;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Aqsat.Api.Contracts;
@@ -45,7 +45,7 @@ public class HighRiskCustomersEndpointTests : IClassFixture<WebApplicationFactor
         var policyResponse = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
             $"POL-RISK-{uniqueTag}", lineId, null, $"مشتری ریسک {uniqueTag}", null, null,
             Vehicle: new VehicleInput("۱۲ز۳۴۵", null, null, null, null, null), Property: null,
-            today.AddMonths(-3), today.AddMonths(-3), today.AddYears(1), 6_000_000m, 0m, null, null, false));
+            today.AddMonths(-3), today.AddMonths(-3), today.AddMonths(-3).AddYears(1), 6_000_000m, 0m, null, null, false));
         policyResponse.EnsureSuccessStatusCode();
         var policy = await policyResponse.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
 

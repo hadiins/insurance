@@ -1,4 +1,4 @@
-﻿using Aqsat.Application.Common;
+using Aqsat.Application.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -228,7 +228,7 @@ public class TodayWorklistEndpointTests : IClassFixture<WebApplicationFactory<Pr
         var response = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
             $"POL-{tag}-{unique}", lineId, null, $"مشتری امروز {unique}", null, null,
             Vehicle: new VehicleInput($"۵۵د{unique[..3]}", null, null, null, null, null), Property: null,
-            today.AddMonths(-3), today.AddMonths(-3), today.AddYears(1), 9_000_000m, 0m, null, null, false));
+            today.AddMonths(-3), today.AddMonths(-3), today.AddMonths(-3).AddYears(1), 9_000_000m, 0m, null, null, false));
         response.EnsureSuccessStatusCode();
         var policy = (await response.Content.ReadFromJsonAsync<CreatePolicyResultDto>())!;
 

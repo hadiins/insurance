@@ -100,7 +100,7 @@ public class CrossAgencyIsolationEndpointTests : IClassFixture<WebApplicationFac
         var response = await clientA.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
             policyNumber, lineId, null, $"مشتری الف {unique}", null, null,
             Vehicle: new VehicleInput($"۶۶د{unique[..3]}", null, null, null, null, null), Property: null,
-            today.AddMonths(-1), today.AddMonths(-1), today.AddYears(1), 9_000_000m, 0m, null, null, false));
+            today.AddMonths(-1), today.AddMonths(-1), today.AddMonths(-1).AddYears(1), 9_000_000m, 0m, null, null, false));
         response.EnsureSuccessStatusCode();
         var policy = (await response.Content.ReadFromJsonAsync<CreatePolicyResultDto>())!;
         (await clientA.PostAsJsonAsync($"/api/policies/{policy.PolicyId}/schedule", new ScheduleRequest(0m, 3)))
