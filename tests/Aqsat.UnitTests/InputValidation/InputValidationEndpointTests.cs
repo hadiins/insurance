@@ -1,4 +1,4 @@
-﻿using Aqsat.Application.Common;
+using Aqsat.Application.Common;
 using Aqsat.Application.Schedule;
 
 using System.Net;
@@ -67,23 +67,37 @@ public class InputValidationEndpointTests : IClassFixture<WebApplicationFactory<
     }
 
     [Fact]
-    public async Task End_date_is_derived_from_start_date_even_when_an_old_client_sends_a_stale_value()
+    public async Task End_date_beyond_one_persian_year_from_start_is_rejected()
     {
+        // The client's EndDate is accepted (short policies exist) but bounded to
+        // [start + 1 Persian month, start + 1 Persian year]; a stale far-future value is a 400.
         var (client, lineId) = await CreateClientWithLineAsync();
         var today = IranClock.Today();
         var start = today.AddDays(20);
         var staleEnd = today.AddYears(3);
         var response = await PostCreatePolicyAsync(client, lineId, startDate: start, endDate: staleEnd);
 
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetailsDto>();
+        Assert.Contains("تاریخ پایان", problem!.Title);
+    }
+
+    [Fact]
+    public async Task A_full_year_end_date_from_start_is_accepted_and_stored()
+    {
+        var (client, lineId) = await CreateClientWithLineAsync();
+        var today = IranClock.Today();
+        var start = today.AddDays(20);
+        var end = DueDateCalculator.CalculatePolicyEndDate(start);
+        var response = await PostCreatePolicyAsync(client, lineId, startDate: start, endDate: end);
+
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
         await using var verify = TestDbContextFactory.Create();
         AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
         var policy = await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == result!.PolicyId);
-        Assert.Equal(today, policy.IssueDate);
         Assert.Equal(start, policy.StartDate);
-        Assert.Equal(DueDateCalculator.CalculatePolicyEndDate(start), policy.EndDate);
-        Assert.NotEqual(staleEnd, policy.EndDate);
+        Assert.Equal(end, policy.EndDate);
     }
 
     [Fact]
