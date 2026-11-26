@@ -207,10 +207,11 @@ const CHIP_LABEL: Record<string, string> = {
   overdue: "معوق",
   cheque: "چک‌دار",
   promise: "قول پرداخت",
+  brokenPromise: "قول عملنشده",
   noContact: "بدون تماس",
 };
 
-const CHIP_ORDER = ["all", "overdue", "cheque", "promise", "noContact"];
+const CHIP_ORDER = ["all", "overdue", "cheque", "promise", "brokenPromise", "noContact"];
 
 /** How many worklist rows a page shows. The server caps the whole list at 300; this only splits
  * what it sent, so the pager never claims to reach rows it does not have. */

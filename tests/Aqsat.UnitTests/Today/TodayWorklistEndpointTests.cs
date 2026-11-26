@@ -43,7 +43,7 @@ public class TodayWorklistEndpointTests : IClassFixture<WebApplicationFactory<Pr
         var counts = await client.GetFromJsonAsync<InstallmentCountsDto>("/api/installments/counts");
         Assert.NotNull(counts);
         Assert.Equal(
-            new[] { "all", "overdue", "cheque", "promise", "noContact" },
+            new[] { "all", "overdue", "cheque", "promise", "brokenPromise", "noContact" },
             counts!.Filters.Select(f => f.Filter));
 
         // «همه» and the unfiltered total are the same question asked twice; if they ever disagree
@@ -132,6 +132,28 @@ public class TodayWorklistEndpointTests : IClassFixture<WebApplicationFactory<Pr
                 reported >= listed.Count,
                 $"chip «{chip}» reported {reported} but returned {listed.Count} rows");
         }
+    }
+
+    /// <summary>A promise whose date passed with the installment still unpaid drops out of
+    /// «قول پرداخت» and lands in «قول عملنشده» on its own — nothing has to flip a status.</summary>
+    [Fact]
+    public async Task A_promise_past_its_date_moves_to_the_broken_promise_chip()
+    {
+        var (client, _, lineId) = await SignInAsync();
+        var today = IranClock.Today();
+        var policy = await CreateScheduledPolicyAsync(client, lineId, "BRK", installments: 3);
+        var row = (await InstallmentsOfAsync(client, policy))[0];
+
+        var promise = await client.PostAsJsonAsync("/api/collection-contacts", new CreateCollectionContactRequest(
+            row.PolicyId, row.InstallmentId, "Call", "Promised",
+            DateTimeOffset.UtcNow, today.AddDays(-3), 400_000m));
+        promise.EnsureSuccessStatusCode();
+
+        var byBroken = await client.GetFromJsonAsync<List<InstallmentWorklistRowDto>>("/api/installments?filter=brokenPromise");
+        Assert.Contains(byBroken!, r => r.PolicyId == policy.PolicyId);
+
+        var byPromise = await client.GetFromJsonAsync<List<InstallmentWorklistRowDto>>("/api/installments?filter=promise");
+        Assert.DoesNotContain(byPromise!, r => r.PolicyId == policy.PolicyId);
     }
 
     [Fact]

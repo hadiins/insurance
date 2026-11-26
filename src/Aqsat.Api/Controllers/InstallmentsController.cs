@@ -42,7 +42,7 @@ public sealed class InstallmentsController(AppDbContext dbContext, IHolidayCheck
 
     /// <summary>The worklist's collection chips. «همه» is the unfiltered list; the rest each add one
     /// predicate. The names are the wire contract — the client sends them back verbatim.</summary>
-    private static readonly string[] WorklistFilters = ["all", "overdue", "cheque", "promise", "noContact"];
+    private static readonly string[] WorklistFilters = ["all", "overdue", "cheque", "promise", "brokenPromise", "noContact"];
 
     /// <summary>Backs اقساط معوق / تسویه‌های جزئی. Unlike /api/countdown, this has no date window —
     /// every unsettled installment past its deadline, or every partially-paid one, regardless of
@@ -461,6 +461,22 @@ public sealed class InstallmentsController(AppDbContext dbContext, IHolidayCheck
                 // rather than from a status column.
                 var policyIds = await dbContext.CollectionContacts.AsNoTracking()
                     .Where(c => c.Outcome == ContactOutcome.Promised && c.PromisedOn != null && c.PromisedOn >= today)
+                    .Where(c => !dbContext.CollectionContacts.Any(later =>
+                        later.PolicyId == c.PolicyId && later.OccurredAt > c.OccurredAt))
+                    .Select(c => c.PolicyId)
+                    .Distinct()
+                    .ToListAsync(ct);
+                return query.Where(i => policyIds.Contains(i.PolicyId));
+            }
+
+            case "brokenPromise":
+            {
+                // The other half of "promise": the latest contact was a promise whose date has passed
+                // while the installment is still unsettled (the base query only holds unsettled
+                // rows). This is how a broken promise returns to the queue on its own — derived from
+                // dates, never from a status column, exactly like the live-promise chip above.
+                var policyIds = await dbContext.CollectionContacts.AsNoTracking()
+                    .Where(c => c.Outcome == ContactOutcome.Promised && c.PromisedOn != null && c.PromisedOn < today)
                     .Where(c => !dbContext.CollectionContacts.Any(later =>
                         later.PolicyId == c.PolicyId && later.OccurredAt > c.OccurredAt))
                     .Select(c => c.PolicyId)
