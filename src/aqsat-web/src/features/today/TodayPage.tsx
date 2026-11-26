@@ -780,6 +780,15 @@ export function TodayPage() {
                             </span>
                           </button>
                         )}
+                        {r.customerMobile && (
+                          <a
+                            href={`sms:${r.customerMobile}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="rounded-(--r) border border-(--edge-2) px-2 py-1 text-[11.5px] text-(--ice-2) transition-colors hover:bg-(--btn-hov) hover:text-(--ice)"
+                          >
+                            پیامک
+                          </a>
+                        )}
                         <button
                           type="button"
                           onClick={(e) => {

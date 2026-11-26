@@ -551,8 +551,11 @@ public sealed class InstallmentsController(AppDbContext dbContext, IHolidayCheck
             .OrderBy(i => i.DueDate).ThenBy(i => i.SeqNo)
             .ToListAsync(ct);
 
+        // The daily collection queue order: overdue (past the settlement deadline) first, then what
+        // falls due today, then the rest by due date. Stable sort, so ties keep DueDate/SeqNo order.
         var classified = rows
             .Select(i => new ClassifiedRow(i, CountdownUrgencyClassifier.Classify(today, i.DueDate, i.SettlementDeadline)))
+            .OrderBy(c => c.Row.SettlementDeadline < today ? 0 : c.Row.DueDate == today ? 1 : 2)
             .ToList();
 
         if (!string.IsNullOrWhiteSpace(urgency)
