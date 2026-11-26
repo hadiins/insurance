@@ -1,4 +1,4 @@
-﻿using Aqsat.Application.ApiIr;
+using Aqsat.Application.ApiIr;
 using Aqsat.Application.Common;
 using Aqsat.Application.Concurrency;
 using Aqsat.Application.Platform;
@@ -133,6 +133,7 @@ public static class DependencyInjection
         services.AddScoped<Aqsat.Infrastructure.Stats.AgencyStatsService>();
         services.AddScoped<AgencyCommissionBackfillJob>();
         services.AddScoped<NationalIdHashBackfillJob>();
+        services.AddScoped<OneTimeBackfillRunner>();
         services.AddScoped<Monitoring.AlertEvaluationService>();
         services.AddScoped<Monitoring.MetricsSamplerJob>();
         services.AddScoped<Aqsat.Infrastructure.Payments.PaymentReversalService>();

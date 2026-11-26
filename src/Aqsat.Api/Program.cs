@@ -503,17 +503,26 @@ try
         // One-time (idempotent, re-runnable) backfill for AgencyCommissionEntry on policies issued
         // before stage 3/7 of the accounting buildout existed. Remove this enqueue the same way the
         // two above were removed, once confirmed successful in production.
+        // Each backfill now records completion (OneTimeBackfillRunner) and is skipped on later
+        // startups, instead of re-scanning its table on every boot.
         try
         {
-            Hangfire.BackgroundJob.Enqueue<Aqsat.Infrastructure.Jobs.AgencyCommissionBackfillJob>(
-                job => job.RunAsync(CancellationToken.None));
+            var storage = Hangfire.JobStorage.Current;
+            if (!Aqsat.Infrastructure.Jobs.OneTimeBackfillRunner.IsCompleted(storage, Aqsat.Infrastructure.Jobs.OneTimeBackfillRunner.AgencyCommission))
+            {
+                Hangfire.BackgroundJob.Enqueue<Aqsat.Infrastructure.Jobs.OneTimeBackfillRunner>(
+                    job => job.RunAgencyCommissionAsync(CancellationToken.None));
+            }
 
             // Recomputes every Customer.NationalIdHash under the new keyed (HMAC-SHA256) algorithm —
             // hashes stored before the switch were unkeyed SHA-256 and are the weak link this
             // hardening pass exists to remove. Re-running after success writes nothing; remove this
             // enqueue once a run has completed cleanly in production.
-            Hangfire.BackgroundJob.Enqueue<Aqsat.Infrastructure.Jobs.NationalIdHashBackfillJob>(
-                job => job.RunAsync(CancellationToken.None));
+            if (!Aqsat.Infrastructure.Jobs.OneTimeBackfillRunner.IsCompleted(storage, Aqsat.Infrastructure.Jobs.OneTimeBackfillRunner.NationalIdHash))
+            {
+                Hangfire.BackgroundJob.Enqueue<Aqsat.Infrastructure.Jobs.OneTimeBackfillRunner>(
+                    job => job.RunNationalIdHashAsync(CancellationToken.None));
+            }
         }
         catch (Exception ex)
         {
