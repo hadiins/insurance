@@ -1,4 +1,4 @@
-﻿using Aqsat.Application.Common;
+using Aqsat.Application.Common;
 using Aqsat.Application.Sms;
 using Aqsat.Domain;
 using Aqsat.Domain.Enums;
@@ -61,7 +61,7 @@ public sealed class RenewalWatchJob(AppDbContext dbContext, ISmsSender smsSender
         foreach (var watch in candidates)
         {
             var daysUntilExpiry = watch.CurrentExpiryDate.DayNumber - today.DayNumber;
-            if (daysUntilExpiry != watch.NotifyDaysBefore)
+            if (!IsReminderDay(daysUntilExpiry, watch.NotifyDaysBefore))
             {
                 continue;
             }
@@ -120,6 +120,16 @@ public sealed class RenewalWatchJob(AppDbContext dbContext, ISmsSender smsSender
             SentAt = DateTimeOffset.UtcNow,
         });
     }
+
+    /// <summary>The fixed reminder ladder (30, 15 and 7 days before expiry) on top of the watch's
+    /// own NotifyDaysBefore. Only the rungs at or below that lead time fire, so a watch set to
+    /// notify 10 days out still gets the 7-day nudge but never a 30-day one it was not set up for.
+    /// ReminderLog is keyed by OffsetDays, so each rung sends at most once.</summary>
+    public static readonly int[] ReminderLadderDays = [30, 15, 7];
+
+    public static bool IsReminderDay(int daysUntilExpiry, int notifyDaysBefore) =>
+        daysUntilExpiry == notifyDaysBefore
+        || (daysUntilExpiry < notifyDaysBefore && ReminderLadderDays.Contains(daysUntilExpiry));
 
     private async Task SaveIgnoringDuplicatesAsync(CancellationToken ct)
     {

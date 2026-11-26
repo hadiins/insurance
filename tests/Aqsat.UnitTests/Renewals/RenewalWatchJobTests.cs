@@ -16,6 +16,21 @@ namespace Aqsat.UnitTests.Renewals;
 /// </summary>
 public class RenewalWatchJobTests
 {
+    /// <summary>The 30/15/7-day ladder: only rungs at or below the watch's own lead time fire.</summary>
+    [Theory]
+    [InlineData(30, 30, true)]
+    [InlineData(15, 30, true)]
+    [InlineData(7, 30, true)]
+    [InlineData(20, 30, false)]
+    [InlineData(10, 10, true)]
+    [InlineData(7, 10, true)]
+    [InlineData(15, 10, false)]
+    [InlineData(30, 10, false)]
+    [InlineData(2, 2, true)]
+    [InlineData(7, 2, false)]
+    public void Reminder_days_follow_the_30_15_7_ladder_within_the_lead_time(int daysUntilExpiry, int notifyDaysBefore, bool expected) =>
+        Assert.Equal(expected, Aqsat.Infrastructure.Jobs.RenewalWatchJob.IsReminderDay(daysUntilExpiry, notifyDaysBefore));
+
     [Fact]
     public async Task Advancing_to_the_notify_offset_sends_exactly_one_reminder_each_to_customer_and_marketer_and_never_again()
     {
