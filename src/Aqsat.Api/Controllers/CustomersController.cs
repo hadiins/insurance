@@ -586,6 +586,56 @@ public sealed class CustomersController(
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             $"statement-{IranClock.Today():yyyyMMdd}.xlsx");
     }
+
+    /// <summary>The same ledger as <see cref="StatementExport"/>, as a self-contained RTL HTML page
+    /// laid out for A4 printing (the browser's print dialog opens on load). Same rows, same running
+    /// balance — only the presentation differs.</summary>
+    [HttpGet("{id:guid}/statement/print")]
+    public async Task<IActionResult> StatementPrint(Guid id, CancellationToken ct)
+    {
+        var result = await File(id, ct);
+        if (result.Result is NotFoundResult) return NotFound();
+        if (result.Result is not OkObjectResult { Value: CustomerFileDto dto }) return StatusCode(StatusCodes.Status500InternalServerError);
+
+        var pc = new System.Globalization.PersianCalendar();
+        string J(DateOnly d)
+        {
+            var dt = d.ToDateTime(TimeOnly.MinValue);
+            return $"{pc.GetYear(dt):0000}/{pc.GetMonth(dt):00}/{pc.GetDayOfMonth(dt):00}";
+        }
+        static string H(string? s) => System.Net.WebUtility.HtmlEncode(s ?? "");
+        static string N(decimal v) => v.ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture);
+
+        var lines = (dto.Installments ?? [])
+            .Select(i => (Date: i.DueDate, Kind: 0, Desc: $"قسط {i.SeqNo} — بیمهنامه {i.PolicyNumber} ({i.InsuranceLineNameFa})", Debit: i.Amount, Credit: 0m))
+            .Concat(dto.Payments.Select(p => (Date: p.PaidOn, Kind: 1,
+                Desc: $"پرداخت ({p.Method}){(string.IsNullOrWhiteSpace(p.ReferenceNo) ? "" : " — مرجع " + p.ReferenceNo)}", Debit: 0m, Credit: p.Amount)))
+            .OrderBy(l => l.Date).ThenBy(l => l.Kind)
+            .ToList();
+
+        var sb = new System.Text.StringBuilder();
+        sb.Append("<!doctype html><html lang=\"fa\" dir=\"rtl\"><head><meta charset=\"utf-8\">");
+        sb.Append($"<title>صورتحساب {H(dto.FullName)}</title><style>");
+        sb.Append("@page{size:A4;margin:14mm}body{font-family:Vazirmatn,Tahoma,sans-serif;font-size:12px;color:#111;margin:0}");
+        sb.Append("h1{font-size:18px;margin:0 0 4px}.meta{color:#555;margin-bottom:12px}");
+        sb.Append("table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:5px 7px;text-align:right}");
+        sb.Append("th{background:#eee}td.n{font-variant-numeric:tabular-nums;white-space:nowrap}tfoot td{font-weight:bold;background:#f6f6f6}");
+        sb.Append("thead{display:table-header-group}tr{break-inside:avoid}</style></head><body>");
+        sb.Append($"<h1>صورتحساب {H(dto.FullName)}</h1><div class=\"meta\">تاریخ تهیه: {J(IranClock.Today())}</div>");
+        sb.Append("<table><thead><tr><th>تاریخ</th><th>شرح</th><th>بدهکار (قسط)</th><th>بستانکار (پرداخت)</th><th>مانده</th></tr></thead><tbody>");
+        decimal running = 0;
+        foreach (var l in lines)
+        {
+            running += l.Debit - l.Credit;
+            sb.Append($"<tr><td class=\"n\">{J(l.Date)}</td><td>{H(l.Desc)}</td><td class=\"n\">{(l.Debit != 0 ? N(l.Debit) : "")}</td>")
+              .Append($"<td class=\"n\">{(l.Credit != 0 ? N(l.Credit) : "")}</td><td class=\"n\">{N(running)}</td></tr>");
+        }
+        sb.Append($"</tbody><tfoot><tr><td></td><td>جمع</td><td class=\"n\">{N(lines.Sum(l => l.Debit))}</td>")
+          .Append($"<td class=\"n\">{N(lines.Sum(l => l.Credit))}</td><td class=\"n\">{N(running)}</td></tr></tfoot></table>");
+        sb.Append("<script>window.addEventListener('load',function(){window.print();});</script></body></html>");
+
+        return Content(sb.ToString(), "text/html; charset=utf-8");
+    }
     [HttpGet("{id:guid}/file")]
     public async Task<ActionResult<CustomerFileDto>> File(Guid id, CancellationToken ct)
     {

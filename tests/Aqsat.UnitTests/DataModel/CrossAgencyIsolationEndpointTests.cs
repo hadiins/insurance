@@ -44,6 +44,15 @@ public class CrossAgencyIsolationEndpointTests : IClassFixture<WebApplicationFac
 
         var foreign = await clientB.GetAsync($"/api/customers/{customerId}/statement/export");
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+
+        // The printable statement goes through the same File() scoping.
+        var ownPrint = await clientA.GetAsync($"/api/customers/{customerId}/statement/print");
+        ownPrint.EnsureSuccessStatusCode();
+        Assert.Equal("text/html", ownPrint.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("صورتحساب", await ownPrint.Content.ReadAsStringAsync());
+
+        var foreignPrint = await clientB.GetAsync($"/api/customers/{customerId}/statement/print");
+        Assert.Equal(HttpStatusCode.NotFound, foreignPrint.StatusCode);
     }
 
     [Fact]

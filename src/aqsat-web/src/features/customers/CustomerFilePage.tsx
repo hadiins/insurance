@@ -132,6 +132,27 @@ export function CustomerFilePage() {
     link.click();
     URL.revokeObjectURL(url);
   }
+
+  /** Printable statement: the API renders an A4 RTL page that opens the print dialog itself. It is
+   * fetched with the auth headers (a plain link would carry none) and shown from a blob URL. */
+  async function printStatement(customerId: string) {
+    const printWindow = window.open("", "_blank");
+    const headers = new Headers();
+    const token = getToken();
+    const orgId = getActiveOrgId();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (orgId) headers.set("X-Organization-Id", orgId);
+    const response = await fetch(`/api/customers/${customerId}/statement/print`, { headers });
+    if (!response.ok) {
+      printWindow?.close();
+      setError("دریافت صورتحساب قابل چاپ ناموفق بود.");
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([await response.text()], { type: "text/html;charset=utf-8" }));
+    if (printWindow) printWindow.location.href = url;
+    else window.open(url, "_blank");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
   const [section, setSection] = useState<"policies" | "installments" | "payments" | "collateral" | "risk" | "portal" | "timeline">("policies");
 
   const [invitations, setInvitations] = useState<PortalInvitationDto[] | null>(null);
@@ -283,6 +304,13 @@ export function CustomerFilePage() {
               className="rounded-(--r) border border-(--edge-2) px-2.5 py-1 text-[11.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--hov)"
             >
               صورتحساب (Excel)
+            </button>
+            <button
+              type="button"
+              onClick={() => printStatement(file.customerId)}
+              className="rounded-(--r) border border-(--edge-2) px-2.5 py-1 text-[11.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--hov)"
+            >
+              چاپ صورتحساب
             </button>
             <span>
               {file.mobile ? fa(file.mobile) : "بدون شمارهٔ همراه"}
