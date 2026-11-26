@@ -11,6 +11,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
 import { INPUT_INLINE_SM } from "../../components/form";
 import { AlarmIcon } from "@phosphor-icons/react";
+import { useTabsStore } from "../../app/store/tabsStore";
 
 interface InsuranceLineDto {
   id: string;
@@ -55,6 +56,19 @@ export function RenewalWatchesPage() {
   const [error, setError] = useState<string | null>(null);
   const [convertingId, setConvertingId] = useState<string | null>(null);
   const [convertPolicyId, setConvertPolicyId] = useState("");
+  const openTab = useTabsStore((s) => s.openTab);
+
+  /** One-click renewal: opens the issuance wizard pre-set to this watch's insurance line. Saving the
+   * new policy there closes the watch against it, so no policy id has to be typed by hand. */
+  function issueRenewal(w: RenewalWatchDto) {
+    openTab({
+      navType: "policy-new",
+      page: "new-policy",
+      kind: "multi-create",
+      title: `تمدید — ${w.customerFullName ?? w.prospectName ?? w.insuranceLineNameFa}`,
+      payload: { renewalWatchId: w.id, insuranceLineId: w.insuranceLineId, nationalId: null },
+    });
+  }
 
   const [prospectForm, setProspectForm] = useDraftState("prospect-form", {
     prospectName: "",
@@ -298,6 +312,14 @@ export function RenewalWatchesPage() {
                           </button>
                         </>
                       ) : (
+                        <>
+                        <button
+                          type="button"
+                          onClick={() => issueRenewal(w)}
+                          className="rounded-(--r) border border-(--mint) bg-(--mint) px-2.5 py-1 text-[11.5px] font-semibold text-(--on-mint)"
+                        >
+                          صدور تمدید
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
@@ -308,6 +330,7 @@ export function RenewalWatchesPage() {
                         >
                           تمدید شد
                         </button>
+                        </>
                       )}
                       <button
                         type="button"

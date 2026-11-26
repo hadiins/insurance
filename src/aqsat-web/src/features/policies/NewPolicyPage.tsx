@@ -339,8 +339,18 @@ export function NewPolicyPage() {
   const [draft, setDraft, clearDraft] = useDraftState<WizardDraft | null>("wizard", null);
   const [draftRestored, setDraftRestored] = useState(false);
 
+  // One-click renewal: the renewals page opens this tab with the watch's line and customer, so the
+  // wizard starts pre-filled and, once the new policy is saved, the watch is closed against it.
+  const renewal = useTabsStore((s) => s.tabs.find((t) => t.key === tabKey))?.payload as
+    | { renewalWatchId?: string; insuranceLineId?: string; nationalId?: string | null }
+    | undefined;
+
   useEffect(() => {
-    if (draft === null || draft.step > 2) {
+    if (renewal?.renewalWatchId) {
+      clearDraft();
+      if (renewal.insuranceLineId) setForm((f) => ({ ...f, insuranceLineId: renewal.insuranceLineId! }));
+      if (renewal.nationalId) setNationalIdInput(renewal.nationalId);
+    } else if (draft === null || draft.step > 2) {
       clearDraft();
     } else {
       setForm(draft.form);
@@ -781,11 +791,18 @@ export function NewPolicyPage() {
         customerGuarantorName: form.guarantorName.trim() || null,
         customerGuarantorMobile: form.guarantorMobile.trim() || null,
         previousInsurer: null,
-        isRenewal: false,
+        isRenewal: Boolean(renewal?.renewalWatchId),
         paymentType,
         insurerName: form.insurerName.trim() || null,
       });
       setCreated(createdResult);
+      if (renewal?.renewalWatchId) {
+        // Close the renewal watch against the policy just issued. The policy already exists, so a
+        // failure here must not block the wizard — the watch can still be closed by hand.
+        api
+          .post(`/renewal-watches/${renewal.renewalWatchId}/convert`, { policyId: createdResult.policyId })
+          .catch(() => setError("بیمهنامه ثبت شد، ولی پیگیری تمدید بسته نشد. آن را از صفحهی تمدیدها ببندید."));
+      }
       setStep(paymentType === "cash" ? 5 : 3);
       setDirty(tabKey, true); // the wizard is still mid-flight (schedule + receipt pending)
     } catch (err) {
