@@ -18,12 +18,17 @@ public sealed class VehiclePlateBackfillJob(AppDbContext dbContext)
 {
     private const int BatchSize = 500;
 
-    public async Task RunAsync(CancellationToken ct = default)
+    /// <param name="onlyAgencyIds">Optional scope: when null (production), every agency is
+    /// processed; otherwise only these agencies (still filtered to Level == Agency).</param>
+    public async Task RunAsync(IReadOnlyCollection<Guid>? onlyAgencyIds = null, CancellationToken ct = default)
     {
-        var agencyIds = await dbContext.Organizations.AsNoTracking()
-            .Where(o => o.Level == OrganizationLevel.Agency)
-            .Select(o => o.Id)
-            .ToListAsync(ct);
+        var agencyQuery = dbContext.Organizations.AsNoTracking()
+            .Where(o => o.Level == OrganizationLevel.Agency);
+        if (onlyAgencyIds is not null)
+        {
+            agencyQuery = agencyQuery.Where(o => onlyAgencyIds.Contains(o.Id));
+        }
+        var agencyIds = await agencyQuery.Select(o => o.Id).ToListAsync(ct);
 
         foreach (var agencyId in agencyIds)
         {

@@ -26,7 +26,8 @@ public class VehiclePlateBackfillJobTests
 
         var job = new VehiclePlateBackfillJob(context);
 
-        await job.RunAsync().WaitAsync(TimeSpan.FromSeconds(90));
+        // Scoped to this test's agency — the shared test DB accumulates agencies from every other test.
+        await job.RunAsync(new[] { agencyA.AgencyId }).WaitAsync(TimeSpan.FromSeconds(90));
 
         AgencyContext.Current = agencyA.AgencyId;
         var reloadedWellFormed = await context.Vehicles.AsNoTracking().FirstAsync(v => v.Id == wellFormed.Id);
