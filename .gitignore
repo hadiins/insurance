@@ -67,3 +67,5 @@ publish-*/
 .claude-flow/swarm/
 .claude-flow/policy/state.json
 src/aqsat-web/*.zip
+.claude-flow/harness-active-policy.json
+.claude-flow/security/audit-status.json
