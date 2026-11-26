@@ -136,7 +136,37 @@ public class CustomerCompletionEndpointTests : IClassFixture<WebApplicationFacto
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    private async Task<(HttpClient Client, Guid CustomerId)> SeedIncompleteCustomerAsync()
+    /// <summary>Production incident 2026-11-22: a ForeignPassportOnly customer with every other
+    /// field filled stayed in the completion queue forever, because an Iranian postal code is the
+    /// one thing such a customer never has. Iranian customers keep requiring it.</summary>
+    [Theory]
+    [InlineData(Aqsat.Domain.Enums.CustomerKind.ForeignPassportOnly, true)]
+    [InlineData(Aqsat.Domain.Enums.CustomerKind.Iranian, false)]
+    public async Task Postal_code_is_required_except_for_foreign_passport_only_customers(
+        Aqsat.Domain.Enums.CustomerKind kind, bool expectedComplete)
+    {
+        var (client, customerId) = await SeedIncompleteCustomerAsync(c =>
+        {
+            c.Kind = kind;
+            c.FirstName = "نام";
+            c.LastName = "خانوادگی";
+            c.Mobile = "09123456789";
+            c.Address = "تهران، خیابان ولیعصر";
+            if (kind == Aqsat.Domain.Enums.CustomerKind.Iranian) c.NationalId = "0072345454";
+            else c.PassportNumber = $"P{Guid.NewGuid():N}"[..9];
+        });
+
+        await using var verify = TestDbContextFactory.Create();
+        // The seed helper's AgencyContext assignment doesn't flow back out of its async frame (RLS).
+        AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
+        var stored = await verify.Customers.AsNoTracking().SingleAsync(c => c.Id == customerId);
+        Assert.Equal(expectedComplete, stored.IsProfileComplete);
+
+        var byPostalFilter = await client.GetFromJsonAsync<List<CustomerIncompleteRowDto>>("/api/customers/incomplete?filter=no-postal-code");
+        Assert.Equal(!expectedComplete, byPostalFilter!.Any(r => r.Id == customerId));
+    }
+
+    private async Task<(HttpClient Client, Guid CustomerId)> SeedIncompleteCustomerAsync(Action<Customer>? configure = null)
     {
         await using var seedContext = TestDbContextFactory.Create();
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
@@ -148,6 +178,7 @@ public class CustomerCompletionEndpointTests : IClassFixture<WebApplicationFacto
             ExternalCode = $"EXT-{Guid.NewGuid():N}"[..12],
             FullName = "مشتری ناقص",
         };
+        configure?.Invoke(customer);
         seedContext.Customers.Add(customer);
         await seedContext.SaveChangesAsync();
 

@@ -42,9 +42,17 @@ public sealed class CustomerConfiguration : AqsatEntityConfiguration<Customer>
                 // Owner decision 2026-09-21 — a passport is a first-class identity: a customer
                 // whose identifier is a passport is COMPLETE once the other fields exist, not
                 // "incomplete forever" (COALESCE keeps Iranian rows' meaning byte-identical).
+                // Production incident 2026-11-22 — a ForeignPassportOnly profile showed complete on
+                // the customer file while the completion queue kept listing it: the one requirement
+                // such a row can never satisfy is the Iranian 10-digit postal code (اتباع بدون کد ملی
+                // معمولاً کد پستی ایرانی ندارد، and the file page never even displays it). Kind 3
+                // (ForeignPassportOnly) therefore no longer requires a postal code; Iranian and
+                // ForeignResident rows keep the original requirements byte-identical, and the
+                // identifier stays COALESCE either way (CompleteProfile accepts an Iranian ID on a
+                // ForeignPassportOnly row — the resident later obtained a regular one).
                 "CASE WHEN COALESCE([NationalId], [PassportNumber]) IS NOT NULL AND [Mobile] IS NOT NULL " +
-                "AND [Address] IS NOT NULL AND [PostalCode] IS NOT NULL " +
-                "AND [FirstName] IS NOT NULL AND [LastName] IS NOT NULL " +
+                "AND [Address] IS NOT NULL AND [FirstName] IS NOT NULL AND [LastName] IS NOT NULL " +
+                "AND ([Kind] = 3 OR [PostalCode] IS NOT NULL) " +
                 "THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END",
                 stored: true);
 

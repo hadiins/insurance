@@ -177,7 +177,8 @@ public sealed class CustomersController(
                 // 2026-09-21): a passport-only customer missing their passport still needs this count.
                 WithoutNationalId = g.Count(c => c.NationalId == null && c.PassportNumber == null),
                 WithoutAddress = g.Count(c => c.Address == null),
-                WithoutPostalCode = g.Count(c => c.PostalCode == null),
+                // ForeignPassportOnly rows never need a postal code (see CustomerConfiguration) — counting them here would list a field the queue can never clear.
+                WithoutPostalCode = g.Count(c => c.PostalCode == null && c.Kind != CustomerKind.ForeignPassportOnly),
                 WithoutName = g.Count(c => c.FirstName == null || c.LastName == null),
             })
             .FirstOrDefaultAsync(ct)
@@ -201,7 +202,7 @@ public sealed class CustomersController(
             "no-mobile" => query.Where(c => c.Mobile == null),
             "no-national-id" => query.Where(c => c.NationalId == null && c.PassportNumber == null),
             "no-address" => query.Where(c => c.Address == null),
-            "no-postal-code" => query.Where(c => c.PostalCode == null),
+            "no-postal-code" => query.Where(c => c.PostalCode == null && c.Kind != CustomerKind.ForeignPassportOnly),
             "no-name" => query.Where(c => c.FirstName == null || c.LastName == null),
             _ => query,
         };

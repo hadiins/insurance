@@ -1266,7 +1266,7 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<bool>("IsProfileComplete")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("bit")
-                        .HasComputedColumnSql("CASE WHEN COALESCE([NationalId], [PassportNumber]) IS NOT NULL AND [Mobile] IS NOT NULL AND [Address] IS NOT NULL AND [PostalCode] IS NOT NULL AND [FirstName] IS NOT NULL AND [LastName] IS NOT NULL THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END", true);
+                        .HasComputedColumnSql("CASE WHEN COALESCE([NationalId], [PassportNumber]) IS NOT NULL AND [Mobile] IS NOT NULL AND [Address] IS NOT NULL AND [FirstName] IS NOT NULL AND [LastName] IS NOT NULL AND ([Kind] = 3 OR [PostalCode] IS NOT NULL) THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END", true);
 
                     b.Property<byte>("Kind")
                         .ValueGeneratedOnAdd()
