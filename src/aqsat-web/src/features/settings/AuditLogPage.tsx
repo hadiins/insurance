@@ -97,6 +97,26 @@ export function AuditLogPage() {
     URL.revokeObjectURL(url);
   }
 
+  async function exportAgencyData() {
+    const headers = new Headers();
+    const token = getToken();
+    const orgId = getActiveOrgId();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (orgId) headers.set("X-Organization-Id", orgId);
+    const response = await fetch("/api/settings/data-export", { headers });
+    if (!response.ok) {
+      setError("خروجی کامل دادهها ناموفق بود.");
+      return;
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "agency-export.zip";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   const filtered = Boolean(search.trim() || user || entityType || from || to);
 
   return (
@@ -131,6 +151,14 @@ export function AuditLogPage() {
           className="rounded-(--r) border border-(--edge-2) px-3 py-2 text-[12.5px] text-(--ice)"
         >
           خروجی اکسل
+        </button>
+        <button
+          type="button"
+          onClick={exportAgencyData}
+          title="همهٔ دادههای این نمایندگی در یک فایل فشرده (JSON)، برای پشتیبان یا انتقال"
+          className="rounded-(--r) border border-(--edge-2) px-3 py-2 text-[12.5px] text-(--ice)"
+        >
+          پشتیبان کامل دادهها
         </button>
       </div>
 
