@@ -142,20 +142,46 @@ public sealed class InsurerRemittancesController(AppDbContext dbContext, ICurren
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<InsurerRemittanceDto>>> List(CancellationToken ct)
     {
-        var remittances = await dbContext.InsurerRemittances
-            .AsNoTracking()
-            .Include(r => r.CashBox)
-            .Include(r => r.BankAccount)
-            .Include(r => r.Lines).ThenInclude(l => l.Policy)
-            .Include(r => r.Lines).ThenInclude(l => l.Installment)
+        // No Includes: the five-way join (lines, policies, installments, boxes, accounts) under
+        // ORDER BY made SQL Server request a sort memory grant the low-memory host's ~9 MB grant
+        // pool can't serve (RESOURCE_SEMAPHORE until the 90s timeout). Each table is read on its own.
+        var remittances = await dbContext.InsurerRemittances.AsNoTracking()
             .OrderByDescending(r => r.Date)
             .ToListAsync(ct);
+        var remittanceIds = remittances.Select(r => r.Id).ToList();
 
+        var lines = remittanceIds.Count == 0 ? []
+            : await dbContext.InsurerRemittanceLines.AsNoTracking()
+                .Where(l => remittanceIds.Contains(l.InsurerRemittanceId))
+                .Select(l => new { l.InsurerRemittanceId, l.PolicyId, l.InstallmentId, l.Amount })
+                .ToListAsync(ct);
+
+        var policyIds = lines.Select(l => l.PolicyId).Distinct().ToList();
+        var policyNumbers = policyIds.Count == 0 ? new()
+            : await dbContext.Policies.AsNoTracking().Where(p => policyIds.Contains(p.Id))
+                .ToDictionaryAsync(p => p.Id, p => p.PolicyNumber, ct);
+        var installmentIds = lines.Where(l => l.InstallmentId != null).Select(l => l.InstallmentId!.Value).Distinct().ToList();
+        var seqNos = installmentIds.Count == 0 ? new()
+            : await dbContext.Installments.AsNoTracking().Where(i => installmentIds.Contains(i.Id))
+                .ToDictionaryAsync(i => i.Id, i => i.SeqNo, ct);
+        var boxIds = remittances.Where(r => r.CashBoxId != null).Select(r => r.CashBoxId!.Value).Distinct().ToList();
+        var boxes = boxIds.Count == 0 ? new()
+            : await dbContext.CashBoxes.AsNoTracking().Where(b => boxIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.Name, ct);
+        var accountIds = remittances.Where(r => r.BankAccountId != null).Select(r => r.BankAccountId!.Value).Distinct().ToList();
+        var accounts = accountIds.Count == 0 ? new()
+            : await dbContext.BankAccounts.AsNoTracking().Where(a => accountIds.Contains(a.Id))
+                .ToDictionaryAsync(a => a.Id, a => $"{a.BankName} — {a.AccountNumber}", ct);
+
+        var linesByRemittance = lines.ToLookup(l => l.InsurerRemittanceId);
         var result = remittances.Select(r => new InsurerRemittanceDto(
-            r.Id, r.Date, r.Amount, r.MethodType.ToString(), r.CashBox?.Name,
-            r.BankAccount is null ? null : $"{r.BankAccount.BankName} — {r.BankAccount.AccountNumber}",
+            r.Id, r.Date, r.Amount, r.MethodType.ToString(),
+            r.CashBoxId is { } bid ? boxes.GetValueOrDefault(bid) : null,
+            r.BankAccountId is { } aid ? accounts.GetValueOrDefault(aid) : null,
             r.ReferenceNo,
-            r.Lines.Select(l => new InsurerRemittanceLineDto(l.PolicyId, l.Policy.PolicyNumber, l.Installment?.SeqNo, l.Amount)).ToList()));
+            linesByRemittance[r.Id].Select(l => new InsurerRemittanceLineDto(
+                l.PolicyId, policyNumbers.GetValueOrDefault(l.PolicyId, ""),
+                l.InstallmentId is { } iid && seqNos.TryGetValue(iid, out var seq) ? seq : null,
+                l.Amount)).ToList()));
 
         return Ok(result.ToList());
     }

@@ -49,7 +49,9 @@ public sealed class ChequesController(AppDbContext dbContext, ICurrentUserContex
                 || (c.DueDate != null && c.DueDate >= today && c.DueDate <= horizon
                     && c.Status != CollateralStatus.Cleared && c.Status != CollateralStatus.Bounced
                     && c.Status != CollateralStatus.Returned))
-            .OrderBy(c => c.DueDate)
+            // No ORDER BY in SQL: both sources are merged and sorted in memory below, and a sort
+            // over this join asked for a memory grant the low-memory host couldn't serve
+            // (RESOURCE_SEMAPHORE until the 90s timeout).
             .Select(c => new UnifiedChequeRowDto(
                 "Collateral", c.Id, c.PolicyId, c.Policy.PolicyNumber, c.Policy.Customer.FullName,
                 c.ChequeSerial, c.SayadId, c.BankName ?? "", c.Amount, c.DueDate, c.Status.ToString(), null, null))
@@ -69,7 +71,6 @@ public sealed class ChequesController(AppDbContext dbContext, ICurrentUserContex
                 || (c.DueDate >= today && c.DueDate <= horizon
                     && c.Status != CollateralStatus.Cleared && c.Status != CollateralStatus.Bounced
                     && c.Status != CollateralStatus.Returned))
-            .OrderBy(c => c.DueDate)
             .Select(c => new UnifiedChequeRowDto(
                 "Payment", c.Id, c.PolicyId, c.Policy.PolicyNumber, c.Payment.Customer.FullName,
                 c.ChequeNumber, null, c.BankName, c.Payment.Amount, c.DueDate, c.Status.ToString(),
