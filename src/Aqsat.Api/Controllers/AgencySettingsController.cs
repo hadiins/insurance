@@ -59,7 +59,8 @@ public sealed class AgencySettingsController(
             organization.AgencyCode, organization.AgencyCode is not null && hasAnyPolicy,
             settings?.InstallmentContractText,
             settings?.DangerZoneManagerMobile,
-            settings?.MonthlyCollectionGoal));
+            settings?.MonthlyCollectionGoal,
+            settings?.InsurerRemittanceDays ?? defaults.InsurerRemittanceDays));
     }
 
     /// <summary>docs/TASK-24-POLICY-NUMBER.md §4.3 — "پس از اولین بیمه‌نامه قابل تغییر نیست...
@@ -148,6 +149,14 @@ public sealed class AgencySettingsController(
         settings.ServiceFeeMode = serviceFeeMode;
         settings.DefaultWriteOffDays = request.DefaultWriteOffDays;
         settings.RenewalAutoWatchLeadDays = request.RenewalAutoWatchLeadDays;
+        if (request.InsurerRemittanceDays is { } remitDays)
+        {
+            if (remitDays is < 1 or > 365)
+            {
+                return ValidationProblem("مهلت واریز به بیمهگر باید بین ۱ تا ۳۶۵ روز باشد.");
+            }
+            settings.InsurerRemittanceDays = remitDays;
+        }
 
         // Zero and null both mean "no goal". Normalised to null so the stored value is
         // unambiguous and the dashboard has one thing to test (TodayMath treats "not > 0" as

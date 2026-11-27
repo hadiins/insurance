@@ -26,6 +26,7 @@ interface AgencySettingsDto {
   installmentContractText: string | null;
   dangerZoneManagerMobile: string | null;
   monthlyCollectionGoal: number | null;
+  insurerRemittanceDays: number;
 }
 
 export function AgencySettingsPage() {
@@ -89,6 +90,7 @@ export function AgencySettingsPage() {
         ...(contractTouched ? { installmentContractText: form.installmentContractText ?? "" } : {}),
         dangerZoneManagerMobile: form.dangerZoneManagerMobile ?? "",
         monthlyCollectionGoal: form.monthlyCollectionGoal,
+        insurerRemittanceDays: Number(form.insurerRemittanceDays),
       });
       setForm(updated);
       setContractTouched(false);
@@ -194,6 +196,13 @@ export function AgencySettingsPage() {
             <input
               value={form.settlementDeadlineDays}
               onChange={(e) => update("settlementDeadlineDays", Number(e.target.value) as never)}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="مهلت واریز به بیمهگر (روز)">
+            <input
+              value={form.insurerRemittanceDays}
+              onChange={(e) => update("insurerRemittanceDays", Number(e.target.value) as never)}
               className={inputClass}
             />
           </Field>
