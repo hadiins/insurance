@@ -25,13 +25,22 @@ public sealed class AuditLogController(AppDbContext dbContext) : ControllerBase
         [FromQuery] string? search, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
         [FromQuery] string? user, [FromQuery] string? entityType, CancellationToken ct)
     {
-        var rows = await Filter(search, from, to, user, entityType)
+        // Two steps: the sort reads only (Id, OccurredAt), so SQL Server doesn't request a sort
+        // memory grant sized for the wide Description column — on the low-memory host that grant
+        // waited in RESOURCE_SEMAPHORE until the 90s timeout (500). Full rows are then fetched by id.
+        var ids = await Filter(search, from, to, user, entityType)
             .OrderByDescending(a => a.OccurredAt)
             .Take(200)
-            .Select(a => new AuditLogRowDto(a.Id, a.UserDisplayName, a.EntityType, a.Action.ToString(), a.Description, a.OccurredAt))
+            .Select(a => a.Id)
             .ToListAsync(ct);
 
-        return Ok(rows);
+        var rows = ids.Count == 0 ? []
+            : await dbContext.AuditEntries.AsNoTracking()
+                .Where(a => ids.Contains(a.Id))
+                .Select(a => new AuditLogRowDto(a.Id, a.UserDisplayName, a.EntityType, a.Action.ToString(), a.Description, a.OccurredAt))
+                .ToListAsync(ct);
+
+        return Ok(rows.OrderByDescending(r => r.OccurredAt).ToList());
     }
 
     /// <summary>Distinct users and entity types, for the filter dropdowns.</summary>
