@@ -160,6 +160,43 @@ public sealed class CashFlowController(AppDbContext dbContext, ICurrentUserConte
             ordered.Sum(r => r.AmountIn ?? 0), ordered.Sum(r => r.AmountOut ?? 0), ordered));
     }
 
+    /// <summary>«پیشبینی جریان نقدی» — expected inflows over the next `days` (30–90): open installment
+    /// balances and held cheques by due date, weekly buckets. Collected-but-unremitted insurer money is
+    /// an outflow already owed, so it is reported once as the current payable, not spread over weeks.</summary>
+    [HttpGet("forecast")]
+    public async Task<ActionResult<CashFlowForecastDto>> Forecast([FromQuery] int days = 30, CancellationToken ct = default)
+    {
+        days = Math.Clamp(days, 7, 90);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var end = today.AddDays(days);
+
+        var installments = await dbContext.Installments.AsNoTracking()
+            .Where(i => i.Status != Domain.Enums.InstallmentStatus.Settled && i.DueDate <= end && i.Amount > i.PaidAmount)
+            .Select(i => new { i.DueDate, Open = i.Amount - i.PaidAmount })
+            .ToListAsync(ct);
+        var cheques = await dbContext.PaymentCheques.AsNoTracking()
+            .Where(c => c.Status == Domain.Enums.CollateralStatus.Held && c.DueDate <= end)
+            .Select(c => new { c.DueDate, c.Payment.Amount })
+            .ToListAsync(ct);
+
+        var overdue = installments.Where(i => i.DueDate < today).Sum(i => i.Open);
+        var buckets = new List<CashFlowForecastBucketDto>();
+        for (var start = today; start <= end; start = start.AddDays(7))
+        {
+            var stop = start.AddDays(6) < end ? start.AddDays(6) : end;
+            buckets.Add(new CashFlowForecastBucketDto(start, stop,
+                installments.Where(i => i.DueDate >= start && i.DueDate <= stop).Sum(i => i.Open),
+                cheques.Where(c => c.DueDate >= start && c.DueDate <= stop).Sum(c => c.Amount)));
+        }
+
+        var settledUnremitted = await dbContext.Installments.AsNoTracking()
+            .Where(i => i.Status == Domain.Enums.InstallmentStatus.Settled)
+            .Where(i => !dbContext.InsurerRemittanceLines.Any(l => l.InstallmentId == i.Id))
+            .SumAsync(i => (decimal?)i.Amount, ct) ?? 0m;
+
+        return Ok(new CashFlowForecastDto(today, end, overdue, settledUnremitted, buckets));
+    }
+
     [HttpPost("transfers")]
     [Authorize(Policy = Permissions.PaymentWrite)]
     public async Task<ActionResult<FundTransferDto>> Transfer(CreateFundTransferRequest request, CancellationToken ct)

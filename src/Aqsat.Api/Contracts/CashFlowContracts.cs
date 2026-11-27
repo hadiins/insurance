@@ -11,6 +11,13 @@ public sealed record FundBalanceDto(
 
 public sealed record CashFlowBalancesDto(IReadOnlyList<FundBalanceDto> CashBoxes, IReadOnlyList<FundBalanceDto> BankAccounts);
 
+/// <summary>One week of the cash-flow forecast: open installment balances and held cheques due in it.</summary>
+public sealed record CashFlowForecastBucketDto(DateOnly From, DateOnly To, decimal InstallmentsDue, decimal ChequesDue);
+
+/// <summary>«پیشبینی جریان نقدی» — overdue open balance, current insurer payable, and weekly expected inflows.</summary>
+public sealed record CashFlowForecastDto(
+    DateOnly From, DateOnly To, decimal OverdueOpen, decimal InsurerPayable, IReadOnlyList<CashFlowForecastBucketDto> Weeks);
+
 /// <summary>Exactly one "from" side and one "to" side must be set — cash box or bank account for
 /// each, but never both of a side and never neither.</summary>
 public sealed record CreateFundTransferRequest(

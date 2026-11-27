@@ -6,6 +6,7 @@ import { JalaliDateField } from "../../components/JalaliDateField";
 import { EmptyState } from "../../components/EmptyState";
 import { Td, Th, Tr } from "../../components/Table";
 import { ArrowsClockwiseIcon, BankIcon } from "@phosphor-icons/react";
+import { CashFlowForecast } from "./CashFlowForecast";
 
 interface FundBalanceDto {
   id: string;
@@ -151,6 +152,8 @@ export function CashFlowPage() {
           {error}
         </div>
       )}
+
+      <CashFlowForecast />
 
       {balances !== null && allFunds.length === 0 ? (
         <div className="mb-4.5">
