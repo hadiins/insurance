@@ -1,4 +1,4 @@
-﻿using Aqsat.Application.Common;
+using Aqsat.Application.Common;
 using Aqsat.Domain;
 using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Persistence;
@@ -331,6 +331,11 @@ public sealed class RiskQueryService(AppDbContext dbContext, TimeProvider timePr
             query = query.Where(r => r.Status != ManualReviewStatus.Approved && r.Status != ManualReviewStatus.Rejected);
         }
 
+        // No joins in the sorted query: joining RiskAssessments (TriggeredRulesJson is nvarchar(max))
+        // and Users under ORDER BY + TOP made SQL Server ask for a sort memory grant the low-memory
+        // host's grant pool can't serve, so the request sat in RESOURCE_SEMAPHORE until the 90s
+        // command timeout (500) — same failure mode CashFlowController.Movements documents. The
+        // page of reviews is read alone, then its assessments and assignees are fetched by id.
         var reviews = await query
             .OrderByDescending(r => r.CreatedAt)
             .Take(200)
@@ -338,23 +343,40 @@ public sealed class RiskQueryService(AppDbContext dbContext, TimeProvider timePr
             {
                 r.Id, r.CustomerId, r.AssessmentId, r.Status, r.RecommendedDecision, r.FinalDecision,
                 r.AssignedToUserId, r.Note, r.CreatedAt, r.ResolvedAt,
-                AssignedToName = r.AssignedToUser != null ? r.AssignedToUser.FullName : null,
-                r.Assessment.Score, r.Assessment.RiskLevel,
-                r.Assessment.CurrentDebtToman, r.Assessment.OverdueAmountToman,
-                r.Assessment.OverdueCount, r.Assessment.ReturnedChequeCount,
-                r.Assessment.TriggeredRulesJson,
             })
             .ToListAsync(ct);
+
+        var assessmentIds = reviews.Select(r => r.AssessmentId).Distinct().ToList();
+        var assessments = assessmentIds.Count == 0 ? new()
+            : await dbContext.RiskAssessments.AsNoTracking()
+                .Where(a => assessmentIds.Contains(a.Id))
+                .Select(a => new
+                {
+                    a.Id, a.Score, a.RiskLevel, a.CurrentDebtToman, a.OverdueAmountToman,
+                    a.OverdueCount, a.ReturnedChequeCount, a.TriggeredRulesJson,
+                })
+                .ToDictionaryAsync(a => a.Id, ct);
+
+        var userIds = reviews.Where(r => r.AssignedToUserId != null).Select(r => r.AssignedToUserId!.Value).Distinct().ToList();
+        var userNames = userIds.Count == 0 ? new()
+            : await dbContext.Users.AsNoTracking()
+                .Where(u => userIds.Contains(u.Id))
+                .ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
 
         var names = await CustomerNamesAsync(reviews.Select(r => r.CustomerId).Distinct().ToList(), ct);
 
         return reviews
-            .Select(r => new ManualReviewListItemDto(
-                r.Id, r.CustomerId, names.GetValueOrDefault(r.CustomerId, "—"), r.AssessmentId,
-                r.Score, r.RiskLevel, r.RecommendedDecision, r.FinalDecision, r.Status,
-                r.AssignedToName,
-                r.CurrentDebtToman, r.OverdueAmountToman, r.OverdueCount, r.ReturnedChequeCount,
-                r.TriggeredRulesJson, r.Note, r.CreatedAt, r.ResolvedAt))
+            .Where(r => assessments.ContainsKey(r.AssessmentId))
+            .Select(r =>
+            {
+                var a = assessments[r.AssessmentId];
+                return new ManualReviewListItemDto(
+                    r.Id, r.CustomerId, names.GetValueOrDefault(r.CustomerId, "—"), r.AssessmentId,
+                    a.Score, a.RiskLevel, r.RecommendedDecision, r.FinalDecision, r.Status,
+                    r.AssignedToUserId is { } uid ? userNames.GetValueOrDefault(uid) : null,
+                    a.CurrentDebtToman, a.OverdueAmountToman, a.OverdueCount, a.ReturnedChequeCount,
+                    a.TriggeredRulesJson, r.Note, r.CreatedAt, r.ResolvedAt);
+            })
             .ToList();
     }
 
