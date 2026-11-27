@@ -26,6 +26,7 @@ import { WarningIcon } from "@phosphor-icons/react";
 import type { CreditReportDto } from "../../components/CreditReportCard";
 import { useNetworkRiskLookup } from "../risk/riskApi";
 import { NetworkRiskWizardSummary } from "../risk/NetworkRiskResultCard";
+import { CustomerRiskWizardSummary } from "../risk/CustomerRiskWizardSummary";
 
 interface InsuranceLineDto {
   id: string;
@@ -1159,6 +1160,9 @@ export function NewPolicyPage() {
                   </div>
                 )}
                 <div className="col-span-2">آدرس: {lookupCustomer.address ?? "—"}</div>
+                <div className="col-span-2">
+                  <CustomerRiskWizardSummary customerId={lookupCustomer.id} isInstallment={paymentType === "installment"} />
+                </div>
                 <div className="col-span-2 text-(--ice-3)">این مشتری {fa(lookupPolicyCount)} بیمه‌نامه در سیستم دارد.</div>
               </div>
               {creditStatus?.report && creditStatus.isReusableForIssuance ? (
