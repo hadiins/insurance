@@ -35,13 +35,19 @@ export function AgingReportPage() {
   const openTab = useTabsStore((s) => s.openTab);
   const [report, setReport] = useState<AgingReportDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Clicking a bucket card narrows the list (and the Excel export) to customers owing in it.
+  const [bucket, setBucket] = useState<string | null>(null);
+  const bucketQuery = bucket ? `?bucket=${encodeURIComponent(bucket)}` : "";
 
   useEffect(() => {
     api
-      .get<AgingReportDto>("/reports/aging")
+      .get<AgingReportDto>(`/reports/aging${bucketQuery}`)
       .then(setReport)
       .catch((err) => setError(err instanceof ApiError ? err.message : "خطا در بارگذاری گزارش"));
-  }, []);
+  }, [bucketQuery]);
+
+  const toggle = (b: string) => setBucket((cur) => (cur === b ? null : b));
+  const ring = (b: string) => `cursor-pointer rounded-(--r-lg) ${bucket === b ? "ring-2 ring-(--mint)" : ""}`;
 
   async function exportXlsx() {
     const token = getToken();
@@ -50,7 +56,7 @@ export function AgingReportPage() {
     if (token) headers.set("Authorization", `Bearer ${token}`);
     if (orgId) headers.set("X-Organization-Id", orgId);
 
-    const response = await fetch("/api/reports/aging/export", { headers });
+    const response = await fetch(`/api/reports/aging/export${bucketQuery}`, { headers });
     if (!response.ok) {
       setError("خروجی اکسل ناموفق بود.");
       return;
@@ -90,11 +96,11 @@ export function AgingReportPage() {
 
       {report && (
         <div className="mb-4.5 grid grid-cols-5 gap-3">
-          <MetricCard icon={CheckCircleIcon} label="جاری" value={report.totalCurrentAmount} />
-          <MetricCard icon={ClockIcon} label="۱ تا ۳۰ روز" value={report.totalOverdue1To30} tone="amber" />
-          <MetricCard icon={AlarmIcon} label="۳۱ تا ۶۰ روز" value={report.totalOverdue31To60} tone="ember" />
-          <MetricCard icon={SirenIcon} label="بیش از ۶۰ روز" value={report.totalOverdue60Plus} tone="ember" />
-          <MetricCard icon={BriefcaseIcon} label="جمع بدهی باز" value={report.totalOpen} tone="mint" />
+          <div className={ring("current")} onClick={() => toggle("current")}><MetricCard icon={CheckCircleIcon} label="جاری" value={report.totalCurrentAmount} /></div>
+          <div className={ring("1-30")} onClick={() => toggle("1-30")}><MetricCard icon={ClockIcon} label="۱ تا ۳۰ روز" value={report.totalOverdue1To30} tone="amber" /></div>
+          <div className={ring("31-60")} onClick={() => toggle("31-60")}><MetricCard icon={AlarmIcon} label="۳۱ تا ۶۰ روز" value={report.totalOverdue31To60} tone="ember" /></div>
+          <div className={ring("60+")} onClick={() => toggle("60+")}><MetricCard icon={SirenIcon} label="بیش از ۶۰ روز" value={report.totalOverdue60Plus} tone="ember" /></div>
+          <div className="cursor-pointer" onClick={() => setBucket(null)}><MetricCard icon={BriefcaseIcon} label="جمع بدهی باز" value={report.totalOpen} tone="mint" /></div>
         </div>
       )}
 

@@ -1,4 +1,4 @@
-﻿using Aqsat.Api.Contracts;
+using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
 using Aqsat.Domain.Enums;
@@ -22,7 +22,7 @@ namespace Aqsat.Api.Controllers;
 public sealed class AgingReportController(AppDbContext dbContext, TimeProvider timeProvider) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<AgingReportDto>> Get(CancellationToken ct)
+    public async Task<ActionResult<AgingReportDto>> Get([FromQuery] string? bucket, CancellationToken ct)
     {
         var today = IranClock.Today(timeProvider);
 
@@ -64,19 +64,30 @@ public sealed class AgingReportController(AppDbContext dbContext, TimeProvider t
             .ThenBy(r => r.OldestOverdueDueDate ?? DateOnly.MaxValue)
             .ToList();
 
+        // Drill-down from a bucket card: totals stay agency-wide, only the customer list (and the
+        // Excel export built from it) narrows to customers holding a balance in that bucket.
+        var filtered = rows.Where(r => bucket switch
+        {
+            "current" => r.CurrentAmount > 0,
+            "1-30" => r.Overdue1To30 > 0,
+            "31-60" => r.Overdue31To60 > 0,
+            "60+" => r.Overdue60Plus > 0,
+            _ => true,
+        }).ToList();
+
         return Ok(new AgingReportDto(
             rows.Sum(r => r.CurrentAmount),
             rows.Sum(r => r.Overdue1To30),
             rows.Sum(r => r.Overdue31To60),
             rows.Sum(r => r.Overdue60Plus),
             rows.Sum(r => r.TotalOpen),
-            rows));
+            filtered));
     }
 
     [HttpGet("export")]
-    public async Task<IActionResult> Export(CancellationToken ct)
+    public async Task<IActionResult> Export([FromQuery] string? bucket, CancellationToken ct)
     {
-        var result = await Get(ct);
+        var result = await Get(bucket, ct);
         if (result.Result is not OkObjectResult ok || ok.Value is not AgingReportDto dto)
         {
             return StatusCode(StatusCodes.Status500InternalServerError);
