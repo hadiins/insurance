@@ -12,6 +12,10 @@ public class OrgSettings
     public Organization Organization { get; set; } = default!;
 
     public int SettlementDeadlineDays { get; set; } = 3;
+
+    /// <summary>«مهلت واریز به بیمهگر» — money collected from a customer is due to the insurer this
+    /// many days after collection; drives the per-insurer «سررسید بعدی».</summary>
+    public int InsurerRemittanceDays { get; set; } = 7;
     public LockScope LockScope { get; set; } = LockScope.Full;
     public DueDateRule DueDateRule { get; set; } = DueDateRule.StartPlusNMonthsSameDay;
     public bool ShiftOnHoliday { get; set; } = true;

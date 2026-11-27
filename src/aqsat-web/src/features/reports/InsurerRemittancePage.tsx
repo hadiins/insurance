@@ -37,6 +37,7 @@ interface InsurerLiabilityRow {
   pendingAmount: number;
   oldestCollectedOn: string | null;
   remittedTotal: number;
+  nextDueDate: string | null;
 }
 
 interface InsurerRemittanceLineDto {
@@ -171,7 +172,7 @@ export function InsurerRemittancePage() {
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                {["بیمه‌گر", "تعداد موارد واریزنشده", "مبلغ واریزنشده", "قدیمی‌ترین دریافتی", "جمع واریز‌شده تا امروز"].map((h) => (
+                {["بیمه‌گر", "تعداد موارد واریزنشده", "مبلغ واریزنشده", "قدیمی‌ترین دریافتی", "جمع واریز‌شده تا امروز", "سررسید بعدی"].map((h) => (
                   <Th key={h}>{h}</Th>
                 ))}
               </tr>
@@ -186,6 +187,13 @@ export function InsurerRemittancePage() {
                     {r.oldestCollectedOn ? toJalaliDisplay(r.oldestCollectedOn) : "—"}
                   </Td>
                   <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-2)">{money(r.remittedTotal)}</Td>
+                  <Td
+                    className={`py-2.5 !text-[12.5px] tabular-nums ${
+                      r.nextDueDate && r.nextDueDate < todayIsoLocal() ? "font-bold text-(--ember)" : "text-(--ice-2)"
+                    }`}
+                  >
+                    {r.nextDueDate ? toJalaliDisplay(r.nextDueDate) : "—"}
+                  </Td>
                 </Tr>
               ))}
               {byInsurer === null && (

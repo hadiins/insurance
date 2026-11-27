@@ -24,4 +24,6 @@ public sealed record InsurerRemittanceDto(
 /// each insurer and how long the oldest collected-but-unremitted money has been sitting.</summary>
 public sealed record InsurerLiabilityRow(
     string InsurerName, int PendingCount, decimal PendingAmount,
-    DateOnly? OldestCollectedOn, decimal RemittedTotal);
+    DateOnly? OldestCollectedOn, decimal RemittedTotal,
+    /// <summary>«سررسید بعدی» — oldest pending collection + OrgSettings.InsurerRemittanceDays.</summary>
+    DateOnly? NextDueDate = null);

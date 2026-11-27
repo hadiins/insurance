@@ -119,6 +119,11 @@ public sealed class InsurerRemittancesController(AppDbContext dbContext, ICurren
                 (l, pol) => new { Insurer = pol.InsurerName ?? orgInsurer ?? "نامشخص", l.Amount })
             .ToListAsync(ct);
 
+        var remitDays = await dbContext.OrgSettings.AsNoTracking()
+            .Where(s => s.OrganizationId == currentUser.ActiveOrganizationId)
+            .Select(s => (int?)s.InsurerRemittanceDays)
+            .FirstOrDefaultAsync(ct) ?? 7;
+
         var result = pendingRows.Concat(barePayments.Select(p => (p.Insurer, p.Amount, p.CollectedOn)))
             .GroupBy(x => x.Insurer)
             .Select(g => new InsurerLiabilityRow(
@@ -126,7 +131,8 @@ public sealed class InsurerRemittancesController(AppDbContext dbContext, ICurren
                 g.Count(),
                 g.Sum(x => x.Amount),
                 g.Min(x => (DateOnly?)x.CollectedOn),
-                remitted.Where(r => r.Insurer == g.Key).Sum(r => r.Amount)))
+                remitted.Where(r => r.Insurer == g.Key).Sum(r => r.Amount),
+                g.Min(x => (DateOnly?)x.CollectedOn)?.AddDays(remitDays)))
             .OrderByDescending(r => r.PendingAmount)
             .ToList();
 

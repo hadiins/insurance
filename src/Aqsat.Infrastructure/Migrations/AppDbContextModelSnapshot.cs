@@ -3243,6 +3243,9 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<string>("InstallmentContractText")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("InsurerRemittanceDays")
+                        .HasColumnType("int");
+
                     b.Property<byte>("LockScope")
                         .HasColumnType("tinyint");
 
