@@ -189,23 +189,40 @@ public sealed class MarketersController(
     /// plus every payout, as one Excel file the agency can hand to the marketer. Read-only over
     /// existing rows; agency scoping comes from the same global filters as Commissions().</summary>
     [HttpGet("{id:guid}/commissions/export")]
-    public async Task<IActionResult> CommissionsExport(Guid id, CancellationToken ct)
+    public async Task<IActionResult> CommissionsExport(Guid id, [FromQuery] int? year, [FromQuery] int? month, CancellationToken ct)
     {
         var marketer = await dbContext.Marketers.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, ct);
         if (marketer is null) return NotFound();
 
+        var pc = new System.Globalization.PersianCalendar();
+
+        // Monthly statement: with a Jalali year+month, only commissions that became payable and
+        // payouts made inside that month (Tehran time) are included. Without them, the full history.
+        DateTimeOffset? from = null, to = null;
+        if (year is int y && month is int mo)
+        {
+            if (mo is < 1 or > 12 || y is < 1300 or > 1500) return BadRequest("ماه یا سال نامعتبر است.");
+            var start = pc.ToDateTime(y, mo, 1, 0, 0, 0, 0);
+            var end = mo == 12 ? pc.ToDateTime(y + 1, 1, 1, 0, 0, 0, 0) : pc.ToDateTime(y, mo + 1, 1, 0, 0, 0, 0);
+            from = new DateTimeOffset(start, TimeSpan.FromHours(3.5));
+            to = new DateTimeOffset(end, TimeSpan.FromHours(3.5));
+        }
+        var fromDate = from is { } f ? DateOnly.FromDateTime(f.DateTime) : (DateOnly?)null;
+        var toDate = to is { } t ? DateOnly.FromDateTime(t.DateTime) : (DateOnly?)null;
+
         var entries = await dbContext.CommissionEntries.AsNoTracking()
             .Where(c => c.MarketerId == id)
+            .Where(c => from == null || (c.EligibleAt >= from && c.EligibleAt < to))
             .Include(c => c.Policy).ThenInclude(p => p.Customer)
             .Include(c => c.Installment)
             .OrderBy(c => c.EligibleAt)
             .ToListAsync(ct);
         var payouts = await dbContext.CommissionPayouts.AsNoTracking()
             .Where(p => p.MarketerId == id)
+            .Where(p => fromDate == null || (p.PaidOn >= fromDate && p.PaidOn < toDate))
             .OrderBy(p => p.PaidOn)
             .ToListAsync(ct);
 
-        var pc = new System.Globalization.PersianCalendar();
         string J(DateTime dt) => $"{pc.GetYear(dt):0000}/{pc.GetMonth(dt):00}/{pc.GetDayOfMonth(dt):00}";
         string? JO(DateTimeOffset? d) => d is { } v ? J(v.ToOffset(TimeSpan.FromHours(3.5)).DateTime) : null;
         string StatusFa(CommissionStatus s) => s switch

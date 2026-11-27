@@ -207,6 +207,21 @@ export function MarketersPage() {
     }
   }
 
+  /** Monthly statement: "" = full history, otherwise a Jalali "YYYY/MM" picked below. */
+  const [statementMonth, setStatementMonth] = useState("");
+  const recentJalaliMonths = (() => {
+    const parts = new Intl.DateTimeFormat("en-US-u-ca-persian", { year: "numeric", month: "numeric", timeZone: "Asia/Tehran" }).formatToParts(new Date());
+    let y = Number(parts.find((p) => p.type === "year")?.value);
+    let m = Number(parts.find((p) => p.type === "month")?.value);
+    const out: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      out.push(`${y}/${String(m).padStart(2, "0")}`);
+      m -= 1;
+      if (m === 0) { m = 12; y -= 1; }
+    }
+    return out;
+  })();
+
   async function exportCommissions() {
     if (!selected) return;
     const headers = new Headers();
@@ -214,7 +229,9 @@ export function MarketersPage() {
     const orgId = getActiveOrgId();
     if (token) headers.set("Authorization", `Bearer ${token}`);
     if (orgId) headers.set("X-Organization-Id", orgId);
-    const response = await fetch(`/api/marketers/${selected.id}/commissions/export`, { headers });
+    const [sy, sm] = statementMonth ? statementMonth.split("/") : [];
+    const q = statementMonth ? `?year=${Number(sy)}&month=${Number(sm)}` : "";
+    const response = await fetch(`/api/marketers/${selected.id}/commissions/export${q}`, { headers });
     if (!response.ok) {
       setError("دریافت صورتحساب کمیسیون ناموفق بود.");
       return;
@@ -481,13 +498,25 @@ export function MarketersPage() {
                   </div>
                 )}
                 {commissions && (
-                  <button
-                    type="button"
-                    onClick={exportCommissions}
-                    className="mb-2 rounded-(--r) border border-(--edge-2) px-3 py-1 text-[11.5px] font-semibold text-(--ice-2) hover:bg-(--hov)"
-                  >
-                    صورتحساب کمیسیون (Excel)
-                  </button>
+                  <div className="mb-2 flex items-center gap-2">
+                    <select
+                      value={statementMonth}
+                      onChange={(e) => setStatementMonth(e.target.value)}
+                      className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 py-1 text-[11.5px] text-(--ice)"
+                    >
+                      <option value="">همهٔ دورهها</option>
+                      {recentJalaliMonths.map((m) => (
+                        <option key={m} value={m}>{fa(m)}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={exportCommissions}
+                      className="rounded-(--r) border border-(--edge-2) px-3 py-1 text-[11.5px] font-semibold text-(--ice-2) hover:bg-(--hov)"
+                    >
+                      صورتحساب کمیسیون (Excel)
+                    </button>
+                  </div>
                 )}
                 {commissions && (
                   <div className="mb-2 grid grid-cols-3 gap-2 text-center text-[11.5px]">
