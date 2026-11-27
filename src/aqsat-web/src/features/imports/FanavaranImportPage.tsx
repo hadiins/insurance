@@ -20,6 +20,13 @@ interface ImportCommitResponse {
   failedCount: number;
 }
 
+interface ImportDryRunRow {
+  rowNumber: number;
+  policyNumber: string | null;
+  status: "New" | "Duplicate" | "Failed" | string;
+  reason: string | null;
+}
+
 const IMPORT_TYPE = "FanavaranPolicyReport";
 
 export function FanavaranImportPage() {
@@ -32,6 +39,8 @@ export function FanavaranImportPage() {
   const [committing, setCommitting] = useState(false);
   const [report, setReport] = useState<ImportCommitResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [dryRows, setDryRows] = useState<ImportDryRunRow[] | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -56,6 +65,22 @@ export function FanavaranImportPage() {
       setError(err instanceof ApiError ? err.message : "ذخیرهٔ نگاشت ناموفق بود.");
     } finally {
       setSavingMapping(false);
+    }
+  }
+
+  async function dryRun() {
+    if (!file) return;
+    setPreviewing(true);
+    setError(null);
+    setDryRows(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      setDryRows(await api.postForm<ImportDryRunRow[]>("/imports/fanavaran/dry-run", form));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "پیشنمایش ناموفق بود.");
+    } finally {
+      setPreviewing(false);
     }
   }
 
@@ -141,10 +166,21 @@ export function FanavaranImportPage() {
         <input
           type="file"
           accept=".xlsx"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            setFile(e.target.files?.[0] ?? null);
+            setDryRows(null);
+          }}
           className="mb-3.5 block w-full text-[12.5px] text-(--ice-2)"
         />
 
+        <button
+          type="button"
+          onClick={dryRun}
+          disabled={!file || !mappingSaved || previewing}
+          className="me-2 rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] text-(--ice) disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {previewing ? "در حال بررسی…" : "پیشنمایش"}
+        </button>
         <button
           type="button"
           onClick={commitFile}
@@ -154,6 +190,8 @@ export function FanavaranImportPage() {
           {committing ? "در حال ثبت…" : "آپلود و ثبت"}
         </button>
 
+        {dryRows && <DryRunTable rows={dryRows} />}
+
         {report && (
           <div className="mt-4 grid grid-cols-3 gap-3">
             <ReportStat label="جدید" value={report.newCount} color="var(--mint)" />
@@ -162,6 +200,55 @@ export function FanavaranImportPage() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+const STATUS_LABEL: Record<string, { label: string; color: string }> = {
+  New: { label: "جدید", color: "var(--mint)" },
+  Duplicate: { label: "تکراری", color: "var(--amber)" },
+  Failed: { label: "خطا", color: "var(--ember)" },
+};
+
+/** Dry-run result: counts plus every duplicate/error row with its reason (new rows are only counted). */
+function DryRunTable({ rows }: { rows: ImportDryRunRow[] }) {
+  const count = (s: string) => rows.filter((r) => r.status === s).length;
+  const problems = rows.filter((r) => r.status !== "New");
+  return (
+    <div className="mt-4">
+      <div className="mb-3 grid grid-cols-3 gap-3">
+        <ReportStat label="جدید" value={count("New")} color="var(--mint)" />
+        <ReportStat label="تکراری" value={count("Duplicate")} color="var(--amber)" />
+        <ReportStat label="خطا" value={count("Failed")} color="var(--ember)" />
+      </div>
+      {problems.length === 0 ? (
+        <div className="text-[12.5px] text-(--mint)">همهٔ ردیفها قابل ثبت هستند.</div>
+      ) : (
+        <div className="max-h-80 overflow-auto rounded-(--r) border border-(--edge-2)">
+          <table className="w-full text-[12.5px]">
+            <thead>
+              <tr className="text-(--ice-3)">
+                <th className="px-3 py-2 text-start">ردیف</th>
+                <th className="px-3 py-2 text-start">شمارهٔ بیمهنامه</th>
+                <th className="px-3 py-2 text-start">وضعیت</th>
+                <th className="px-3 py-2 text-start">علت</th>
+              </tr>
+            </thead>
+            <tbody>
+              {problems.map((r) => (
+                <tr key={r.rowNumber} className="border-t border-(--edge)">
+                  <td className="px-3 py-1.5">{fa(r.rowNumber)}</td>
+                  <td className="px-3 py-1.5">{r.policyNumber ?? "—"}</td>
+                  <td className="px-3 py-1.5" style={{ color: STATUS_LABEL[r.status]?.color }}>
+                    {STATUS_LABEL[r.status]?.label ?? r.status}
+                  </td>
+                  <td className="px-3 py-1.5 text-(--ice-2)">{r.reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

@@ -110,6 +110,52 @@ public sealed class ImportsController(ImportService importService, ICurrentUserC
         return NoContent();
     }
 
+    /// <summary>Dry run of the commit: same file, mapping and units, nothing saved. Returns every
+    /// row's outcome (New/Duplicate/Failed with reason) so errors and duplicates are visible first.</summary>
+    [HttpPost("dry-run")]
+    [RequestSizeLimit(MaxFileSizeBytes)]
+    public async Task<ActionResult<IReadOnlyList<ImportDryRunRow>>> DryRun(
+        IFormFile file, [FromForm] string meta, CancellationToken ct)
+    {
+        if (file.Length == 0)
+        {
+            return ValidationProblem("فایل خالی است.");
+        }
+
+        ImportCommitMeta? parsedMeta;
+        try
+        {
+            parsedMeta = JsonSerializer.Deserialize<ImportCommitMeta>(meta, JsonSerializerOptions.Web);
+        }
+        catch (JsonException)
+        {
+            return ValidationProblem("اطلاعات نگاشت نامعتبر است.");
+        }
+
+        if (parsedMeta is null
+            || !Enum.TryParse<DetectedDateFormat>(parsedMeta.DateFormat, out var dateFormat)
+            || dateFormat == DetectedDateFormat.Unknown)
+        {
+            return ValidationProblem("اطلاعات نگاشت یا فرمت تاریخ نامعتبر است.");
+        }
+
+        var bytes = await ReadAllBytesAsync(file, ct);
+        if (!LooksLikeXlsx(bytes))
+        {
+            return ValidationProblem("فایل ارسالی یک فایل اکسل معتبر نیست.");
+        }
+
+        try
+        {
+            return Ok(await importService.DryRunAsync(
+                bytes, currentUser.ActiveOrganizationId, parsedMeta.Mapping, dateFormat, parsedMeta.AmountsAreInRials, ct));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ValidationProblem(ex.Message);
+        }
+    }
+
     [HttpPost("commit")]
     [RequestSizeLimit(MaxFileSizeBytes)]
     public async Task<ActionResult<ImportCommitResponse>> Commit(
@@ -192,6 +238,32 @@ public sealed class ImportsController(ImportService importService, ICurrentUserC
             var report = await importService.CommitFanavaranPolicyReportAsync(
                 bytes, file.FileName, currentUser.ActiveOrganizationId, ct);
             return Ok(new ImportCommitResponse(report.BatchId, report.NewCount, report.DuplicateCount, report.FailedCount));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return ValidationProblem(ex.Message);
+        }
+    }
+
+    /// <summary>Dry run of the Fanavaran commit — every row's outcome, nothing saved.</summary>
+    [HttpPost("fanavaran/dry-run")]
+    [RequestSizeLimit(MaxFileSizeBytes)]
+    public async Task<ActionResult<IReadOnlyList<ImportDryRunRow>>> DryRunFanavaran(IFormFile file, CancellationToken ct)
+    {
+        if (file.Length == 0)
+        {
+            return ValidationProblem("فایل خالی است.");
+        }
+
+        var bytes = await ReadAllBytesAsync(file, ct);
+        if (!LooksLikeXlsx(bytes))
+        {
+            return ValidationProblem("فایل ارسالی یک فایل اکسل معتبر نیست.");
+        }
+
+        try
+        {
+            return Ok(await importService.DryRunFanavaranPolicyReportAsync(bytes, currentUser.ActiveOrganizationId, ct));
         }
         catch (InvalidOperationException ex)
         {

@@ -166,6 +166,73 @@ public sealed class ImportService(AppDbContext dbContext, IWorkbookReader workbo
         }
     }
 
+    /// <summary>«پیشنمایش ثبت» — the same parse and dedupe the commit runs, with nothing saved: each
+    /// row is classified New/Duplicate/Failed (with its reason), plus duplicates inside the file
+    /// itself, so the operator sees what a commit would do before doing it.</summary>
+    public async Task<IReadOnlyList<ImportDryRunRow>> DryRunAsync(
+        byte[] fileBytes, Guid agencyId, Dictionary<string, string> mapping,
+        DetectedDateFormat dateFormat, bool amountsAreInRials, CancellationToken ct)
+    {
+        using var stream = new MemoryStream(fileBytes);
+        var sheet = workbookReader.ReadFirstSheet(stream);
+        EnsureRequiredFieldsMapped(mapping, ImportTargetFields.All);
+        var columnIndex = BuildColumnIndex(sheet.Headers, mapping);
+        return await DryRunCoreAsync(agencyId, sheet.Rows, r => ParseGenericRow(r, columnIndex, dateFormat, amountsAreInRials), ct);
+    }
+
+    /// <summary>Dry run of the Fanavaran report commit (saved mapping, fixed sheet, rials).</summary>
+    public async Task<IReadOnlyList<ImportDryRunRow>> DryRunFanavaranPolicyReportAsync(byte[] fileBytes, Guid agencyId, CancellationToken ct)
+    {
+        var mapping = await GetSavedMappingAsync(FanavaranImportFields.ImportType, ct)
+            ?? throw new InvalidOperationException("نگاشت ستونهای گزارش فاناوران هنوز پیکربندی نشده است.");
+        using var stream = new MemoryStream(fileBytes);
+        var sheet = workbookReader.ReadSheet(stream, FanavaranImportFields.SheetName);
+        EnsureRequiredFieldsMapped(mapping, FanavaranImportFields.All);
+        var columnIndex = BuildColumnIndex(sheet.Headers, mapping);
+        return await DryRunCoreAsync(agencyId, sheet.Rows, r => ParseFanavaranRow(r, columnIndex), ct);
+    }
+
+    private async Task<IReadOnlyList<ImportDryRunRow>> DryRunCoreAsync(
+        Guid agencyId, IReadOnlyList<IReadOnlyList<string>> rows,
+        Func<IReadOnlyList<string>, (ParsedPolicyRow? Row, string? Error)> parseRow, CancellationToken ct)
+    {
+        var parsed = rows.Select(parseRow).ToList();
+        var numbers = parsed.Where(p => p.Row is not null).Select(p => p.Row!.PolicyNumber).Distinct().ToList();
+        var existing = new HashSet<string>();
+        foreach (var chunk in numbers.Chunk(1000))
+        {
+            var found = await dbContext.Policies.AsNoTracking().IgnoreQueryFilters()
+                .Where(p => p.AgencyId == agencyId && chunk.Contains(p.PolicyNumber))
+                .Select(p => p.PolicyNumber)
+                .ToListAsync(ct);
+            existing.UnionWith(found);
+        }
+
+        var seen = new HashSet<string>();
+        var result = new List<ImportDryRunRow>(parsed.Count);
+        for (var i = 0; i < parsed.Count; i++)
+        {
+            var (row, error) = parsed[i];
+            if (row is null)
+            {
+                result.Add(new ImportDryRunRow(i + 1, null, ImportRowStatus.Failed.ToString(), error));
+            }
+            else if (existing.Contains(row.PolicyNumber))
+            {
+                result.Add(new ImportDryRunRow(i + 1, row.PolicyNumber, ImportRowStatus.Duplicate.ToString(), "این شمارهٔ بیمهنامه قبلاً ثبت شده است."));
+            }
+            else if (!seen.Add(row.PolicyNumber))
+            {
+                result.Add(new ImportDryRunRow(i + 1, row.PolicyNumber, ImportRowStatus.Duplicate.ToString(), "این شمارهٔ بیمهنامه در همین فایل تکرار شده است."));
+            }
+            else
+            {
+                result.Add(new ImportDryRunRow(i + 1, row.PolicyNumber, ImportRowStatus.New.ToString(), null));
+            }
+        }
+        return result;
+    }
+
     private async Task<ImportCommitReport> RunCommitAsync(
         Guid agencyId,
         string fileName,
