@@ -545,11 +545,15 @@ public sealed class InstallmentsController(AppDbContext dbContext, IHolidayCheck
                     && i.Policy.Vehicle.PlateNormalized.Contains(normalized)));
         }
 
-        var rows = await query
+        // Sorted in memory, not in SQL: ORDER BY over the Policy/Customer/Vehicle join asked for a
+        // sort memory grant the low-memory host's ~9 MB grant pool can't serve (RESOURCE_SEMAPHORE
+        // until the 90s command timeout → 500). The row set is the filtered worklist, already bounded.
+        var rows = (await query
             .Include(i => i.Policy).ThenInclude(p => p.Customer)
             .Include(i => i.Policy).ThenInclude(p => p.Vehicle)
+            .ToListAsync(ct))
             .OrderBy(i => i.DueDate).ThenBy(i => i.SeqNo)
-            .ToListAsync(ct);
+            .ToList();
 
         // The daily collection queue order: overdue (past the settlement deadline) first, then what
         // falls due today, then the rest by due date. Stable sort, so ties keep DueDate/SeqNo order.
