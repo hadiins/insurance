@@ -15,7 +15,7 @@ namespace Aqsat.UnitTests.Customers;
 /// <summary>docs/TASK-25-IDENTITY-VEHICLE.md §3 — the completion queue's dashboard summary, list,
 /// and per-row save, including the format rules §2 states apply the same way here as on manual
 /// entry.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class CustomerCompletionEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

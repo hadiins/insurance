@@ -15,7 +15,7 @@ namespace Aqsat.UnitTests.Platform;
 /// <summary>Creating an agency without its first user would leave it permanently unreachable —
 /// this endpoint creates both atomically, auto-provisioning a default manager role the first time
 /// so a fresh install (no roles besides the system owner role) isn't a dead end.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class AgenciesManagementEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

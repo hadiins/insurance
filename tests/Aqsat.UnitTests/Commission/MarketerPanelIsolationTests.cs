@@ -21,7 +21,7 @@ namespace Aqsat.UnitTests.Commission;
 /// with their own login and their own customer, in the same agency — marketer A's panel must never
 /// surface marketer B's customer.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class MarketerPanelIsolationTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

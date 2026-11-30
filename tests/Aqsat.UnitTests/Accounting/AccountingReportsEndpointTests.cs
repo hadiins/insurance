@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Accounting;
 /// rolls up per insurer and drops when remitted, and the aging report buckets open installments
 /// by days past due with the remaining Balance, never the original Amount.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class AccountingReportsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

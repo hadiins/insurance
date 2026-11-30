@@ -15,7 +15,7 @@ namespace Aqsat.UnitTests.Platform;
 /// <summary>Role is shared across every agency (docs/PHASE-1-SPEC.md §2.2), so only a
 /// Platform.Owner session may create/edit/delete one — an agency's own SettingsWrite manager can
 /// only ASSIGN an existing role via /api/settings/users, never redefine what it grants.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class RoleManagementEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

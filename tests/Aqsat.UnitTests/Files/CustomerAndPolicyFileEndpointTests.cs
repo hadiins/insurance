@@ -15,7 +15,7 @@ namespace Aqsat.UnitTests.Files;
 /// across all of a customer's policies; policy file's history tab is a single indexed query on
 /// AuditEntry.PolicyId, rendered as "actor — when — what".
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class CustomerAndPolicyFileEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Aqsat.UnitTests.Installments;
 
 /// <summary>اقساط معوق / تسویه‌های جزئی — no date window, unlike /api/countdown.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class InstallmentsWorklistEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

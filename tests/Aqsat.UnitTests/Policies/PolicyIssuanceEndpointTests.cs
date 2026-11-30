@@ -21,7 +21,7 @@ namespace Aqsat.UnitTests.Policies;
 /// Create a ثالث with no vehicle — rejected with a clear Persian message. RequiresVehicle/
 /// RequiresProperty is enforced at the service layer, not just the frontend form.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class PolicyIssuanceEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

@@ -18,7 +18,7 @@ namespace Aqsat.UnitTests.Cheques;
 /// and cheques received toward a payment (PaymentCheque) live in two tables; this view must merge
 /// both so nothing hides from «چک‌های پیشِ رو» / «چک‌های برگشتی». Status updates stay on the
 /// per-source endpoints — PaymentCheque's bounce-driven reversal is the single unwind path.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class UnifiedChequesEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

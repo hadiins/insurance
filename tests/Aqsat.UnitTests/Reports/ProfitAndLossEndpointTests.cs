@@ -21,7 +21,7 @@ namespace Aqsat.UnitTests.Reports;
 /// 4,000,000 each. Commission slices: down 200,000 (payable immediately), each installment 400,000
 /// (pending until settled).
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class ProfitAndLossEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

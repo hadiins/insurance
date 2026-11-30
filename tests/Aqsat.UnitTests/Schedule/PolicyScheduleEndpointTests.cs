@@ -18,7 +18,7 @@ namespace Aqsat.UnitTests.Schedule;
 /// is actually wired to InstallmentAmountCalculator/DueDateCalculator, RLS, and the Policy.Write
 /// permission, not just that the calculators themselves are correct in isolation.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class PolicyScheduleEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

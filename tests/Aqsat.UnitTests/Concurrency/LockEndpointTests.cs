@@ -21,7 +21,7 @@ namespace Aqsat.UnitTests.Concurrency;
 /// edit attempt is refused with the holder's name", "force-release notifies the holder immediately",
 /// and the mandatory reason + audit trail are all exercised against the real LocalDB database.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class LockEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

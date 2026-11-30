@@ -18,7 +18,7 @@ namespace Aqsat.UnitTests.Payments;
 /// account — the money never touches the agency's CashBox/BankAccount, so PaymentMethod.PosDirect
 /// must be recordable with neither, while still settling the installment.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class PosDirectPaymentEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

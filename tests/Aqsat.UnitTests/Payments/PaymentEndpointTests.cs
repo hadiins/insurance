@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Payments;
 /// stays partial and open, the identical payment submitted twice produces exactly one record, and a
 /// reversal undoes the allocation with its own audit trail.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class PaymentEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

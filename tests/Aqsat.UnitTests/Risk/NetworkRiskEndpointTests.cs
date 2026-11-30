@@ -24,7 +24,7 @@ namespace Aqsat.UnitTests.Risk;
 /// typed DTO), plate search across two owners, upsert on re-assessment, the per-lookup audit row,
 /// and the settings endpoint's Platform.Owner gate.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

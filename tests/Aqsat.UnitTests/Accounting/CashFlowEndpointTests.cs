@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Accounting;
 /// out; FundTransfers both ways), and paying a marketer's commission now actually moves cash out
 /// of a box while the P&amp;L shows the paid amount without double-counting the expense.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class CashFlowEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

@@ -13,7 +13,7 @@ namespace Aqsat.UnitTests.Customers;
 /// <summary>درخواست ۵ — every search box must find a person by national ID, full name, mobile,
 /// or vehicle plate. The worklist search is covered in InstallmentsWorklistEndpointTests; this
 /// exercises the customers and policies lists, which the shell's main search pages call.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class CrossFieldSearchEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

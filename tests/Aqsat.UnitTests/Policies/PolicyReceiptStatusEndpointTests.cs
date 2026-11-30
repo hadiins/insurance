@@ -13,7 +13,7 @@ namespace Aqsat.UnitTests.Policies;
 
 /// <summary>«ثبت دریافت» — GET /policies/{id}/receipt-status must reflect scheduling, down-payment
 /// receipt, and open-installment state accurately as the policy moves through its lifecycle.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class PolicyReceiptStatusEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

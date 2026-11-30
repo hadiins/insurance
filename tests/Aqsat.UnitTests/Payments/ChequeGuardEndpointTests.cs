@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Payments;
 /// on Trim, FK violation on Guid.Empty), and Bounced as a terminal cheque status — once the payment
 /// is reversed, no status edit can show a healthy cheque on top of a reversed ledger.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class ChequeGuardEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

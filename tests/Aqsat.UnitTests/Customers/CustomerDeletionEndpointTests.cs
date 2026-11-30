@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Aqsat.UnitTests.Customers;
 
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class CustomerDeletionEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

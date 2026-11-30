@@ -18,7 +18,7 @@ namespace Aqsat.UnitTests.Settings;
 /// <summary>«منطقهٔ خطر» — clears every policy/installment for the caller's own agency, gated
 /// behind typing the agency's own Code back AND a 6-digit SMS code sent to the agency-manager
 /// mobile configured in settings (never the logged-in user's own number).</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class ClearAgencyDataEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly RecordingSmsSender _smsSender = new();

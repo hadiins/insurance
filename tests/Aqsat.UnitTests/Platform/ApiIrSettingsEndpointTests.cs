@@ -18,7 +18,7 @@ namespace Aqsat.UnitTests.Platform;
 /// (the panel's ordinary save path). PUT persistence is pinned explicitly — the row must be read
 /// tracked, or a save onto an already-existing row silently did nothing while still answering 200.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class ApiIrSettingsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

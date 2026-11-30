@@ -18,24 +18,28 @@ the OS temp folder is not writable those tests fail even though nothing is wrong
 
 CI (`.github/workflows/ci.yml`) runs the same suite on Linux against a SQL Server service container.
 
-## Shared-database contract
+## Databases: one per collection
 
-Every test class that boots the API joins the `WebApplicationFactory` collection, which is
-**serialized** and shares one test database. That keeps startup cost low, but it means tests must not
-assume they are the only writer:
+API test classes are split into three collections (`api-1`, `api-2`, `api-3`, see
+`WebApplicationFactoryCollection.cs`). Each collection gets its **own database**, named
+`<AQSAT_TEST_CONNECTION database>_<collection>` (e.g. `AqsatE2E_api2`): it is created, migrated and
+emptied once, by the collection fixture, before any test class constructor runs
+(`Testing/TestDatabases.cs`).
 
-- A test may only rely on state **it created itself**. Do not assume an owner, an agency or a
-  fixture user already exists — another test may have changed it. If a test depends on "fresh
-  install" state, it must reset it explicitly (see
-  `OwnerBootstrapEndpointTests.ResetOwnerBootstrapStateAsync`, which strips every role and
-  membership holding `Platform.Owner` before bootstrapping).
-- Tests that mutate identity/global tables should clean up or reset the affected rows so the next
-  test is unaffected, rather than relying on an order the runner does not guarantee.
+Consequences:
+
+- A collection can only see data its own tests created, so no test depends on execution order or
+  on another area's leftovers.
+- Collections are still **serialized** (`AssemblyInfo.cs`): the API host reads
+  `AQSAT_TEST_CONNECTION` from the process environment when it starts, and the collection fixture
+  swaps that variable. Parallel collections would hand one collection's host another collection's
+  database.
+- The base database is migrated and emptied once at assembly load for the few unit tests that do
+  not join a collection.
 - The fixture (`DevSeeder`) uses random mobiles/role suffixes so repeated runs never collide;
   the browser demo (`SeedBrowserDemoAsync`) uses fixed ones on purpose.
 
-## Known follow-up
-
-Per-collection databases (or schemas) are the next isolation step: the collection-level database is
-currently shared by all ~75 API test classes, so any global-state test must reset explicitly. That
-refactor is tracked but deliberately not mixed into feature work.
+If a new test class boots the API, put it in one of the three collections
+(`[Collection(TestCollections.ApiN)]`); it then gets that collection's database automatically.
+Adding a fourth area? Add a collection + fixture in `WebApplicationFactoryCollection.cs` rather
+than sharing a database with an unrelated area.

@@ -23,7 +23,7 @@ namespace Aqsat.UnitTests.InputValidation;
 /// mistake it protects against — a wrong field order, a Jalali/Gregorian year mixup, a future
 /// payment date, a Persian keyboard on the login form, an empty login body.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class InputValidationEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

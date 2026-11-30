@@ -24,7 +24,7 @@ namespace Aqsat.UnitTests.Sms;
 /// Every test queries its OWN one-month window: the test database is shared and never wiped
 /// between tests, so a shared window would make exact counts depend on execution order.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class SmsEffectivenessReportEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

@@ -14,7 +14,7 @@ namespace Aqsat.UnitTests.Concurrency;
 /// manager) join the same record and observe each other's PresenceChanged broadcasts, including on
 /// disconnect.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class PresenceHubTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

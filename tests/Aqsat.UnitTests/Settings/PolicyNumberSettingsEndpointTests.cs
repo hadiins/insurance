@@ -14,7 +14,7 @@ namespace Aqsat.UnitTests.Settings;
 
 /// <summary>docs/TASK-24-POLICY-NUMBER.md §7 — settings ← line-code mapping and the tunable parts
 /// of the number format, plus §4.3's service-layer lock on AgencyCode.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class PolicyNumberSettingsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

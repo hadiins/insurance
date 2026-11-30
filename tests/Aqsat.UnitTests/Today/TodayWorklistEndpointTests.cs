@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Today;
 /// here is exactly what the redesign added to it: the «قسط ۳ از ۶» denominator, the collection
 /// chips, their server-side counters, the xlsx export, and the sidebar badges.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class TodayWorklistEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

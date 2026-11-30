@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Payments;
 /// an older policy of the same customer absorbs part of the money. These tests pin both halves:
 /// the spill that happens without allocations, and the exact allocation that prevents it.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class ExplicitAllocationTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

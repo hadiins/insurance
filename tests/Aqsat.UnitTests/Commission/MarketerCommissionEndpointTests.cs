@@ -16,7 +16,7 @@ namespace Aqsat.UnitTests.Commission;
 /// generation at schedule time, activation on settlement, "7 of 9 paid -> exactly 7 payable slices",
 /// and a later rate change never touching entries already generated.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class MarketerCommissionEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

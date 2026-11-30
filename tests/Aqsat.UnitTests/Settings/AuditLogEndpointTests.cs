@@ -13,7 +13,7 @@ namespace Aqsat.UnitTests.Settings;
 
 /// <summary>لاگ فعالیت — Policy already implements IAuditableEntity, so creating one writes an
 /// AuditEntry automatically (CLAUDE.md rule 29); this only proves the read side surfaces it.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class AuditLogEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

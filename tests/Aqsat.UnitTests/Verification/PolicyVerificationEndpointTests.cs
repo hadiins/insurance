@@ -30,7 +30,7 @@ namespace Aqsat.UnitTests.Verification;
 /// depends on the network — the client's own routing/success rules are covered separately in
 /// ApiIrClientTests (the established pattern for api.ir-backed actions).
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private const decimal Fee = 40_000m;

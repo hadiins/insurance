@@ -18,7 +18,7 @@ namespace Aqsat.UnitTests.Countdown;
 /// dashboard orders them correctly and the shortfall figure is arithmetically right, then move the
 /// system clock forward one day and confirm everything re-sorts (windows shift, urgency relabels).
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class CountdownEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private static readonly DateOnly Today = new(2026, 3, 10);

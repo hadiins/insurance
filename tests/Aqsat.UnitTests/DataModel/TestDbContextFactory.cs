@@ -1,4 +1,5 @@
 using Aqsat.Infrastructure.Persistence;
+using Aqsat.UnitTests.Testing;
 using Microsoft.EntityFrameworkCore;
 
 namespace Aqsat.UnitTests.DataModel;
@@ -14,11 +15,9 @@ namespace Aqsat.UnitTests.DataModel;
 /// </summary>
 internal static class TestDbContextFactory
 {
-    public static string ConnectionString { get; } =
-        Environment.GetEnvironmentVariable("AQSAT_TEST_CONNECTION")
-        ?? throw new InvalidOperationException(
-            "AQSAT_TEST_CONNECTION is not set — the test suite refuses to guess a database and " +
-            "must never fall back to the developer's real one.");
+    /// <summary>Resolved per call: a collection test switches the suite to its own database before
+    /// the test body runs (Testing/TestDatabases.cs), so a cached value would point at the base DB.</summary>
+    public static string ConnectionString => TestDatabases.CurrentConnection;
 
     public static AppDbContext Create()
     {

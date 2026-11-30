@@ -13,7 +13,7 @@ namespace Aqsat.UnitTests.Settings;
 /// job/controller reading it already falls back to hard-coded defaults for exactly that reason), so
 /// GET must mirror those same defaults, and PUT must create the row on first write, not require it
 /// to already exist.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class AgencySettingsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

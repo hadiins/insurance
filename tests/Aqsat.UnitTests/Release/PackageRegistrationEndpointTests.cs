@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Release;
 /// row (docs/UPDATE-SYSTEM.md §8: "flip IsYanked, never delete — an UpdateRun that already applied
 /// it still needs a real row to point at").
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class PackageRegistrationEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly RSA _signingKey = RSA.Create(2048);

@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Customers;
 /// customer registers with a passport and is complete without any national ID. External credit
 /// inquiries never run for the passport-only kind (PolicyVerificationService checks Kind).
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class ForeignNationalCustomerEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

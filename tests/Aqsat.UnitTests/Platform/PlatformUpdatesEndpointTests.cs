@@ -25,7 +25,7 @@ namespace Aqsat.UnitTests.Platform;
 /// unreachable Updater call itself does). Maintenance-mode toggling and the 60-second warning are
 /// exercised end-to-end by configuring that window down to milliseconds for the test.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class PlatformUpdatesEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly RecordingSmsSender _smsSender = new();

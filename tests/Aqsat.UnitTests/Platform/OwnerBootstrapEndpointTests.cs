@@ -16,7 +16,7 @@ namespace Aqsat.UnitTests.Platform;
 /// <summary>docs/UPDATE-SYSTEM.md rule 1: the owner account belongs to a real Headquarters
 /// organization, never any agency — and this endpoint is a true one-time bootstrap: a second call
 /// after an owner already exists must be refused, not create a second owner.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class OwnerBootstrapEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private const string TestSecret = "test-owner-secret";

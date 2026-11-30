@@ -28,7 +28,7 @@ namespace Aqsat.UnitTests.Portal;
 /// gateway behind the platform kill switch. Every failure answers with a Persian reason — never a
 /// silent empty result.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

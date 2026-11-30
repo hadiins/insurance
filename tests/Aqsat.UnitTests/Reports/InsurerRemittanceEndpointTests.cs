@@ -16,7 +16,7 @@ namespace Aqsat.UnitTests.Reports;
 /// <summary>«پرداخت به بیمه‌گر» — a settled installment shows up as pending remittance, gets removed
 /// from the pending list once remitted, and a second attempt to remit the same installment is
 /// rejected (the settlement-deadline discipline this whole feature exists for).</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class InsurerRemittanceEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

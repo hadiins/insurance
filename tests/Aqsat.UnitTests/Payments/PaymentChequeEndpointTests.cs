@@ -18,7 +18,7 @@ namespace Aqsat.UnitTests.Payments;
 /// held in the chosen CashBox, and bouncing it (PUT /payment-cheques/{id}/status) drives exactly
 /// the same unwind a manual reversal does — installment reopens, commission slice goes back Pending.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class PaymentChequeEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

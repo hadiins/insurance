@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Risk;
 /// In the suite's collection so it never runs in parallel with endpoint tests that count a
 /// customer's assessments — the job walks the WHOLE shared test database, not just this fixture.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class RiskAssessmentJobTests
 {
     private static IFieldEncryptor BuildFieldEncryptor()

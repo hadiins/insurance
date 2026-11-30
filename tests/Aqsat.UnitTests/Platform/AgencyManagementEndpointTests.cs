@@ -23,7 +23,7 @@ namespace Aqsat.UnitTests.Platform;
 /// freshly-created agencies — the shared dev database carries hundreds of leftover fixture rows,
 /// so global totals are only ever asserted as non-zero.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class AgencyManagementEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

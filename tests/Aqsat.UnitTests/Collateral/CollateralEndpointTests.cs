@@ -15,7 +15,7 @@ namespace Aqsat.UnitTests.Collateral;
 /// upcoming-view filter. The ChequeColor lookup itself is exercised in ApiIrClientTests (it goes
 /// through the real IApiIrClient, which no HTTP-pipeline test calls — the established pattern for
 /// every api.ir-backed action in this codebase).</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class CollateralEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

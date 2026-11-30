@@ -14,7 +14,7 @@ namespace Aqsat.UnitTests.Imports;
 /// <summary>تاریخچهٔ ورود داده / رکوردهای ناسازگار — reads what ImportService's commit pipeline
 /// already writes (ImportBatch/ImportRow); seeded directly here rather than through a real xlsx
 /// commit, since only the read side is under test.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class ImportHistoryEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

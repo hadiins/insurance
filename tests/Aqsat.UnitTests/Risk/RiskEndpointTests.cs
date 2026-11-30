@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Risk;
 /// the credit-limit override, per-agency settings, and RLS (a customer outside the caller's scope
 /// is a 404, never a silent empty result — rule 17).
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class RiskEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Commission;
 /// activated per-installment on settlement/reversal, and via a single full-policy slice + the new
 /// record-full-payment endpoint for non-installment policies.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class AgencyCommissionEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

@@ -16,7 +16,7 @@ namespace Aqsat.UnitTests.Reports;
 /// Stage 6/7 — «گزارش دریافتی‌ها»: a cash down-payment receipt and a cheque installment payment in
 /// the same window must both show up, split correctly by MethodType and cheque status.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class ReceiptsReportEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

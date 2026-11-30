@@ -28,7 +28,7 @@ namespace Aqsat.UnitTests.Portal;
 /// installment settlement + commission flip). Every failure answers with a Persian reason, never
 /// a silent empty result.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

@@ -11,7 +11,7 @@ namespace Aqsat.UnitTests.Auth;
 
 /// <summary>Self-service password change — works for any logged-in user (owner, manager, staff),
 /// requires the current password, and the new password actually takes effect on the next login.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class ChangePasswordEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

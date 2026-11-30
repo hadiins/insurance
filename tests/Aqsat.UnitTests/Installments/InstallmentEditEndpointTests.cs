@@ -18,7 +18,7 @@ namespace Aqsat.UnitTests.Installments;
 /// Task 9's own check (docs/TASKS.md, niaz #3): editing one installment's amount recomputes only
 /// that installment; editing its due date reapplies the holiday-shift rule to its deadline.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class InstallmentEditEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

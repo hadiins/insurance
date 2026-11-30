@@ -17,7 +17,7 @@ namespace Aqsat.UnitTests.Customers;
 /// 2026-09-03). Same validation rules the issuance wizard's inline registration has always
 /// enforced (now shared through CustomerCreationService), plus a national-ID duplicate guard.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class CreateCustomerEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

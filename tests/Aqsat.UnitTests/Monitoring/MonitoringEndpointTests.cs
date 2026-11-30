@@ -21,7 +21,7 @@ namespace Aqsat.UnitTests.Monitoring;
 /// bucketed timeseries aggregations over seeded MetricSamples, the FailedLogin event a wrong
 /// password writes, and the alert-rule CRUD + ack/resolve lifecycle.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

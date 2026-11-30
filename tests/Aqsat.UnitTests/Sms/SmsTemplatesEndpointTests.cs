@@ -10,7 +10,7 @@ namespace Aqsat.UnitTests.Sms;
 
 /// <summary>قالب پیامک‌ها — no saved row means the hard-coded default is in effect; saving one
 /// overrides it; deleting it resets back to the default.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class SmsTemplatesEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

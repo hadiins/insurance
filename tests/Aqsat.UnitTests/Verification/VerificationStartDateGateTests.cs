@@ -23,7 +23,7 @@ namespace Aqsat.UnitTests.Verification;
 /// runs on a directly-seeded row. api.ir is never reached — these tests only assert the creation
 /// stamp, so no IApiIrClient stub is needed.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class VerificationStartDateGateTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

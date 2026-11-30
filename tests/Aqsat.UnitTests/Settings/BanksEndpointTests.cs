@@ -13,7 +13,7 @@ namespace Aqsat.UnitTests.Settings;
 /// bank dropdown. First read lazily seeds the standard Iranian banks; after that it is plain
 /// CRUD with per-agency isolation (a second agency's list must be invisible and its own seed
 /// must not see the first agency's rows as duplicates).</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class BanksEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

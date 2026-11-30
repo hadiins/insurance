@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Today;
 /// report. The pair of assertions here pins the feed and the headline count to the same event, and
 /// pins the agency boundary that dropping the filter must not breach.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class TodayActivityFeedTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

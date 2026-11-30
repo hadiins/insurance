@@ -17,7 +17,7 @@ namespace Aqsat.UnitTests.DataModel;
 /// read agency A's customer statement or marketer commissions, and a policy number used by
 /// agency A must not count as a duplicate for agency B.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class CrossAgencyIsolationEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

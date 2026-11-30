@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Aqsat.UnitTests.Policies;
 
 /// <summary>فهرست بیمه‌نامه‌ها / بیمه‌نامه‌های اقساطی / باطل‌شده‌ها — one endpoint, filtered.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class PoliciesListEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

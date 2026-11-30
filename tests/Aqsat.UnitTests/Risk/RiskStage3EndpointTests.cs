@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Risk;
 /// merged high-risk view, the manual-review workflow (auto-open on MANUAL_REVIEW, assignment,
 /// decision, no double-decide), and the warnings feed.
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class RiskStage3EndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

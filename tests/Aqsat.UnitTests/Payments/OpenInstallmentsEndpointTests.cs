@@ -14,7 +14,7 @@ namespace Aqsat.UnitTests.Payments;
 /// <summary>The standalone "ثبت پرداخت مستقل" flow: search a customer, then list only what they
 /// still owe (Unpaid/Partial), never a settled installment, oldest due date first — so the agent
 /// can pick the right one without going through the countdown dashboard first.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class OpenInstallmentsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Today;
 /// and a policy outside the caller's agency is refused rather than silently accepted through the
 /// foreign key (rule 11).
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class CollectionContactsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

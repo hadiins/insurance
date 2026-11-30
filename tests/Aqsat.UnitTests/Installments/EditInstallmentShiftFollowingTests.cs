@@ -16,7 +16,7 @@ namespace Aqsat.UnitTests.Installments;
 /// <summary>PUT /api/installments/{id} with ShiftFollowing — the owner's request that editing one
 /// installment's due date re-lays the remaining installments on the same Jalali monthly cadence,
 /// anchored to the new date. Settled installments are history and never move (CLAUDE.md).</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api2)]
 public class EditInstallmentShiftFollowingTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

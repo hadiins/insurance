@@ -16,7 +16,7 @@ namespace Aqsat.UnitTests.Reports;
 /// Stage 7/7 — recording an expense shows up in its own report grouped by category, and reduces
 /// P&amp;L net profit as a real third expense line (never a discount, never derived).
 /// </summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class ExpensesEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

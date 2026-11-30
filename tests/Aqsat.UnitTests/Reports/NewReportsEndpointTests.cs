@@ -17,7 +17,7 @@ namespace Aqsat.UnitTests.Reports;
 /// <summary>Smoke coverage for the 1.17.19–1.17.29 endpoints: cash-flow forecast, KPI dashboard,
 /// audit-log filters/export, agency data export, and the per-insurer next due date (which must
 /// follow the agency's InsurerRemittanceDays setting).</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class NewReportsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

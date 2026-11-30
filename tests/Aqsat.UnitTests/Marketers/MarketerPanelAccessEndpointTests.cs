@@ -16,7 +16,7 @@ namespace Aqsat.UnitTests.Marketers;
 /// <summary>POST/DELETE /api/marketers/{id}/panel-access — the one-step flow that turns a marketer
 /// profile into a working panel login (seeded "بازاریاب" role + Marketer.AppUserId link), plus the
 /// issuance-side MarketerId wiring that locks the commission rate at policy creation.</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api3)]
 public class MarketerPanelAccessEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly WebApplicationFactory<Program> _factory;

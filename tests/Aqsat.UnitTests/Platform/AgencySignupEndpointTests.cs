@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Platform;
 /// <summary>Feature 5 — self-serve agency signup: mobile OTP, the org is created PENDING
 /// (IsActive=false), login stays closed until the platform owner activates the agency, and every
 /// request is gated by the owner's PlatformSignupSettings switch (absent row = closed).</summary>
-[Collection("WebApplicationFactory")]
+[Collection(TestCollections.Api1)]
 public class AgencySignupEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly RecordingSmsSender _smsSender = new();
