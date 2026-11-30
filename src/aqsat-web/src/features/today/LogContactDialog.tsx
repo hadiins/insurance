@@ -9,14 +9,14 @@ import { MoneyInput } from "../../components/MoneyInput";
 type Channel = "Call" | "Sms" | "InPerson" | "Portal";
 type Outcome = "NoAnswer" | "Promised" | "Paid" | "Refused" | "WrongNumber";
 
-export const CHANNEL_LABELS: Record<Channel, string> = {
+const CHANNEL_LABELS: Record<Channel, string> = {
   Call: "تماس تلفنی",
   Sms: "پیامک",
   InPerson: "حضوری",
   Portal: "درگاه پرداخت",
 };
 
-export const OUTCOME_LABELS: Record<Outcome, string> = {
+const OUTCOME_LABELS: Record<Outcome, string> = {
   NoAnswer: "پاسخ نداد",
   Promised: "قول پرداخت",
   Paid: "پرداخت کرد",

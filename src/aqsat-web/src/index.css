@@ -407,6 +407,15 @@ select option {
 .aqsat-rise-2 { animation: aqsat-rise 0.6s var(--ease) 0.09s both; }
 .aqsat-rise-3 { animation: aqsat-rise 0.6s var(--ease) 0.18s both; }
 
+/* Slide-over drawer entrance: a short physical-left slide, no bounce. */
+@keyframes aqsat-slide-in {
+  from { opacity: 0; transform: translateX(-14px); }
+  to   { opacity: 1; transform: none; }
+}
+.aqsat-slide-in { animation: aqsat-slide-in 0.22s var(--ease) both; }
+@keyframes aqsat-fade { from { opacity: 0; } to { opacity: 1; } }
+.aqsat-fade { animation: aqsat-fade 0.18s var(--ease) both; }
+
 /* Motion is an enhancement. Honour the OS setting instead of overriding it. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

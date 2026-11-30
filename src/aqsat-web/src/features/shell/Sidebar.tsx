@@ -8,6 +8,7 @@ import { SidebarGroup } from "./SidebarGroup";
 import { useNavBadges } from "./useNavBadges";
 
 const DEFAULT_OPEN = new Set(NAV.filter((g) => g.defaultOpen).map((g) => g.id));
+const EMPTY_PERMISSIONS: string[] = [];
 
 export function Sidebar() {
   const [query, setQuery] = useState("");
@@ -18,7 +19,7 @@ export function Sidebar() {
   const activeKey = useTabsStore((s) => s.activeKey);
   const openTab = useTabsStore((s) => s.openTab);
   const activeNavType = tabs.find((t) => t.key === activeKey)?.navType ?? null;
-  const permissions = useAuthStore((s) => s.user?.permissions) ?? [];
+  const permissions = useAuthStore((s) => s.user?.permissions) ?? EMPTY_PERMISSIONS;
   const badges = useNavBadges();
 
   const trimmedQuery = query.trim();

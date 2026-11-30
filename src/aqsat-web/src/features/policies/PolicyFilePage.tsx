@@ -11,6 +11,8 @@ import { StatusBadge } from "../../components/StatusBadge";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { EditInstallmentDialog, type EditInstallmentTarget } from "../installments/EditInstallmentDialog";
+import { RecordPaymentDialog } from "../today/RecordPaymentDialog";
+import { SlideOver } from "../../components/SlideOver";
 import { CalendarBlankIcon, ClockIcon, CoinsIcon, PaperclipIcon, PencilSimpleIcon, ProhibitIcon } from "@phosphor-icons/react";
 
 interface PolicyFilePayload {
@@ -115,6 +117,8 @@ export function PolicyFilePage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [settleOpen, setSettleOpen] = useState(false);
+  const [settlePaying, setSettlePaying] = useState(false);
 
   const load = useCallback(() => {
     if (!payload?.policyId) return;
@@ -134,6 +138,13 @@ export function PolicyFilePage() {
   useLiveReload(load);
 
   if (!payload) return null;
+
+  // Early settlement (owner decision: no discount) — pay every remaining installment at once. The
+  // down payment is a separate receipt in this system, so it must already be received; otherwise
+  // the policy would be called settled while a receipt is still missing.
+  const unsettledInstallments = (file?.installments ?? []).filter((i) => i.balance > 0);
+  const settlementTotal = unsettledInstallments.reduce((sum, i) => sum + i.balance, 0);
+  const downPaymentBlocksSettlement = !!file && file.downPayment > 0 && !file.downPaymentReceived;
 
   async function transitionStatus(action: "mark-pending-confirmation" | "confirm") {
     if (!payload?.policyId) return;
@@ -247,6 +258,17 @@ export function PolicyFilePage() {
                   className="rounded-(--r) border border-(--mint) bg-(--mint) px-2.5 py-1 text-[11.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   تأیید مشتری
+                </button>
+              )}
+              {file.status === "Active" && unsettledInstallments.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSettleOpen(true)}
+                  disabled={busy}
+                  title="دریافت کل ماندهٔ اقساط آینده، بدون تخفیف"
+                  className="rounded-(--r) border border-(--mint)/60 bg-transparent px-2.5 py-1 text-[11.5px] font-semibold text-(--mint) transition-colors hover:bg-(--mint)/10 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  تسویهٔ زودهنگام
                 </button>
               )}
               {(file.status === "Active" || file.status === "PendingConfirmation") && (
@@ -498,6 +520,81 @@ export function PolicyFilePage() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+
+      <SlideOver
+        open={settleOpen}
+        onOpenChange={setSettleOpen}
+        title="تسویهٔ زودهنگام"
+        subtitle={file ? `${file.policyNumber} · ${file.customerFullName}` : undefined}
+        footer={
+          <div className="flex justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setSettleOpen(false)}
+              className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2)"
+            >
+              انصراف
+            </button>
+            <button
+              type="button"
+              disabled={downPaymentBlocksSettlement || settlementTotal <= 0}
+              onClick={() => {
+                setSettleOpen(false);
+                setSettlePaying(true);
+              }}
+              className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              ثبت دریافت تسویه
+            </button>
+          </div>
+        }
+      >
+        {downPaymentBlocksSettlement && (
+          <div className="mb-3 rounded-(--r) border border-(--amber)/40 bg-(--amber)/10 px-3 py-2 text-[12px] text-(--amber)">
+            ابتدا پیش‌پرداخت این بیمه‌نامه باید دریافت شود؛ پیش‌پرداخت رسید جداگانه دارد و در
+            ماندهٔ اقساط محاسبه نمی‌شود.
+          </div>
+        )}
+        <div className="mb-1.5 text-[11.5px] text-(--ice-3)">
+          {fa(unsettledInstallments.length)} قسط تسویه‌نشده — بدون تخفیف، کل ماندهٔ اقساط آینده
+        </div>
+        <div className="overflow-hidden rounded-(--r) border border-(--edge)">
+          {unsettledInstallments.map((i) => (
+            <div
+              key={i.id}
+              className="flex items-center justify-between border-t border-(--edge) px-3 py-2 text-[12.5px] first:border-t-0"
+            >
+              <span className="text-(--ice-3)">
+                قسط {fa(i.seqNo)} — {toJalaliDisplay(i.dueDate)}
+              </span>
+              <span className="tabular-nums font-semibold text-(--ice)">{money(i.balance)}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 flex items-center justify-between rounded-(--r) border border-(--mint)/40 bg-(--mint)/10 px-3 py-2">
+          <span className="text-[12.5px] font-semibold text-(--mint)">مبلغ تسویه</span>
+          <span className="tabular-nums text-[15px] font-extrabold text-(--mint)">
+            {money(settlementTotal)} تومان
+          </span>
+        </div>
+      </SlideOver>
+
+      {settlePaying && unsettledInstallments[0] && file && (
+        <RecordPaymentDialog
+          installmentId={unsettledInstallments[0].id}
+          customerFullName={file.customerFullName}
+          suggestedAmount={settlementTotal}
+          // The server's default split walks every unsettled installment of the CUSTOMER, so pin the
+          // exact list the panel showed; otherwise an older policy of the same customer absorbs part
+          // of the money and this policy stays partially unpaid.
+          allocations={unsettledInstallments.map((i) => ({ installmentId: i.id, amount: i.balance }))}
+          onClose={() => setSettlePaying(false)}
+          onRecorded={() => {
+            setSettlePaying(false);
+            load();
+          }}
+        />
+      )}
 
       <Dialog.Root open={cancelOpen} onOpenChange={(open) => !open && !cancelling && setCancelOpen(false)}>
         <Dialog.Portal>

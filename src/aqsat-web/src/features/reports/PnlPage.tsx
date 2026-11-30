@@ -6,6 +6,8 @@ import { JalaliDateField } from "../../components/JalaliDateField";
 import { MetricCard } from "../../components/MetricCard";
 import { TrendBars } from "../../components/TrendBars";
 import { MoneyIcon, TrendDownIcon, TrendUpIcon } from "@phosphor-icons/react";
+import { Breadcrumb } from "../../components/Breadcrumb";
+import { useUrlParam } from "../../lib/useUrlParam";
 
 interface PnlBreakdownRow {
   groupKey: string;
@@ -34,9 +36,11 @@ const TODAY = todayIsoLocal();
 const MONTH_AGO = isoLocalDaysAgo(30);
 
 export function PnlPage() {
-  const [from, setFrom] = useState(MONTH_AGO);
-  const [to, setTo] = useState(TODAY);
-  const [basis, setBasis] = useState<"Accrual" | "Cash">("Accrual");
+  // The period and basis live in the URL (namespaced so the shared address bar cannot collide with
+  // another report's parameters) — refreshing or sharing the link restores the same report.
+  const [from, setFrom] = useUrlParam("pnl.from", MONTH_AGO);
+  const [to, setTo] = useUrlParam("pnl.to", TODAY);
+  const [basis, setBasis] = useUrlParam<"Accrual" | "Cash">("pnl.basis", "Accrual");
   const [writeOffDays, setWriteOffDays] = useState("");
   const [result, setResult] = useState<PnlResultDto | null>(null);
   const [compareBasis, setCompareBasis] = useState<PnlResultDto | null>(null);
@@ -104,6 +108,8 @@ export function PnlPage() {
         سود <em className="font-extralight not-italic text-(--ice-2)">و زیان</em>
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">درآمد کارمزد شرکت بیمه + کارمزد خدمات، منهای پورسانت بازاریاب و سوخت نکول</div>
+
+      <Breadcrumb items={[{ label: "گزارش‌ها" }, { label: "سود و زیان" }]} />
 
       {error && (
         <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">

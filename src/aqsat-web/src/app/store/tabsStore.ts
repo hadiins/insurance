@@ -138,8 +138,7 @@ export const useTabsStore = create<TabsState>()(
   },
 
   cancelClose: () => {
-    const key = get().pendingCloseKey;
-    set({ pendingCloseKey: null, activeKey: key ?? get().activeKey });
+    set({ pendingCloseKey: null });
   },
 
   setActive: (key) => set({ activeKey: key }),

@@ -18,7 +18,7 @@ import { PolicyNumberField, type PolicyNumberSuggestionDto } from "./PolicyNumbe
 import { IdentityKindPicker } from "../../components/IdentityKindPicker";
 import { PlateField, EMPTY_PLATE, isPlateFilled, type PlateParts } from "./PlateField";
 import { JalaliDateField } from "../../components/JalaliDateField";
-import { addOneJalaliYear, toJalaliDateTimeDisplay, toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
+import { addDaysIsoLocal, addOneJalaliYear, toJalaliDateTimeDisplay, toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { MoneyInput } from "../../components/MoneyInput";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS } from "../../components/form";
 import { PolicyVerificationStep } from "./PolicyVerificationStep";
@@ -317,11 +317,7 @@ export function NewPolicyPage() {
   const [receiving, setReceiving] = useState(false);
   const [received, setReceived] = useState(false);
   const [deferDp, setDeferDp] = useState(false);
-  const defaultDeferredDate = (() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 14);
-    return d.toISOString().slice(0, 10);
-  })();
+  const defaultDeferredDate = addDaysIsoLocal(14);
   const [deferDpDate, setDeferDpDate] = useState(defaultDeferredDate);
   const [chequeNumber, setChequeNumber] = useState("");
   const [chequeBankName, setChequeBankName] = useState("");
@@ -500,11 +496,11 @@ export function NewPolicyPage() {
         const active = list.find((b) => b.isActive);
         if (active) setReceiveCashBoxId((prev) => prev || active.id);
       })
-      .catch(() => {});
+      .catch((err) => setError(err instanceof ApiError ? err.message : "خطا در بارگذاری فهرست صندوق‌ها"));
     api
       .get<BankAccountDto[]>("/settings/cash-and-bank/bank-accounts")
       .then(setBankAccounts)
-      .catch(() => {});
+      .catch((err) => setError(err instanceof ApiError ? err.message : "خطا در بارگذاری فهرست حساب‌های بانکی"));
   }, [step]);
 
   function update<K extends keyof FormState>(field: K, value: string) {

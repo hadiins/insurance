@@ -56,15 +56,28 @@ export function Tr({
   children,
   onClick,
   className = "",
+  tabIndex,
+  onKeyDown,
+  rowRef,
+  active = false,
 }: {
   children: React.ReactNode;
   onClick?: () => void;
   className?: string;
+  /** Set on one row of a keyboard-navigable table (roving tabindex) so the table is one Tab stop. */
+  tabIndex?: number;
+  onKeyDown?: React.KeyboardEventHandler<HTMLTableRowElement>;
+  rowRef?: React.Ref<HTMLTableRowElement>;
+  active?: boolean;
 }) {
   return (
     <tr
+      ref={rowRef}
+      tabIndex={tabIndex}
+      onKeyDown={onKeyDown}
+      aria-current={active ? "true" : undefined}
       onClick={onClick}
-      className={`border-t border-(--edge) first:border-t-0 ${onClick ? "cursor-pointer transition-colors hover:bg-(--hov)" : ""} ${className}`}
+      className={`border-t border-(--edge) first:border-t-0 ${onClick ? "cursor-pointer transition-colors hover:bg-(--hov)" : ""} ${active ? "bg-(--hov)" : ""} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--mint) ${className}`}
     >
       {children}
     </tr>

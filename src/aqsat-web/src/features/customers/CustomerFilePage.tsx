@@ -192,6 +192,8 @@ export function CustomerFilePage() {
     loadInvitations();
     loadCreditReport();
     loadPaymentLink();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- these are plain functions redefined
+    // every render (not memoized); including them would just re-run the effect each render.
   }, [payload?.customerId, section]);
 
   function loadPaymentLink() {

@@ -90,8 +90,20 @@ export function monthStartIsoLocal(): string {
 /** `days` days before the local today, same ISO "YYYY-MM-DD" shape — the "last 30 days" report
  * defaults must move off the local day too, not off the UTC one. */
 export function isoLocalDaysAgo(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
+  return addDaysIsoLocal(-days);
+}
+
+/** Shifts a local or given ISO "YYYY-MM-DD" civil date by `deltaDays` without ever going through
+ * UTC `toISOString()` (which drifts by a day in Tehran around midnight or across DST). */
+export function addDaysIsoLocal(deltaDays: number, baseIso?: string): string {
+  let d: Date;
+  if (baseIso) {
+    const m = baseIso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date();
+  } else {
+    d = new Date();
+  }
+  d.setDate(d.getDate() + deltaDays);
   return `${d.getFullYear().toString().padStart(4, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 

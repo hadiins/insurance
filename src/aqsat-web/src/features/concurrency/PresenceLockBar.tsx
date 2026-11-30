@@ -41,7 +41,7 @@ export function PresenceLockBar({ entityType, entityId }: { entityType: string; 
   // Mirror the lock into the shell's status bar while this record page is open, and drop it when
   // the page goes away — otherwise the bar would keep claiming an edit that nothing is holding.
   useEffect(() => {
-    if (lock === null) {
+    if (!lock) {
       clearLock(entityType, entityId);
       return;
     }
@@ -103,10 +103,12 @@ export function PresenceLockBar({ entityType, entityId }: { entityType: string; 
 
   async function refreshLockStatus() {
     try {
+      // 204 No Content (no lock held) is a normal answer, and api.get returns undefined for it —
+      // keeping that would crash the page on the first render of any unlocked record.
       const status = await api.get<LockStatusDto | null>(
         `/locks/status?entityType=${entityType}&entityId=${entityId}`,
       );
-      setLock(status);
+      setLock(status ?? null);
     } catch {
       // best-effort — presence/lock display is not the primary content of the page
     }

@@ -6,6 +6,8 @@ import { toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { MetricCard } from "../../components/MetricCard";
 import { EmptyState } from "../../components/EmptyState";
 import { Td, Th, Tr } from "../../components/Table";
+import { Breadcrumb } from "../../components/Breadcrumb";
+import { useUrlParam } from "../../lib/useUrlParam";
 import { AlarmIcon, BriefcaseIcon, CheckCircleIcon, ClockIcon, SirenIcon } from "@phosphor-icons/react";
 interface AgingReportRow {
   customerId: string;
@@ -19,6 +21,13 @@ interface AgingReportRow {
   totalOpen: number;
   oldestOverdueDueDate: string | null;
 }
+
+const BUCKET_LABEL: Record<string, string> = {
+  current: "جاری",
+  "1-30": "۱ تا ۳۰ روز",
+  "31-60": "۳۱ تا ۶۰ روز",
+  "60+": "بیش از ۶۰ روز",
+};
 
 interface AgingReportDto {
   totalCurrentAmount: number;
@@ -36,7 +45,9 @@ export function AgingReportPage() {
   const [report, setReport] = useState<AgingReportDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Clicking a bucket card narrows the list (and the Excel export) to customers owing in it.
-  const [bucket, setBucket] = useState<string | null>(null);
+  // The drill level lives in the URL so a filtered report can be refreshed or shared.
+  const [bucket, setBucketParam] = useUrlParam<string>("aging.bucket", "");
+  const setBucket = (next: string | null) => setBucketParam(next ?? "");
   const bucketQuery = bucket ? `?bucket=${encodeURIComponent(bucket)}` : "";
 
   useEffect(() => {
@@ -46,7 +57,7 @@ export function AgingReportPage() {
       .catch((err) => setError(err instanceof ApiError ? err.message : "خطا در بارگذاری گزارش"));
   }, [bucketQuery]);
 
-  const toggle = (b: string) => setBucket((cur) => (cur === b ? null : b));
+  const toggle = (b: string) => setBucket(bucket === b ? null : b);
   const ring = (b: string) => `cursor-pointer rounded-(--r-lg) ${bucket === b ? "ring-2 ring-(--mint)" : ""}`;
 
   async function exportXlsx() {
@@ -87,6 +98,14 @@ export function AgingReportPage() {
         )}
       </div>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">اقساط باز مشتریان به تفکیک روزهای تأخیر — بر پایهٔ ماندهٔ هر قسط</div>
+
+      <Breadcrumb
+        items={[
+          { label: "گزارش‌ها" },
+          { label: "سنی معوقات", onClick: bucket ? () => setBucket(null) : undefined },
+          ...(bucket ? [{ label: BUCKET_LABEL[bucket] ?? bucket }] : []),
+        ]}
+      />
 
       {error && (
         <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">

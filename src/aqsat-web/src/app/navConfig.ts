@@ -114,6 +114,7 @@ export const NAV: NavGroup[] = [
       { navType: "cash-flow-record-receipt", title: "ثبت دریافتی‌ها", kind: "singleton", page: "record-receipt", requiresPermission: "Payment.Write" },
       { navType: "cash-flow-expenses", title: "ثبت هزینه‌ها", kind: "singleton", page: "expenses", requiresPermission: "Finance.Read" },
       { navType: "cash-flow-balances", title: "موجودی و گردش صندوق و بانک", kind: "singleton", page: "cash-flow", requiresPermission: "Finance.Read" },
+      { navType: "reconciliation", title: "تطبیق واریزهای بانکی", kind: "singleton", page: "reconciliation", requiresPermission: "Report.Read" },
       { navType: "kpi-dashboard", title: "داشبورد مدیر", kind: "singleton", page: "kpi-dashboard", requiresPermission: "Finance.Read" },
       { navType: "cash-flow-insurer-remittance", title: "پرداخت به بیمه‌گر", kind: "singleton", page: "insurer-remittance", requiresPermission: "Finance.Read" },
     ],

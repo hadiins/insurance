@@ -87,7 +87,7 @@ export function InstallmentPayPage() {
   // open list, and let the banner below say why.
   useEffect(() => {
     if (callbackState !== null) void load();
-  }, [callbackState, load]);
+  }, [load]);
 
   async function pay() {
     if (!paying) return;

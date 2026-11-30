@@ -52,6 +52,7 @@ export type PageKind =
   | "change-password"
   | "cheques-list"
   | "cash-flow"
+  | "reconciliation"
   | "kpi-dashboard"
   | "aging-report"
   | "deferred-down-payments"

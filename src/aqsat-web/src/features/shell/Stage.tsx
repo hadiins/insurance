@@ -38,6 +38,7 @@ const pages: Record<Exclude<import("../../app/types").PageKind, "today" | "blank
   "aging-report": lazy(() => import("../reports/AgingReportPage").then((m) => ({ default: m.AgingReportPage }))),
   "deferred-down-payments": lazy(() => import("../reports/DeferredDownPaymentsPage").then((m) => ({ default: m.DeferredDownPaymentsPage }))),
   "cash-flow": lazy(() => import("../cashflow/CashFlowPage").then((m) => ({ default: m.CashFlowPage }))),
+  reconciliation: lazy(() => import("../reconciliation/ReconciliationPage").then((m) => ({ default: m.ReconciliationPage }))),
   "kpi-dashboard": lazy(() => import("../reports/KpiDashboardPage").then((m) => ({ default: m.KpiDashboardPage }))),
   "platform-updates": lazy(() => import("../platform/PlatformUpdatesPage").then((m) => ({ default: m.PlatformUpdatesPage }))),
   "apiir-settings": lazy(() => import("../platform/ApiIrSettingsPage").then((m) => ({ default: m.ApiIrSettingsPage }))),

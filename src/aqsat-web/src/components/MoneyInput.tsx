@@ -1,4 +1,4 @@
-import { fa, toLatinDigits } from "../lib/persian";
+import { money, toLatinDigits } from "../lib/persian";
 
 const inputClass =
   "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] tabular-nums text-(--ice) outline-none focus:border-(--mint)";
@@ -19,7 +19,7 @@ export function MoneyInput({
   placeholder?: string;
   className?: string;
 }) {
-  const display = value ? fa(Number(value).toLocaleString("en-US")).replace(/,/g, "٬") : "";
+  const display = value ? money(Number(value)) : "";
 
   return (
     <input

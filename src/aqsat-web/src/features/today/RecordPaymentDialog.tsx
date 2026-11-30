@@ -45,10 +45,19 @@ interface PaymentResultDto {
 /** The id the Today dashboard scrolls to when a row's «دریافت» button is pressed. */
 export const RECORD_PAYMENT_PANEL_ID = "record-payment-panel";
 
+/** Explicit split of one payment across installments. The server's default allocation walks every
+ * unsettled installment of the CUSTOMER (oldest first), so a policy-level settlement must pin the
+ * exact installments it showed the operator. */
+export interface PaymentAllocationInput {
+  installmentId: string;
+  amount: number;
+}
+
 export function RecordPaymentDialog({
   installmentId,
   customerFullName,
   suggestedAmount,
+  allocations,
   onClose,
   onRecorded,
   variant = "modal",
@@ -56,6 +65,8 @@ export function RecordPaymentDialog({
   installmentId: string;
   customerFullName: string;
   suggestedAmount: number;
+  /** When present the amount is locked to this exact split and sent as `allocations`. */
+  allocations?: PaymentAllocationInput[];
   onClose: () => void;
   onRecorded: () => void;
   /** "modal" is the original behaviour and stays the default for the record pages that open this
@@ -75,6 +86,7 @@ export function RecordPaymentDialog({
         <PaymentForm
           installmentId={installmentId}
           suggestedAmount={suggestedAmount}
+          allocations={allocations}
           onClose={onClose}
           onRecorded={onRecorded}
         />
@@ -93,6 +105,7 @@ export function RecordPaymentDialog({
             <PaymentForm
               installmentId={installmentId}
               suggestedAmount={suggestedAmount}
+              allocations={allocations}
               onClose={onClose}
               onRecorded={onRecorded}
             />
@@ -108,14 +121,17 @@ export function RecordPaymentDialog({
 function PaymentForm({
   installmentId,
   suggestedAmount,
+  allocations,
   onClose,
   onRecorded,
 }: {
   installmentId: string;
   suggestedAmount: number;
+  allocations?: PaymentAllocationInput[];
   onClose: () => void;
   onRecorded: () => void;
 }) {
+  const lockedAllocations = allocations && allocations.length > 0 ? allocations : null;
   const [amount, setAmount] = useState(String(Math.round(suggestedAmount)));
   const [paidOn, setPaidOn] = useState(todayIsoLocal());
   const [methodType, setMethodType] = useState<MethodType>("Cash");
@@ -162,7 +178,11 @@ function PaymentForm({
   };
 
   async function submit() {
-    const numericAmount = Number(amount);
+    // The locked split is the source of truth for the amount, so what the UI shows and what the
+    // server allocates can never diverge.
+    const numericAmount = lockedAllocations
+      ? lockedAllocations.reduce((sum, a) => sum + a.amount, 0)
+      : Number(amount);
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       setError("مبلغ پرداخت باید مثبت باشد.");
       return;
@@ -192,6 +212,7 @@ function PaymentForm({
         methodType,
         cashBoxId: methodType === "Cash" || methodType === "Cheque" ? cashBoxId : null,
         bankAccountId: methodType === "BankTransfer" ? bankAccountId : null,
+        allocations: lockedAllocations ?? undefined,
         cheque:
           methodType === "Cheque"
             ? {
@@ -253,7 +274,19 @@ function PaymentForm({
       )}
 
       <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">مبلغ (تومان)</label>
-      <MoneyInput value={amount} onChange={setAmount} className={`mb-3.5 ${INPUT_CLASS} tabular-nums`} />
+      {lockedAllocations ? (
+        <>
+          <div className={`mb-1.5 ${INPUT_CLASS} tabular-nums bg-(--slate) text-(--ice-3)`}>
+            {money(lockedAllocations.reduce((sum, a) => sum + a.amount, 0))}
+          </div>
+          <div className="mb-3.5 text-[11px] text-(--ice-3)">
+            تخصیص قفل است: مبلغ دقیقاً به همین {fa(lockedAllocations.length)} قسط اختصاص می‌یابد و به
+            بیمه‌نامهٔ دیگری سرایت نمی‌کند.
+          </div>
+        </>
+      ) : (
+        <MoneyInput value={amount} onChange={setAmount} className={`mb-3.5 ${INPUT_CLASS} tabular-nums`} />
+      )}
 
       <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">تاریخ دریافت</label>
       <div className="mb-3.5">

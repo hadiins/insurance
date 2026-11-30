@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTabsStore } from "../../app/store/tabsStore";
 import { useTabKey } from "../shell/TabContext";
 import { useDraftState } from "../shell/useDraftState";
@@ -9,7 +9,11 @@ import { StatusBadge } from "../../components/StatusBadge";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { FILTER_SELECT } from "../../components/form";
-import { FileTextIcon } from "@phosphor-icons/react";
+import { SlideOver } from "../../components/SlideOver";
+import { SavedViewsBar } from "../../components/SavedViewsBar";
+import { useSavedViews } from "../../lib/savedViews";
+import { toJalaliDateTimeDisplay, toJalaliDisplay } from "../../lib/jalali";
+import { EyeIcon, FileTextIcon, ArrowSquareOutIcon } from "@phosphor-icons/react";
 
 interface PolicyListFilterPayload {
   status?: string;
@@ -41,6 +45,29 @@ const STATUS_TONE: Record<PolicyListItemDto["status"], "mint" | "moss" | "amber"
   Cancelled: "ember",
   PendingConfirmation: "amber",
 };
+
+interface PolicyQuickFileDto {
+  policyNumber: string;
+  customerFullName: string;
+  insuranceLineNameFa: string;
+  status: string;
+  netPremium: number;
+  serviceFee: number;
+  totalReceivable: number;
+  downPayment: number;
+  downPaymentReceived: boolean;
+  marketerFullName: string | null;
+  installments: {
+    id: string;
+    seqNo: number;
+    dueDate: string;
+    amount: number;
+    paidAmount: number;
+    balance: number;
+    status: string;
+  }[];
+  timeline: { actorDisplayName: string; occurredAt: string; description: string }[];
+}
 
 const STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: "", label: "همهٔ وضعیت‌ها" },
@@ -75,6 +102,13 @@ export function PoliciesListPage() {
   const installmentFilter = filters.installment;
   const [items, setItems] = useState<PolicyListItemDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { views, save: saveView, remove: removeView } = useSavedViews<{ status: string; installment: string }>(
+    "policies-list",
+  );
+  const [quickView, setQuickView] = useState<PolicyListItemDto | null>(null);
+  const [quickFile, setQuickFile] = useState<PolicyQuickFileDto | null>(null);
+  const [quickError, setQuickError] = useState<string | null>(null);
+  const quickId = quickView?.id ?? null;
 
   function reload() {
     const params = new URLSearchParams();
@@ -109,16 +143,46 @@ export function PoliciesListPage() {
     });
   }
 
-  async function confirm(id: string, e: React.MouseEvent) {
-    e.stopPropagation();
+  async function confirm(id: string) {
     setError(null);
     try {
       await api.put(`/policies/${id}/confirm`, {});
       reload();
+      if (quickId === id) loadQuickFile();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "تأیید ناموفق بود.");
     }
   }
+
+  const loadQuickFile = useCallback(() => {
+    if (!quickId) return;
+    api
+      .get<PolicyQuickFileDto>(`/policies/${quickId}/file`)
+      .then((data) => {
+        setQuickFile(data);
+        setQuickError(null);
+      })
+      .catch((err) =>
+        setQuickError(err instanceof ApiError ? err.message : "خطا در بارگذاری جزئیات بیمه‌نامه"),
+      );
+  }, [quickId]);
+
+  useEffect(() => {
+    setQuickFile(null);
+    setQuickError(null);
+    loadQuickFile();
+  }, [loadQuickFile]);
+
+  useLiveReload(loadQuickFile);
+
+  function closeQuickView() {
+    setQuickView(null);
+    setQuickFile(null);
+    setQuickError(null);
+  }
+
+  const settledInstallments = quickFile?.installments.filter((i) => i.balance <= 0).length ?? 0;
+  const nextInstallment = quickFile?.installments.find((i) => i.balance > 0) ?? null;
 
   return (
     <div>
@@ -180,6 +244,13 @@ export function PoliciesListPage() {
         )}
       </div>
 
+      <SavedViewsBar
+        views={views}
+        onApply={(v) => setFilters({ ...filters, status: v.status, installment: v.installment })}
+        onSave={(name) => saveView(name, { status, installment: installmentFilter })}
+        onRemove={removeView}
+      />
+
       {error && (
         <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
           {error}
@@ -227,15 +298,32 @@ export function PoliciesListPage() {
                     <Td className="py-2.75">{money(p.totalReceivable)}</Td>
                     <Td className="py-2.75 font-bold">{money(p.balance)}</Td>
                     <Td className="py-2.75">
-                      {p.status === "PendingConfirmation" && (
+                      <div className="flex items-center justify-end gap-1.5">
+                        {p.status === "PendingConfirmation" && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              confirm(p.id);
+                            }}
+                            className="rounded-(--r) border border-(--mint) bg-(--mint) px-2.5 py-1 text-[11.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105"
+                          >
+                            تأیید شد
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={(e) => confirm(p.id, e)}
-                          className="rounded-(--r) border border-(--mint) bg-(--mint) px-2.5 py-1 text-[11.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105"
+                          aria-label={`نمای سریع ${p.policyNumber}`}
+                          title="نمای سریع"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setQuickView(p);
+                          }}
+                          className="rounded-(--r) border border-(--edge-2) bg-(--btn-bg) p-1.5 text-(--ice-3) transition-colors hover:bg-(--btn-hov) hover:text-(--ice)"
                         >
-                          تأیید شد
+                          <EyeIcon size={14} />
                         </button>
-                      )}
+                      </div>
                     </Td>
                   </Tr>
                 ))}
@@ -244,6 +332,135 @@ export function PoliciesListPage() {
           )}
         </>
       )}
+
+      <SlideOver
+        open={quickView !== null}
+        onOpenChange={(open) => !open && closeQuickView()}
+        title={quickView?.policyNumber ?? ""}
+        subtitle={
+          quickView ? `${quickView.customerFullName} · ${quickView.insuranceLineNameFa}` : undefined
+        }
+        actions={
+          quickView ? (
+            <StatusBadge tone={STATUS_TONE[quickView.status]}>{STATUS_LABEL[quickView.status]}</StatusBadge>
+          ) : undefined
+        }
+        footer={
+          quickView ? (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const p = quickView;
+                  closeQuickView();
+                  openPolicy(p);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-(--r) border border-(--mint) bg-(--mint) px-3 py-1.5 text-[12.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105"
+              >
+                <ArrowSquareOutIcon size={14} />
+                باز کردن پرونده
+              </button>
+              {quickView.status === "PendingConfirmation" && (
+                <button
+                  type="button"
+                  onClick={() => confirm(quickView.id)}
+                  className="rounded-(--r) border border-(--edge-2) bg-(--btn-bg) px-3 py-1.5 text-[12.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--btn-hov) hover:text-(--ice)"
+                >
+                  تأیید بیمه‌نامه
+                </button>
+              )}
+            </div>
+          ) : undefined
+        }
+      >
+        {quickError && (
+          <div className="rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
+            {quickError}
+          </div>
+        )}
+        {!quickError && !quickFile && (
+          <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری جزئیات…</div>
+        )}
+        {quickFile && (
+          <div className="space-y-4">
+            <section>
+              <h3 className="mb-1.5 text-[11.5px] font-semibold text-(--ice-3)">
+                شکست مبالغ <span className="font-normal">(تومان)</span>
+              </h3>
+              <div className="rounded-(--r) border border-(--edge) bg-(--slate) px-3 py-1.5">
+                <AmountRow label="حق بیمه خالص" value={quickFile.netPremium} />
+                <AmountRow label="کارمزد خدمات" value={quickFile.serviceFee} />
+                <AmountRow
+                  label={
+                    quickFile.downPaymentReceived ? "پیش‌پرداخت (دریافت‌شده)" : "پیش‌پرداخت (دریافت‌نشده)"
+                  }
+                  value={quickFile.downPayment}
+                />
+                <AmountRow label="مبلغ کل قابل دریافت" value={quickFile.totalReceivable} strong />
+                <AmountRow label="مانده" value={quickView?.balance ?? 0} strong />
+              </div>
+              {quickFile.marketerFullName && (
+                <div className="mt-1.5 text-[11.5px] text-(--ice-3)">
+                  بازاریاب: <span className="text-(--ice-2)">{quickFile.marketerFullName}</span>
+                </div>
+              )}
+            </section>
+
+            <section>
+              <h3 className="mb-1.5 text-[11.5px] font-semibold text-(--ice-3)">اقساط</h3>
+              <div className="flex items-center justify-between rounded-(--r) border border-(--edge) bg-(--slate) px-3 py-2 text-[12.5px] text-(--ice-2)">
+                <span>تسویه‌شده</span>
+                <span className="tabular-nums font-semibold text-(--ice)">
+                  {fa(settledInstallments)} از {fa(quickFile.installments.length)}
+                </span>
+              </div>
+              {nextInstallment ? (
+                <div className="mt-1.5 rounded-(--r) border border-(--amber)/40 bg-(--amber)/10 px-3 py-2 text-[12px] text-(--amber)">
+                  قسط بعدی: {fa(nextInstallment.seqNo)} — {toJalaliDisplay(nextInstallment.dueDate)} —{" "}
+                  <span className="tabular-nums font-semibold">{money(nextInstallment.balance)} تومان</span>
+                </div>
+              ) : (
+                <div className="mt-1.5 rounded-(--r) border border-(--mint)/35 bg-(--mint)/10 px-3 py-2 text-[12px] text-(--mint)">
+                  همهٔ اقساط تسویه شده‌اند.
+                </div>
+              )}
+            </section>
+
+            <section>
+              <h3 className="mb-1.5 text-[11.5px] font-semibold text-(--ice-3)">تاریخچه</h3>
+              {quickFile.timeline.length === 0 ? (
+                <div className="text-[12px] text-(--ice-3)">رویدادی ثبت نشده است.</div>
+              ) : (
+                <div className="overflow-hidden rounded-(--r) border border-(--edge)">
+                  {quickFile.timeline.slice(0, 5).map((t, idx) => (
+                    <div key={idx} className="border-t border-(--edge) px-3 py-2 text-[12px] first:border-t-0">
+                      <div className="text-(--ice-2)">{t.description}</div>
+                      <div className="mt-0.5 text-[11px] text-(--ice-3)">
+                        {t.actorDisplayName} · {toJalaliDateTimeDisplay(t.occurredAt)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+      </SlideOver>
+    </div>
+  );
+}
+
+/** One labelled amount in the drawer's breakdown: label on the right (RTL), figure on the left,
+ * always tabular so amounts line up with the list columns behind the panel. */
+function AmountRow({ label, value, strong = false }: { label: string; value: number; strong?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-(--edge) py-1.5 last:border-b-0">
+      <span className="text-[12px] text-(--ice-3)">{label}</span>
+      <span
+        className={`tabular-nums text-[13px] ${strong ? "font-bold text-(--ice)" : "text-(--ice-2)"}`}
+      >
+        {money(value)}
+      </span>
     </div>
   );
 }

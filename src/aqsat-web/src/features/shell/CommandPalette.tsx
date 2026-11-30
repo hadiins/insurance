@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTabsStore } from "../../app/store/tabsStore";
 import { useAuthStore } from "../../app/store/authStore";
 import { api } from "../../lib/api";
-import { fa } from "../../lib/persian";
+import { fa, money } from "../../lib/persian";
+import { toJalaliDisplay } from "../../lib/jalali";
 
 interface CustomerHit {
   id: string;
@@ -18,9 +19,28 @@ interface PolicyHit {
   insuranceLineNameFa: string;
 }
 
+interface InstallmentHit {
+  installmentId: string;
+  policyId: string;
+  policyNumber: string;
+  customerFullName: string;
+  seqNo: number;
+  dueDate: string;
+  balance: number;
+  urgency: string;
+}
+
 type Hit =
   | { kind: "customer"; id: string; title: string; sub: string }
-  | { kind: "policy"; id: string; title: string; sub: string };
+  | { kind: "policy"; id: string; title: string; sub: string }
+  | {
+      kind: "installment";
+      id: string;
+      policyId: string;
+      policyNumber: string;
+      title: string;
+      sub: string;
+    };
 
 const MAX_PER_KIND = 6;
 
@@ -70,9 +90,10 @@ export function CommandPalette() {
     const timer = setTimeout(async () => {
       setLoading(true);
       const enc = encodeURIComponent(q);
-      const [customers, policies] = await Promise.all([
+      const [customers, policies, installments] = await Promise.all([
         api.get<CustomerHit[]>(`/customers?search=${enc}`).catch(() => [] as CustomerHit[]),
         api.get<PolicyHit[]>(`/policies?search=${enc}`).catch(() => [] as PolicyHit[]),
+        api.get<InstallmentHit[]>(`/installments?search=${enc}`).catch(() => [] as InstallmentHit[]),
       ]);
       if (cancelled) return;
       setHits([
@@ -88,6 +109,14 @@ export function CommandPalette() {
           title: fa(p.policyNumber),
           sub: `${p.customerFullName} · ${p.insuranceLineNameFa}`,
         })),
+        ...installments.slice(0, MAX_PER_KIND).map<Hit>((i) => ({
+          kind: "installment",
+          id: i.installmentId,
+          policyId: i.policyId,
+          policyNumber: i.policyNumber,
+          title: `قسط ${fa(i.seqNo)} — ${fa(i.policyNumber)}`,
+          sub: `${i.customerFullName} · سررسید ${toJalaliDisplay(i.dueDate)} · مانده ${money(i.balance)}`,
+        })),
       ]);
       setActive(0);
       setLoading(false);
@@ -100,7 +129,16 @@ export function CommandPalette() {
 
   function choose(hit: Hit) {
     setOpen(false);
-    if (hit.kind === "customer") {
+    if (hit.kind === "installment") {
+      openTab({
+        navType: "policy-file",
+        page: "policy-file",
+        kind: "multi-record",
+        recordId: hit.policyId,
+        title: fa(hit.policyNumber),
+        payload: { policyId: hit.policyId },
+      });
+    } else if (hit.kind === "customer") {
       openTab({
         navType: "customer-file",
         page: "customer-file",
@@ -145,7 +183,7 @@ export function CommandPalette() {
               choose(hits[active]);
             }
           }}
-          placeholder="جستجوی مشتری، موبایل، کد ملی یا شمارهٔ بیمهنامه…"
+          placeholder="جستجوی مشتری، موبایل، کد ملی، شمارهٔ بیمهنامه یا قسط…"
           className="w-full border-b border-(--edge) bg-transparent px-4 py-3 text-[13.5px] text-(--ice) outline-none"
         />
         <div className="max-h-[50vh] overflow-y-auto py-1">
@@ -164,7 +202,9 @@ export function CommandPalette() {
                 onClick={() => choose(h)}
                 className={`flex w-full items-center gap-3 px-4 py-2 text-start ${i === active ? "bg-(--hov)" : ""}`}
               >
-                <span className="w-14 flex-none text-[10.5px] text-(--ice-3)">{h.kind === "customer" ? "مشتری" : "بیمهنامه"}</span>
+                <span className="w-14 flex-none text-[10.5px] text-(--ice-3)">
+                  {h.kind === "customer" ? "مشتری" : h.kind === "policy" ? "بیمهنامه" : "قسط"}
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[12.5px] font-semibold text-(--ice)">{h.title}</span>
                   <span className="block truncate text-[11px] text-(--ice-3)">{h.sub}</span>
