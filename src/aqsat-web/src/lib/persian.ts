@@ -26,8 +26,13 @@ export function fa(n: number | string): string {
   return String(n).replace(/\d/g, (d) => FA_DIGITS[Number(d)]);
 }
 
+/// Money display (AGENTS.md §1): Persian digits, thousands separator, and an explicit minus sign
+/// (U+2212) for negatives so a debit never looks like a stray dash inside RTL text. Callers still
+/// colour a loss/overdue figure; the sign is the non-colour cue.
 export function money(n: number): string {
-  return fa(Math.round(n).toLocaleString("en-US")).replace(/,/g, "٬");
+  const rounded = Math.round(n);
+  const digits = fa(Math.abs(rounded).toLocaleString("en-US")).replace(/,/g, "٬");
+  return rounded < 0 ? `−${digits}` : digits;
 }
 
 /** docs/TASK-25-IDENTITY-VEHICLE.md §1 — mirrors Aqsat.Application.Common.NationalIdValidator. */

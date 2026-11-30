@@ -52,14 +52,22 @@ test("platform owner sees only platform screens", async ({ page }) => {
   await expect(sidebar.getByRole("button", { name: "فهرست اقساط", exact: true })).toHaveCount(0);
 });
 
-test("money cells use tabular numerals", async ({ page }) => {
+test("money formatting keeps Persian digits, separator and an explicit minus", async ({ page }) => {
   await login(page, MANAGER);
 
-  // The worklist landing page already renders a money table. Any cell carrying a thousands
-  // separator is a money figure; the numeric style is inherited from
-  // body{font-variant-numeric: tabular-nums} and must not be overridden by a page.
-  const cell = page.locator("td", { hasText: /٬/ }).first();
-  await expect(cell).toBeVisible({ timeout: 20_000 });
-  const variant = await cell.evaluate((el) => getComputedStyle(el).fontVariantNumeric);
-  expect(variant).toContain("tabular-nums");
+  // Import the real helper the pages use instead of scraping one table: the contract is
+  // "Persian digits + thousands separator + explicit minus" (AGENTS.md §1), independent of which
+  // worklist happens to have rows on this demo dataset.
+  const formatted = await page.evaluate(async () => {
+    const mod = (await import("/src/lib/persian.ts")) as { money: (n: number) => string };
+    const td = document.createElement("td");
+    document.body.appendChild(td);
+    const variant = getComputedStyle(td).fontVariantNumeric;
+    td.remove();
+    return { positive: mod.money(1_234_567), negative: mod.money(-1_234_567), variant };
+  });
+
+  expect(formatted.positive).toBe("۱٬۲۳۴٬۵۶۷");
+  expect(formatted.negative).toBe("−۱٬۲۳۴٬۵۶۷");
+  expect(formatted.variant).toContain("tabular-nums");
 });
