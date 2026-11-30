@@ -31,8 +31,8 @@ export function fa(n: number | string): string {
 /// colour a loss/overdue figure; the sign is the non-colour cue.
 export function money(n: number): string {
   const rounded = Math.round(n);
-  const digits = fa(Math.abs(rounded).toLocaleString("en-US")).replace(/,/g, "٬");
-  return rounded < 0 ? `−${digits}` : digits;
+  const magnitude = fa(Math.abs(rounded).toLocaleString("en-US")).replace(/,/g, "٬");
+  return rounded < 0 ? `−${magnitude}` : magnitude;
 }
 
 /** docs/TASK-25-IDENTITY-VEHICLE.md §1 — mirrors Aqsat.Application.Common.NationalIdValidator. */

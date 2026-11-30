@@ -8,16 +8,16 @@ namespace Aqsat.UnitTests;
 /// (see Testing/TestDatabases.cs). The fixture runs before any test class's constructor — several
 /// classes seed in their constructor, so switching the database from a BeforeAfterTestAttribute
 /// would be too late (they would seed the base DB while the host used the collection DB).
-/// Collections stay serialized (AssemblyInfo.cs) because the API host reads AQSAT_TEST_CONNECTION
-/// from the process environment.
+/// Collections stay serialized (xunit.runner.json) because the API host reads
+/// AQSAT_TEST_CONNECTION from the process environment.
 /// </summary>
-[CollectionDefinition(TestCollections.Api1, DisableParallelization = true)]
+[CollectionDefinition(TestCollections.Api1)]
 public sealed class ApiCollection1 : ICollectionFixture<Api1DatabaseFixture>;
 
-[CollectionDefinition(TestCollections.Api2, DisableParallelization = true)]
+[CollectionDefinition(TestCollections.Api2)]
 public sealed class ApiCollection2 : ICollectionFixture<Api2DatabaseFixture>;
 
-[CollectionDefinition(TestCollections.Api3, DisableParallelization = true)]
+[CollectionDefinition(TestCollections.Api3)]
 public sealed class ApiCollection3 : ICollectionFixture<Api3DatabaseFixture>;
 
 public sealed class Api1DatabaseFixture

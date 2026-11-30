@@ -6,16 +6,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Aqsat.UnitTests;
 
 /// <summary>
-/// The test suite shares one persistent database and every fixture seeder only ever INSERTs. Across
-/// many runs the Roles/Users/Organizations (and their child) tables accumulate into the thousands,
-/// so queries like RoleManagement's List then scan tens of thousands of rows and blow past the
-/// 30s command timeout. Every WebApplicationFactory bootstrap reseeds fresh data via DevSeeder,
-/// so wiping the accumulation-prone tables once, before any test runs, is safe and idempotent.
+/// Every test database persists between runs and fixture seeders only ever INSERT, so
+/// Roles/Users/Organizations and their children accumulate until queries like RoleManagement's
+/// List scan tens of thousands of rows and blow past the 30s command timeout.
 ///
-/// The base database is also migrated and emptied once at assembly load, so unit tests that do not
-/// join an API collection (and therefore do not switch to a per-collection database) still see a
-/// valid, empty schema. Collection databases are migrated/emptied lazily by
-/// <see cref="TestDatabases"/> on first use.
+/// The base database is migrated and emptied once at assembly load so unit tests that stay outside
+/// an API collection see a valid, empty schema; each collection database is wiped by
+/// <see cref="TestDatabases.Use"/> from its fixture.
 /// </summary>
 internal static class TestDatabaseCleanup
 {

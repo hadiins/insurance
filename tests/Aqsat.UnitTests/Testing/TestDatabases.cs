@@ -1,10 +1,6 @@
-using System.Collections.Concurrent;
-using System.Reflection;
 using Aqsat.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using Xunit;
-using Xunit.Sdk;
 
 namespace Aqsat.UnitTests.Testing;
 
@@ -14,14 +10,11 @@ namespace Aqsat.UnitTests.Testing;
 /// `&lt;base&gt;_&lt;collection&gt;`, so a test can only ever see data its own collection created.
 /// That removes the old shared-database contract ("do not rely on order") from day-to-day tests.
 ///
-/// The switch is process-wide (the API host reads AQSAT_TEST_CONNECTION when it builds), which is
-/// why the assembly disables test parallelization — see AssemblyInfo.cs.
+/// The switch is process-wide (the API host reads AQSAT_TEST_CONNECTION when it builds), so test
+/// collections must not run in parallel — see xunit.runner.json.
 /// </summary>
 public static class TestDatabases
 {
-    private static readonly object Gate = new();
-    private static readonly HashSet<string> Prepared = new(StringComparer.OrdinalIgnoreCase);
-
     public static string BaseConnection { get; } =
         Environment.GetEnvironmentVariable("AQSAT_TEST_CONNECTION")
         ?? throw new InvalidOperationException(
@@ -44,40 +37,25 @@ public static class TestDatabases
         return builder.ConnectionString;
     }
 
-    /// <summary>Switches the suite to this collection's database, creating/migrating/emptying it once.</summary>
+    /// <summary>
+    /// Switches the suite to this collection's database and empties it. Called once per collection
+    /// by the collection fixture, which xUnit constructs before any test class in that collection.
+    /// </summary>
     public static void Use(string collection)
     {
         var connection = ConnectionFor(collection);
-        EnsurePrepared(connection);
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(connection)
+            .AddInterceptors(new AgencySessionContextInterceptor())
+            .Options;
+
+        using var context = new AppDbContext(options);
+        context.Database.Migrate(); // creates the database on first use
+        Wipe(context);
+
         CurrentConnection = connection;
         Environment.SetEnvironmentVariable("AQSAT_TEST_CONNECTION", connection);
-    }
-
-    /// <summary>Returns to the base database so unit tests outside a collection keep working.</summary>
-    public static void Reset()
-    {
-        CurrentConnection = BaseConnection;
-        Environment.SetEnvironmentVariable("AQSAT_TEST_CONNECTION", BaseConnection);
-    }
-
-    private static void EnsurePrepared(string connection)
-    {
-        var database = new SqlConnectionStringBuilder(connection).InitialCatalog;
-        lock (Gate)
-        {
-            if (!Prepared.Add(database)) { return; }
-
-            var options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlServer(connection)
-                .AddInterceptors(new AgencySessionContextInterceptor())
-                .Options;
-
-            using var context = new AppDbContext(options);
-            // A fresh collection database must be created and migrated on first use; an existing one
-            // (previous run) is emptied so fixtures start from a known state.
-            context.Database.Migrate();
-            Wipe(context);
-        }
     }
 
     /// <summary>

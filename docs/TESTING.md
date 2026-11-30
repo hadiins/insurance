@@ -30,7 +30,8 @@ Consequences:
 
 - A collection can only see data its own tests created, so no test depends on execution order or
   on another area's leftovers.
-- Collections are still **serialized** (`AssemblyInfo.cs`): the API host reads
+- Collections are still **serialized** (`parallelizeTestCollections: false` in
+  `xunit.runner.json`): the API host reads
   `AQSAT_TEST_CONNECTION` from the process environment when it starts, and the collection fixture
   swaps that variable. Parallel collections would hand one collection's host another collection's
   database.
