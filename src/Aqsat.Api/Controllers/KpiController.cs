@@ -1,4 +1,5 @@
 using Aqsat.Application.Auth;
+using Aqsat.Application.Common;
 using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
@@ -29,7 +30,7 @@ public sealed class KpiController(AppDbContext dbContext, TimeProvider timeProvi
     [HttpGet]
     public async Task<ActionResult<KpiDashboardDto>> Get([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
     {
-        var today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
+        var today = IranClock.Today(timeProvider);
         var end = to ?? today;
         var start = from ?? end.AddDays(-29);
         if (start > end)

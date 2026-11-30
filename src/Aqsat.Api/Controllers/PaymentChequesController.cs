@@ -19,11 +19,11 @@ namespace Aqsat.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/payment-cheques")]
-[Authorize(Policy = Permissions.PolicyRead)]
 public sealed class PaymentChequesController(
     AppDbContext dbContext, ICurrentUserContext currentUser, PaymentReversalService reversalService) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Policy = Permissions.PolicyRead)]
     public async Task<ActionResult<IReadOnlyList<PaymentChequeDto>>> List([FromQuery] string? status, CancellationToken ct)
     {
         // A bounced cheque's Payment is soft-deleted by the reversal — the global soft-delete

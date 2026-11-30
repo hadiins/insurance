@@ -36,6 +36,6 @@ public sealed class RequestMetricsMiddleware(
     {
         var endpoint = context.GetEndpoint() as Microsoft.AspNetCore.Routing.RouteEndpoint;
         var pattern = endpoint?.RoutePattern.RawText;
-        return string.IsNullOrEmpty(pattern) ? context.Request.Path.Value : pattern;
+        return string.IsNullOrEmpty(pattern) ? "(unmatched)" : pattern;
     }
 }

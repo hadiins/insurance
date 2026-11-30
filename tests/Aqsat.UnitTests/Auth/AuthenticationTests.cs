@@ -40,6 +40,32 @@ public class AuthenticationTests : IClassFixture<WebApplicationFactory<Program>>
         return body!.Token;
     }
 
+    /// <summary>docs/UPDATE-SYSTEM.md rule 1: Platform.Owner belongs to a separate Headquarters
+    /// identity, never an agency role. The platform panel is gated purely by that permission, so a
+    /// manager silently carrying it made the owner view and the agency view indistinguishable.</summary>
+    [Fact]
+    public async Task Seeded_fixture_keeps_platform_owner_on_a_separate_headquarters_account()
+    {
+        var (fixture, client) = await SeedAndCreateClientAsync();
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await LoginAsync(client, fixture.DualAgencyManagerMobile));
+        client.DefaultRequestHeaders.Add("X-Organization-Id", fixture.AgencyAId.ToString());
+        var manager = await client.GetFromJsonAsync<MeResponse>("/api/auth/me");
+        Assert.DoesNotContain("Platform.Owner", manager!.Permissions);
+        Assert.Contains("Payment.Write", manager.Permissions);
+
+        var ownerClient = _factory.CreateClient();
+        ownerClient.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await LoginAsync(ownerClient, fixture.PlatformOwnerMobile));
+        ownerClient.DefaultRequestHeaders.Add("X-Organization-Id", fixture.HeadquartersId.ToString());
+        var owner = await ownerClient.GetFromJsonAsync<MeResponse>("/api/auth/me");
+        Assert.Contains("Platform.Owner", owner!.Permissions);
+        Assert.DoesNotContain("Payment.Write", owner.Permissions);
+        var membership = Assert.Single(owner.Organizations);
+        Assert.Equal(fixture.HeadquartersId, membership.OrganizationId);
+    }
+
     [Fact]
     public async Task Login_then_me_lists_both_organizations_for_the_dual_agency_user()
     {

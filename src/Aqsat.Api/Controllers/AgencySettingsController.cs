@@ -23,11 +23,11 @@ namespace Aqsat.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/settings/agency")]
-[Authorize(Policy = Permissions.PolicyRead)]
 public sealed class AgencySettingsController(
     AppDbContext dbContext, ICurrentUserContext currentUser, IAgencyOtpService agencyOtpService) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Policy = Permissions.PolicyReadOrSettingsWrite)]
     public async Task<ActionResult<AgencySettingsDto>> Get(CancellationToken ct)
     {
         var organization = await dbContext.Organizations.AsNoTracking()

@@ -12,10 +12,10 @@ namespace Aqsat.Api.Controllers;
 /// <summary>«دسته‌بندی هزینه‌ها» — agency-definable, never a fixed system list.</summary>
 [ApiController]
 [Route("api/settings/expense-categories")]
-[Authorize(Policy = Permissions.PolicyRead)]
 public sealed class ExpenseCategoriesController(AppDbContext dbContext, ICurrentUserContext currentUser) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Policy = Permissions.ReferenceDataRead)]
     public async Task<ActionResult<IReadOnlyList<ExpenseCategoryDto>>> List(CancellationToken ct)
     {
         var categories = await dbContext.ExpenseCategories.AsNoTracking()

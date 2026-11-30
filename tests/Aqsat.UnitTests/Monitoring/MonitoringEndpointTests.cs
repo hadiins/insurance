@@ -31,32 +31,16 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
         _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
     }
 
-    private async Task<HttpClient> LoginClientAsync(DevSeeder.SeededAuthFixture fixture, Guid orgId)
+    private async Task<HttpClient> LoginClientAsync(string mobile, Guid orgId)
     {
         var client = _factory.CreateClient();
         var login = await client.PostAsJsonAsync(
-            "/api/auth/login", new LoginRequest(fixture.DualAgencyManagerMobile, DevSeeder.SeededUserPassword));
+            "/api/auth/login", new LoginRequest(mobile, DevSeeder.SeededUserPassword));
         login.EnsureSuccessStatusCode();
         var token = (await login.Content.ReadFromJsonAsync<LoginResponse>())!.Token;
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         client.DefaultRequestHeaders.Add("X-Organization-Id", orgId.ToString());
         return client;
-    }
-
-    private static async Task GrantPlatformOwnerAsync(DevSeeder.SeededAuthFixture fixture)
-    {
-        await using var context = TestDbContextFactory.Create();
-        var ownerRole = new Role { Name = $"MonOwner-{Guid.NewGuid():N}"[..24] };
-        context.Roles.Add(ownerRole);
-        await context.SaveChangesAsync();
-        context.RolePermissions.Add(new RolePermission { RoleId = ownerRole.Id, Permission = Permissions.PlatformOwner });
-        context.UserOrgRoles.Add(new UserOrgRole
-        {
-            UserId = fixture.DualAgencyManagerId,
-            OrganizationId = fixture.HeadquartersId,
-            RoleId = ownerRole.Id,
-        });
-        await context.SaveChangesAsync();
     }
 
     /// <summary>Wipes the platform metric table so the aggregation assertions are exact — the
@@ -92,9 +76,9 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/monitoring/overview")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/monitoring/security/events")).StatusCode);
 
-        // An agency-B login: the seeded staff role there deliberately excludes Platform.Owner
-        // (the manager role at agency A carries every permission, including this one).
-        var agencyUser = await LoginClientAsync(fixture, fixture.AgencyBId);
+        // An agency-B login: the seeded staff role there deliberately excludes Platform.Owner —
+        // only the separate Headquarters owner account carries it.
+        var agencyUser = await LoginClientAsync(fixture.DualAgencyManagerMobile, fixture.AgencyBId);
         Assert.Equal(HttpStatusCode.Forbidden, (await agencyUser.GetAsync("/api/monitoring/overview")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await agencyUser.GetAsync("/api/monitoring/alert-rules")).StatusCode);
 
@@ -134,7 +118,6 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
         await ClearMetricSamplesAsync();
         await using var seedContext = TestDbContextFactory.Create();
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
-        await GrantPlatformOwnerAsync(fixture);
 
         // Three minutes inside the last hour: 120 requests / 6 errors total, a distinctive latency
         // peak, and one "down" sample so uptime lands at 66.67%.
@@ -161,7 +144,7 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
                 ProcessMemoryMb = 512, ThreadCount = 20, DiskFreeGb = 40, HealthStatus = "ok",
             });
 
-        var owner = await LoginClientAsync(fixture, fixture.HeadquartersId);
+        var owner = await LoginClientAsync(fixture.PlatformOwnerMobile, fixture.HeadquartersId);
         var overview = await owner.GetFromJsonAsync<MonitoringOverviewDto>("/api/monitoring/overview?range=1h");
 
         Assert.NotNull(overview);
@@ -183,7 +166,6 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
         await ClearMetricSamplesAsync();
         await using var seedContext = TestDbContextFactory.Create();
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
-        await GrantPlatformOwnerAsync(fixture);
 
         // Three consecutive minutes engineered to sit inside ONE 10-minute bucket (the 24h step),
         // so the endpoint must merge them into a single chart point.
@@ -208,7 +190,7 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
                 ThreadCount = 10, DiskFreeGb = 30, HealthStatus = "ok",
             });
 
-        var owner = await LoginClientAsync(fixture, fixture.HeadquartersId);
+        var owner = await LoginClientAsync(fixture.PlatformOwnerMobile, fixture.HeadquartersId);
         var points = await owner.GetFromJsonAsync<List<TimeseriesPointDto>>("/api/monitoring/timeseries?range=24h");
 
         var point = Assert.Single(points!);
@@ -225,8 +207,7 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
     {
         await using var seedContext = TestDbContextFactory.Create();
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
-        await GrantPlatformOwnerAsync(fixture);
-        var owner = await LoginClientAsync(fixture, fixture.HeadquartersId);
+        var owner = await LoginClientAsync(fixture.PlatformOwnerMobile, fixture.HeadquartersId);
 
         // Create.
         var create = await owner.PostAsJsonAsync("/api/monitoring/alert-rules", new CreateAlertRuleRequest(

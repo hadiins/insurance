@@ -185,11 +185,23 @@ internal static class HistogramEdgeExtensions
 /// </summary>
 public sealed class EfCommandDurationStats
 {
+    private const int MaxEntries = 500;
     private readonly ConcurrentDictionary<string, QueryStat> _stats = new();
 
     public void Record(string commandText, TimeSpan duration)
     {
         var key = commandText.Length > 200 ? commandText[..200] : commandText;
+        if (_stats.TryGetValue(key, out var existing))
+        {
+            _stats[key] = existing.Record(duration);
+            return;
+        }
+
+        if (_stats.Count >= MaxEntries)
+        {
+            return;
+        }
+
         _stats.AddOrUpdate(key, _ => new QueryStat(key, 1, duration.TotalMilliseconds, duration.TotalMilliseconds),
             (_, s) => s.Record(duration));
     }

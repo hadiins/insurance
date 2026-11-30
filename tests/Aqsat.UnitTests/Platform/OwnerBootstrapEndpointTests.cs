@@ -20,6 +20,7 @@ namespace Aqsat.UnitTests.Platform;
 public class OwnerBootstrapEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private const string TestSecret = "test-owner-secret";
+    private const string OwnerRoleName = "مالک نرم‌افزار";
     private readonly WebApplicationFactory<Program> _factory;
 
     public OwnerBootstrapEndpointTests(WebApplicationFactory<Program> factory)
@@ -57,15 +58,15 @@ public class OwnerBootstrapEndpointTests : IClassFixture<WebApplicationFactory<P
         Assert.Equal(SecuritySeverity.Warning, suspiciousEvent.Severity);
 
         var statusBefore = await client.GetFromJsonAsync<BootstrapStatusDto>("/api/platform/bootstrap-owner/status");
-        if (!statusBefore!.Available)
-        {
-            // Another test (e.g. RoleManagementEndpointTests) already created an owner-holding
-            // membership in this shared database — verify the "only once" guard still holds and stop.
-            var blocked = await client.PostAsJsonAsync(
-                "/api/platform/bootstrap-owner", new BootstrapOwnerRequest(TestSecret, "مالک آزمایشی", mobile, "Owner-Pass1"));
-            Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
-            return;
-        }
+        Assert.NotNull(statusBefore);
+
+        // The seeded fixture always contains a platform owner now, so a plain "some owner exists"
+        // run would never reach the success path. Strip the owner state instead of returning early:
+        // this test must cover wrong-secret AND successful bootstrap regardless of test order.
+        await ResetOwnerBootstrapStateAsync();
+
+        var statusAfterReset = await client.GetFromJsonAsync<BootstrapStatusDto>("/api/platform/bootstrap-owner/status");
+        Assert.True(statusAfterReset!.Available);
 
         var response = await client.PostAsJsonAsync(
             "/api/platform/bootstrap-owner", new BootstrapOwnerRequest(TestSecret, "مالک آزمایشی", mobile, "Owner-Pass1"));
@@ -90,53 +91,15 @@ public class OwnerBootstrapEndpointTests : IClassFixture<WebApplicationFactory<P
     /// (no role holding Platform.Owner yet) the bootstrap must create the role itself. The old
     /// code set the scalar FK `RoleId = ownerRole.Id` on an UNSAVED role whose server-generated
     /// Id (NEWSEQUENTIALID) doesn't exist yet — EF saw no dependency, ordered the RolePermissions
-    /// INSERT before Roles, and SQL threw FK_RolePermissions_Roles_RoleId (error 547). The other
-    /// test above never exercises this path because some other test in the shared database has
-    /// normally already created an owner; this test strips that state first. Test-database-only
-    /// physical deletes are safe: the suite wipes its tables on every run anyway.</summary>
+    /// INSERT before Roles, and SQL threw FK_RolePermissions_Roles_RoleId (error 547). Both tests
+    /// strip owner state first, so neither depends on test order or on a previous run; this one
+    /// additionally pins that the bootstrap mints «مالک نرم‌افزار» itself rather than reusing a
+    /// fixture role. Test-database-only physical deletes are safe: the suite wipes its tables on
+    /// every run anyway.</summary>
     [Fact]
     public async Task Bootstrap_creates_owner_role_itself_on_a_fresh_install()
     {
-        await using var setup = TestDbContextFactory.Create();
-
-        // Simulate a fresh install: no membership may hold Platform.Owner.
-        var ownerMemberships = await setup.UserOrgRoles
-            .Include(m => m.Role).ThenInclude(r => r.RolePermissions)
-            .Where(m => !m.IsDeleted && m.Role.RolePermissions.Any(p => p.Permission == Permissions.PlatformOwner && !p.IsDeleted))
-            .ToListAsync();
-        foreach (var membership in ownerMemberships)
-        {
-            membership.IsDeleted = true;
-            membership.DeletedAt = DateTimeOffset.UtcNow;
-        }
-
-        // Free the canonical owner-role name (Roles.Name is UNIQUELY indexed, deleted rows
-        // included) so the bootstrap can insert its own role fresh.
-        var staleRoles = await setup.Roles
-            .Include(r => r.RolePermissions)
-            .Where(r => r.Name == "مالک نرم‌افزار")
-            .ToListAsync();
-        foreach (var role in staleRoles)
-        {
-            setup.RolePermissions.RemoveRange(role.RolePermissions);
-            setup.Roles.Remove(role);
-        }
-
-        // Other tests mint their own owner roles (Owner-xxxxxx holding Platform.Owner). The
-        // bootstrap reuses ANY system role holding that permission, so every such role must be
-        // soft-deleted too — otherwise a shared-database run "fresh install" silently reuses one
-        // and the created membership never lands on «مالک نرم‌افزار».
-        var otherOwnerRoles = await setup.Roles
-            .Where(r => r.Name != "مالک نرم‌افزار"
-                && r.RolePermissions.Any(p => p.Permission == Permissions.PlatformOwner && !p.IsDeleted))
-            .ToListAsync();
-        foreach (var role in otherOwnerRoles)
-        {
-            role.IsDeleted = true;
-            role.DeletedAt = DateTimeOffset.UtcNow;
-        }
-
-        await setup.SaveChangesAsync();
+        await ResetOwnerBootstrapStateAsync();
 
         var client = _factory.CreateClient();
         var uniqueTag = Guid.NewGuid().ToString("N")[..8];
@@ -150,7 +113,7 @@ public class OwnerBootstrapEndpointTests : IClassFixture<WebApplicationFactory<P
         await using var verify = TestDbContextFactory.Create();
         var ownerRole = await verify.Roles.AsNoTracking()
             .Include(r => r.RolePermissions)
-            .FirstOrDefaultAsync(r => r.Name == "مالک نرم‌افزار");
+            .FirstOrDefaultAsync(r => r.Name == OwnerRoleName);
         Assert.NotNull(ownerRole);
         Assert.True(ownerRole!.IsSystemRole);
         Assert.Contains(ownerRole.RolePermissions, p => p.Permission == Permissions.PlatformOwner);
@@ -161,6 +124,44 @@ public class OwnerBootstrapEndpointTests : IClassFixture<WebApplicationFactory<P
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login.Token);
         var me = await client.GetFromJsonAsync<MeResponse>("/api/auth/me");
         Assert.Contains("Platform.Owner", me!.Permissions);
+    }
+
+    /// <summary>Simulates a fresh install in the shared test database: no role holding
+    /// Platform.Owner remains reachable. The canonical «مالک نرم‌افزار» role is physically removed
+    /// (Roles.Name is UNIQUELY indexed, deleted rows included, so the bootstrap could otherwise not
+    /// insert it); any other test-minted Owner-xxxxxx role is only soft-deleted because the
+    /// bootstrap reuses ANY system role holding that permission. Used by both tests so neither
+    /// depends on run order.</summary>
+    private static async Task ResetOwnerBootstrapStateAsync()
+    {
+        await using var setup = TestDbContextFactory.Create();
+
+        var ownerRoles = await setup.Roles
+            .Include(r => r.RolePermissions)
+            .Where(r => r.Name == OwnerRoleName
+                || r.RolePermissions.Any(p => p.Permission == Permissions.PlatformOwner && !p.IsDeleted))
+            .ToListAsync();
+
+        // Deleting a role requires every dependent membership gone (UserOrgRole.RoleId is a
+        // required FK), and removing them also makes the soft-deleted roles unreachable.
+        // Test-database-only physical deletes are safe — the suite wipes its tables every run.
+        var roleIds = ownerRoles.Select(r => r.Id).ToList();
+        setup.UserOrgRoles.RemoveRange(
+            await setup.UserOrgRoles.Where(m => roleIds.Contains(m.RoleId)).ToListAsync());
+
+        foreach (var role in ownerRoles.Where(r => r.Name == OwnerRoleName))
+        {
+            setup.RolePermissions.RemoveRange(role.RolePermissions);
+            setup.Roles.Remove(role);
+        }
+
+        foreach (var role in ownerRoles.Where(r => r.Name != OwnerRoleName))
+        {
+            role.IsDeleted = true;
+            role.DeletedAt = DateTimeOffset.UtcNow;
+        }
+
+        await setup.SaveChangesAsync();
     }
 
     private sealed record BootstrapStatusDto(bool Available);

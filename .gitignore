@@ -69,3 +69,8 @@ publish-*/
 src/aqsat-web/*.zip
 .claude-flow/harness-active-policy.json
 .claude-flow/security/audit-status.json
+
+# Playwright (src/aqsat-web/e2e) — local run output
+src/aqsat-web/test-results/
+src/aqsat-web/playwright-report/
+/tmp/

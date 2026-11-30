@@ -119,18 +119,27 @@ public static class DevSeeder
         Guid DualAgencyManagerId,
         string DualAgencyManagerMobile,
         Guid AgencyOnlyStaffId,
-        string AgencyOnlyStaffMobile);
+        string AgencyOnlyStaffMobile,
+        Guid PlatformOwnerId,
+        string PlatformOwnerMobile);
 
     /// <summary>
     /// Builds the 3-level Organization tree CLAUDE.md requires from day one (only Agency ships in
     /// Phase 1, but the hierarchy and RLS predicate must already support all three), plus Role/
     /// RolePermission/UserOrgRole fixtures proving Task 4's own check: one user with roles in two
-    /// agencies (org switching) and one user missing Payment.Write (403 check).
+    /// agencies (org switching) and one user missing Payment.Write (403 check). A third, separate
+    /// identity holds Platform.Owner at Headquarters: agency roles never carry that permission, so
+    /// the owner panel and the agency panel are never the same view.
     /// None of these tables carry AgencyId — Organization is the tenant itself, AppUser/Role/
     /// RolePermission/UserOrgRole are the identity tables Task 3 exempted from RLS — so this needs
     /// no AgencyContext at all, matching the real login flow that must work before any scope exists.
     /// </summary>
-    public static async Task<SeededAuthFixture> SeedAuthFixtureAsync(AppDbContext context, CancellationToken ct = default)
+    /// <param name="managerMobile">Optional fixed mobiles: the browser demo uses stable numbers so
+    /// bookmarks, docs and screenshots survive a reseed; tests leave them null for a random, unique
+    /// value per fixture run.</param>
+    public static async Task<SeededAuthFixture> SeedAuthFixtureAsync(
+        AppDbContext context, CancellationToken ct = default,
+        string? managerMobile = null, string? staffMobile = null, string? ownerMobile = null)
     {
         // Role.Name, AppUser.Mobile, and Organization.Code are all globally unique (neither table
         // carries AgencyId, so there's no per-agency scope to make repeats safe the way
@@ -163,13 +172,20 @@ public static class DevSeeder
 
         var managerRole = new Role { Name = $"Manager-{suffix}" };
         var staffRole = new Role { Name = $"Staff-{suffix}" };
-        context.Roles.AddRange(managerRole, staffRole);
+        // The platform owner is a SEPARATE identity at Headquarters (docs/UPDATE-SYSTEM.md rule 1:
+        // "belongs to you, not any agency"). Agency roles must never carry Platform.Owner — the
+        // UI's whole platform panel is permission-gated, so an agency manager holding it would see
+        // every owner screen and the two roles would be indistinguishable in the browser.
+        var ownerRole = new Role { Name = $"Owner-{suffix}", IsSystemRole = true };
+        context.Roles.AddRange(managerRole, staffRole, ownerRole);
         await context.SaveChangesAsync(ct);
 
-        foreach (var permission in Permissions.All)
+        foreach (var permission in Permissions.All.Where(p => p != Permissions.PlatformOwner))
         {
             context.RolePermissions.Add(new RolePermission { RoleId = managerRole.Id, Permission = permission });
         }
+
+        context.RolePermissions.Add(new RolePermission { RoleId = ownerRole.Id, Permission = Permissions.PlatformOwner });
 
         foreach (var permission in Permissions.All.Where(p => p is not (Permissions.PaymentWrite or Permissions.SettingsWrite or Permissions.PlatformOwner)))
         {
@@ -181,13 +197,16 @@ public static class DevSeeder
         var hasher = new PasswordHasher();
         var passwordHash = hasher.Hash(SeededUserPassword);
 
-        // Mobile is globally unique — random 8-digit suffix keeps re-runs collision-free in practice.
-        var dualAgencyManagerMobile = $"091{Random.Shared.Next(10_000_000, 99_999_999)}";
-        var agencyOnlyStaffMobile = $"091{Random.Shared.Next(10_000_000, 99_999_999)}";
+        // Mobile is globally unique — a random 8-digit suffix keeps re-runs collision-free in
+        // practice, unless the caller pinned demo numbers.
+        var dualAgencyManagerMobile = managerMobile ?? $"091{Random.Shared.Next(10_000_000, 99_999_999)}";
+        var agencyOnlyStaffMobile = staffMobile ?? $"091{Random.Shared.Next(10_000_000, 99_999_999)}";
+        var platformOwnerMobile = ownerMobile ?? $"091{Random.Shared.Next(10_000_000, 99_999_999)}";
 
         var dualAgencyManager = new AppUser { FullName = "مدیر دونمایندگی", Mobile = dualAgencyManagerMobile, PasswordHash = passwordHash, IsActive = true };
         var agencyOnlyStaff = new AppUser { FullName = "کارمند بدون دسترسی پرداخت", Mobile = agencyOnlyStaffMobile, PasswordHash = passwordHash, IsActive = true };
-        context.Users.AddRange(dualAgencyManager, agencyOnlyStaff);
+        var platformOwner = new AppUser { FullName = "مالک پلتفرم", Mobile = platformOwnerMobile, PasswordHash = passwordHash, IsActive = true };
+        context.Users.AddRange(dualAgencyManager, agencyOnlyStaff, platformOwner);
         await context.SaveChangesAsync(ct);
 
         AgencyContext.Current = agencyA.Id;
@@ -205,12 +224,148 @@ public static class DevSeeder
         context.UserOrgRoles.AddRange(
             new UserOrgRole { UserId = dualAgencyManager.Id, OrganizationId = agencyA.Id, RoleId = managerRole.Id },
             new UserOrgRole { UserId = dualAgencyManager.Id, OrganizationId = agencyB.Id, RoleId = staffRole.Id },
-            new UserOrgRole { UserId = agencyOnlyStaff.Id, OrganizationId = agencyA.Id, RoleId = staffRole.Id });
+            new UserOrgRole { UserId = agencyOnlyStaff.Id, OrganizationId = agencyA.Id, RoleId = staffRole.Id },
+            // Owner membership lives at Headquarters only — never inside an agency.
+            new UserOrgRole { UserId = platformOwner.Id, OrganizationId = hq.Id, RoleId = ownerRole.Id });
         await context.SaveChangesAsync(ct);
 
         return new SeededAuthFixture(
             hq.Id, regional.Id, agencyA.Id, agencyB.Id,
             dualAgencyManager.Id, dualAgencyManager.Mobile,
-            agencyOnlyStaff.Id, agencyOnlyStaff.Mobile);
+            agencyOnlyStaff.Id, agencyOnlyStaff.Mobile,
+            platformOwner.Id, platformOwner.Mobile);
+    }
+
+    public sealed record SeededBrowserDemo(
+        SeededAuthFixture Auth,
+        Guid CustomerId,
+        Guid TargetPolicyId,
+        Guid OlderPolicyId);
+
+    /// <summary>
+    /// Seed behind the browser-walkthrough database (`scripts/reseed-ui-db.ps1`): the auth fixture
+    /// plus one customer in agency A with two installment policies, so screens that need "one
+    /// customer, two policies" (early settlement, bulk receipt) have real data. Lives here rather
+    /// than in a throwaway test file so the demo database is reproducible from the command line.
+    /// </summary>
+    /// <summary>Fixed demo logins (password <see cref="SeededUserPassword"/>): a reseed keeps the
+    /// same numbers, so browser bookmarks, screenshots and E2E specs do not break.</summary>
+    public const string DemoManagerMobile = "09120000001";
+    public const string DemoOwnerMobile = "09120000002";
+    public const string DemoStaffMobile = "09120000003";
+
+    public static async Task<SeededBrowserDemo> SeedBrowserDemoAsync(AppDbContext context, CancellationToken ct = default)
+    {
+        var auth = await SeedAuthFixtureAsync(context, ct, DemoManagerMobile, DemoStaffMobile, DemoOwnerMobile);
+        await InsuranceLineSeeder.EnsureSeededAsync(context, ct);
+        var thirdPartyLineId = await GetThirdPartyLineIdAsync(context, ct);
+
+        AgencyContext.Current = auth.AgencyAId;
+
+        var vehicle = new Vehicle { AgencyId = auth.AgencyAId, Plate = "77س777-11" };
+        var customer = new Customer { AgencyId = auth.AgencyAId, ExternalCode = "UI-CUST-1", FullName = "مشتری آزمون رابط" };
+        context.Vehicles.Add(vehicle);
+        context.Customers.Add(customer);
+        await context.SaveChangesAsync(ct);
+
+        var today = IranClock.Today();
+        var target = new Policy
+        {
+            AgencyId = auth.AgencyAId,
+            PolicyNumber = "UI-TARGET-01",
+            InsuranceLineId = thirdPartyLineId,
+            CustomerId = customer.Id,
+            VehicleId = vehicle.Id,
+            ContractName = "مشتری دو بیمه‌نامه",
+            IsInstallment = true,
+            IssueDate = today,
+            StartDate = today,
+            EndDate = today.AddYears(1),
+            NetPremium = 3_000_000,
+            DownPayment = 0,
+            InstallmentCount = 3,
+            Status = PolicyStatus.Active,
+        };
+        var older = new Policy
+        {
+            AgencyId = auth.AgencyAId,
+            PolicyNumber = "UI-OLDER-01",
+            InsuranceLineId = thirdPartyLineId,
+            CustomerId = customer.Id,
+            VehicleId = vehicle.Id,
+            ContractName = "بیمه‌نامهٔ قدیمی‌تر",
+            IsInstallment = true,
+            IssueDate = today.AddMonths(-6),
+            StartDate = today.AddMonths(-6),
+            EndDate = today.AddMonths(6),
+            NetPremium = 500_000,
+            DownPayment = 0,
+            InstallmentCount = 1,
+            Status = PolicyStatus.Active,
+        };
+        context.Policies.AddRange(target, older);
+        await context.SaveChangesAsync(ct);
+
+        for (var seq = 1; seq <= 3; seq++)
+        {
+            context.Installments.Add(new Installment
+            {
+                AgencyId = auth.AgencyAId,
+                PolicyId = target.Id,
+                SeqNo = seq,
+                DueDate = today.AddMonths(seq),
+                SettlementDeadline = today.AddMonths(seq).AddDays(3),
+                Amount = 1_000_000,
+                Status = InstallmentStatus.Unpaid,
+            });
+        }
+
+        context.Installments.Add(new Installment
+        {
+            AgencyId = auth.AgencyAId,
+            PolicyId = older.Id,
+            SeqNo = 1,
+            DueDate = today.AddMonths(-4),
+            SettlementDeadline = today.AddMonths(-4).AddDays(3),
+            Amount = 500_000,
+            Status = InstallmentStatus.Unpaid,
+        });
+
+        // Third policy is cancelled and fully settled: the walkthrough needs the cancelled and
+        // settled badges too, not just active/unpaid rows.
+        var cancelled = new Policy
+        {
+            AgencyId = auth.AgencyAId,
+            PolicyNumber = "UI-VOID-01",
+            InsuranceLineId = thirdPartyLineId,
+            CustomerId = customer.Id,
+            VehicleId = vehicle.Id,
+            ContractName = "بیمه‌نامهٔ باطل‌شده",
+            IsInstallment = true,
+            IssueDate = today.AddMonths(-2),
+            StartDate = today.AddMonths(-2),
+            EndDate = today.AddMonths(10),
+            NetPremium = 800_000,
+            DownPayment = 0,
+            InstallmentCount = 1,
+            Status = PolicyStatus.Cancelled,
+        };
+        context.Policies.Add(cancelled);
+        await context.SaveChangesAsync(ct);
+
+        context.Installments.Add(new Installment
+        {
+            AgencyId = auth.AgencyAId,
+            PolicyId = cancelled.Id,
+            SeqNo = 1,
+            DueDate = today.AddMonths(-1),
+            SettlementDeadline = today.AddMonths(-1).AddDays(3),
+            Amount = 800_000,
+            PaidAmount = 800_000,
+            Status = InstallmentStatus.Settled,
+        });
+        await context.SaveChangesAsync(ct);
+
+        return new SeededBrowserDemo(auth, customer.Id, target.Id, older.Id);
     }
 }

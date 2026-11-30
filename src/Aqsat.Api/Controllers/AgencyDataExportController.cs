@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Aqsat.Application.Auth;
+using Aqsat.Application.Common;
 using Aqsat.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -71,7 +72,7 @@ public sealed class AgencyDataExportController(AppDbContext dbContext, TimeProvi
             await Add("audit-log", dbContext.AuditEntries);
         }
 
-        var stamp = timeProvider.GetLocalNow().ToString("yyyyMMdd-HHmm");
+        var stamp = timeProvider.GetUtcNow().ToOffset(IranClock.Offset).ToString("yyyyMMdd-HHmm");
         return File(buffer.ToArray(), "application/zip", $"agency-export-{stamp}.zip");
     }
 }

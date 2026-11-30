@@ -30,7 +30,7 @@ public sealed class RiskAssessmentJob(
         foreach (var agencyId in agencyIds)
         {
             // RLS: each agency's customers are only visible once the scope matches.
-            AgencyContext.Current = agencyId;
+            using var _ = AgencyContext.BeginScope(agencyId);
 
             var customerIds = await dbContext.Policies
                 .AsNoTracking()

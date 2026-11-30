@@ -28,7 +28,7 @@ public sealed class DeadlineRecalculationJob(AppDbContext dbContext, IHolidayChe
         {
             // Each agency's rows are only visible on this connection once AgencyContext.Current
             // matches — RLS is not a per-query filter you can pass an argument to.
-            AgencyContext.Current = agencyId;
+            using var _ = AgencyContext.BeginScope(agencyId);
 
             var orgSettings = await dbContext.OrgSettings
                 .AsNoTracking()

@@ -39,6 +39,42 @@ $env:AQSAT_TEST_CONNECTION = 'Server=localhost;Database=AqsatTest;User Id=sa;Pas
 dotnet test tests/Aqsat.UnitTests/Aqsat.UnitTests.csproj
 ```
 
+On Windows prefer `scripts/test.ps1`, which also pins `TMP`/`TEMP` to a writable, gitignored
+`.tmp-test/` folder (ClosedXML's xlsx tests fail when the OS temp folder is not writable):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test.ps1
+# extra arguments go to dotnet test, e.g. -Filter "FullyQualifiedName~OwnerBootstrap"
+```
+
+### Browser-walkthrough database (`AqsatUI`)
+
+The demo database used for clicking through the UI (two agencies with a dual-agency manager, a
+separate Headquarters platform owner, and one customer holding two installment policies) is
+rebuilt from scratch with one command instead of a throwaway test:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reseed-ui-db.ps1
+```
+
+It stops the API, drops `AqsatUI`, seeds it through `src/Aqsat.DemoSeed`
+(`DevSeeder.SeedBrowserDemoAsync`), then starts the API on `http://127.0.0.1:5027`. `-SkipApiStart`
+seeds without starting the API; `-Database` / `-ApiPort` retarget it; `-WhatIf` only reports what
+would happen; real/shared database names need an explicit `-Force`. Run the script directly in a
+terminal, not inside a pipe — the API keeps running after the script reports the database is ready.
+
+The demo logins are fixed (password `Passw0rd!1` for all) so they survive a reseed:
+
+| Role | Mobile |
+| --- | --- |
+| Agency manager (two agencies) | `09120000001` |
+| Platform owner (Headquarters) | `09120000002` |
+| Agency staff (no Payment.Write) | `09120000003` |
+
+The demo data is one customer with three policies — `UI-TARGET-01` (3 installments), `UI-OLDER-01`
+(overdue) and `UI-VOID-01` (cancelled, settled) — and `Aqsat.DemoSeed` fails (exit code 4) if that
+contract ever stops holding.
+
 ## Deployment
 
 ### Build

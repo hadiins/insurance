@@ -18,10 +18,10 @@ namespace Aqsat.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/settings/policy-number")]
-[Authorize(Policy = Permissions.PolicyRead)]
 public sealed class PolicyNumberSettingsController(AppDbContext dbContext, ICurrentUserContext currentUser) : ControllerBase
 {
     [HttpGet("line-codes")]
+    [Authorize(Policy = Permissions.PolicyReadOrSettingsWrite)]
     public async Task<ActionResult<IReadOnlyList<InsuranceLineCodeDto>>> LineCodes(CancellationToken ct)
     {
         await EnsureDefaultsAsync(ct);
@@ -127,6 +127,7 @@ public sealed class PolicyNumberSettingsController(AppDbContext dbContext, ICurr
     }
 
     [HttpGet("format")]
+    [Authorize(Policy = Permissions.PolicyReadOrSettingsWrite)]
     public async Task<ActionResult<PolicyNumberFormatDto>> GetFormat(CancellationToken ct)
     {
         var format = await EnsureDefaultsAsync(ct);

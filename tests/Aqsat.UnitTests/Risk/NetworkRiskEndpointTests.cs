@@ -47,11 +47,11 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
         return new AesFieldEncryptor(configuration);
     }
 
-    private async Task<HttpClient> LoginClientAsync(DevSeeder.SeededAuthFixture fixture, Guid orgId)
+    private async Task<HttpClient> LoginClientAsync(string mobile, Guid orgId)
     {
         var client = _factory.CreateClient();
         var login = await client.PostAsJsonAsync(
-            "/api/auth/login", new LoginRequest(fixture.DualAgencyManagerMobile, DevSeeder.SeededUserPassword));
+            "/api/auth/login", new LoginRequest(mobile, DevSeeder.SeededUserPassword));
         login.EnsureSuccessStatusCode();
         var token = (await login.Content.ReadFromJsonAsync<LoginResponse>())!.Token;
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -134,24 +134,6 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
         return (customer.Id, nationalId);
     }
 
-    /// <summary>Gives the dual-agency manager a Platform.Owner role at the seeded HQ so the test
-    /// can drive the settings endpoints exactly the way the real owner would.</summary>
-    private static async Task GrantPlatformOwnerAsync(DevSeeder.SeededAuthFixture fixture)
-    {
-        await using var context = TestDbContextFactory.Create();
-        var ownerRole = new Role { Name = $"Owner-{Guid.NewGuid():N}"[..20] };
-        context.Roles.Add(ownerRole);
-        await context.SaveChangesAsync();
-        context.RolePermissions.Add(new RolePermission { RoleId = ownerRole.Id, Permission = Permissions.PlatformOwner });
-        context.UserOrgRoles.Add(new UserOrgRole
-        {
-            UserId = fixture.DualAgencyManagerId,
-            OrganizationId = fixture.HeadquartersId,
-            RoleId = ownerRole.Id,
-        });
-        await context.SaveChangesAsync();
-    }
-
     /// <summary>Sets the singleton switch directly — the shared test database persists between
     /// tests, so every test must pin the state it assumes instead of relying on insert order.</summary>
     private static async Task SetNetworkEnabledAsync(bool enabled)
@@ -187,7 +169,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
         await SetNetworkEnabledAsync(false);
         var (customerId, nationalId) = await SeedAssessedCustomerAsync(fixture.AgencyAId);
 
-        var clientA = await LoginClientAsync(fixture, fixture.AgencyAId);
+        var clientA = await LoginClientAsync(fixture.DualAgencyManagerMobile, fixture.AgencyAId);
         var assess = await clientA.PostAsJsonAsync($"/api/customers/{customerId}/risk/assess", new { });
         assess.EnsureSuccessStatusCode();
 
@@ -196,7 +178,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
         Assert.True(await verify.NetworkRiskProfiles.AsNoTracking()
             .AnyAsync(p => p.AgencyId == fixture.AgencyAId && p.CustomerId == customerId));
 
-        var clientB = await LoginClientAsync(fixture, fixture.AgencyBId);
+        var clientB = await LoginClientAsync(fixture.DualAgencyManagerMobile, fixture.AgencyBId);
         var result = await clientB.GetFromJsonAsync<NetworkRiskLookupApiDto>(
             $"/api/risk/network?nationalId={nationalId}");
         Assert.NotNull(result);
@@ -209,18 +191,17 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
     {
         await using var seedContext = TestDbContextFactory.Create();
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
-        await GrantPlatformOwnerAsync(fixture);
         var (customerId, nationalId) = await SeedAssessedCustomerAsync(fixture.AgencyAId);
 
-        var owner = await LoginClientAsync(fixture, fixture.HeadquartersId);
+        var owner = await LoginClientAsync(fixture.PlatformOwnerMobile, fixture.HeadquartersId);
         var put = await owner.PutAsJsonAsync("/api/risk/network/settings", new UpdateRiskNetworkSettingsRequest(true));
         put.EnsureSuccessStatusCode();
 
-        var clientA = await LoginClientAsync(fixture, fixture.AgencyAId);
+        var clientA = await LoginClientAsync(fixture.DualAgencyManagerMobile, fixture.AgencyAId);
         var assess = await clientA.PostAsJsonAsync($"/api/customers/{customerId}/risk/assess", new { });
         assess.EnsureSuccessStatusCode();
 
-        var clientB = await LoginClientAsync(fixture, fixture.AgencyBId);
+        var clientB = await LoginClientAsync(fixture.DualAgencyManagerMobile, fixture.AgencyBId);
         using var raw = await clientB.GetAsync($"/api/risk/network?nationalId={nationalId}");
         raw.EnsureSuccessStatusCode();
         var json = await raw.Content.ReadAsStringAsync();
@@ -259,17 +240,16 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
     {
         await using var seedContext = TestDbContextFactory.Create();
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
-        await GrantPlatformOwnerAsync(fixture);
         var (customerA, nationalIdA) = await SeedAssessedCustomerAsync(fixture.AgencyAId);
         var (customerB, nationalIdB) = await SeedAssessedCustomerAsync(fixture.AgencyBId);
 
-        var owner = await LoginClientAsync(fixture, fixture.HeadquartersId);
+        var owner = await LoginClientAsync(fixture.PlatformOwnerMobile, fixture.HeadquartersId);
         (await owner.PutAsJsonAsync("/api/risk/network/settings", new UpdateRiskNetworkSettingsRequest(true)))
             .EnsureSuccessStatusCode();
 
-        var clientA = await LoginClientAsync(fixture, fixture.AgencyAId);
+        var clientA = await LoginClientAsync(fixture.DualAgencyManagerMobile, fixture.AgencyAId);
         (await clientA.PostAsJsonAsync($"/api/customers/{customerA}/risk/assess", new { })).EnsureSuccessStatusCode();
-        var clientB = await LoginClientAsync(fixture, fixture.AgencyBId);
+        var clientB = await LoginClientAsync(fixture.DualAgencyManagerMobile, fixture.AgencyBId);
         (await clientB.PostAsJsonAsync($"/api/customers/{customerB}/risk/assess", new { })).EnsureSuccessStatusCode();
 
         // The plate index rows the nightly sync would have written for this pair.
@@ -311,10 +291,9 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
     {
         await using var seedContext = TestDbContextFactory.Create();
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
-        await GrantPlatformOwnerAsync(fixture);
         var (customerId, nationalId) = await SeedAssessedCustomerAsync(fixture.AgencyAId);
 
-        var clientA = await LoginClientAsync(fixture, fixture.AgencyAId);
+        var clientA = await LoginClientAsync(fixture.DualAgencyManagerMobile, fixture.AgencyAId);
         (await clientA.PostAsJsonAsync($"/api/customers/{customerId}/risk/assess", new { })).EnsureSuccessStatusCode();
 
         // Settle the overdue installment, then re-assess: the same person, healthier numbers.
@@ -350,7 +329,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
         await using var seedContext = TestDbContextFactory.Create();
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
-        var clientB = await LoginClientAsync(fixture, fixture.AgencyBId);
+        var clientB = await LoginClientAsync(fixture.DualAgencyManagerMobile, fixture.AgencyBId);
         Assert.Equal(HttpStatusCode.Forbidden, (await clientB.GetAsync("/api/risk/network/settings")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
             (await clientB.PutAsJsonAsync("/api/risk/network/settings", new UpdateRiskNetworkSettingsRequest(true))).StatusCode);

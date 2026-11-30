@@ -1,5 +1,6 @@
 using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
+using Aqsat.Application.Common;
 using Aqsat.Domain;
 using Aqsat.Infrastructure.Persistence;
 using ClosedXML.Excel;
@@ -110,12 +111,12 @@ public sealed class AuditLogController(AppDbContext dbContext) : ControllerBase
         }
         if (from is { } fromDate)
         {
-            var start = new DateTimeOffset(fromDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            var start = new DateTimeOffset(fromDate.ToDateTime(TimeOnly.MinValue), IranClock.Offset);
             query = query.Where(a => a.OccurredAt >= start);
         }
         if (to is { } toDate)
         {
-            var end = new DateTimeOffset(toDate.ToDateTime(TimeOnly.MaxValue), TimeSpan.Zero);
+            var end = new DateTimeOffset(toDate.ToDateTime(TimeOnly.MaxValue), IranClock.Offset);
             query = query.Where(a => a.OccurredAt <= end);
         }
         return query;

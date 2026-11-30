@@ -27,7 +27,7 @@ public sealed class NationalIdHashBackfillJob(AppDbContext dbContext, IFieldEncr
 
         foreach (var agencyId in agencyIds)
         {
-            AgencyContext.Current = agencyId;
+            using var _ = AgencyContext.BeginScope(agencyId);
 
             int batchCount;
             do

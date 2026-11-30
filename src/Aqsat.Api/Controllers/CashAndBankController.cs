@@ -15,10 +15,10 @@ namespace Aqsat.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/settings/cash-and-bank")]
-[Authorize(Policy = Permissions.PolicyRead)]
 public sealed class CashAndBankController(AppDbContext dbContext, ICurrentUserContext currentUser) : ControllerBase
 {
     [HttpGet("cash-boxes")]
+    [Authorize(Policy = Permissions.ReferenceDataRead)]
     public async Task<ActionResult<IReadOnlyList<CashBoxDto>>> CashBoxes(CancellationToken ct)
     {
         var boxes = await dbContext.CashBoxes.AsNoTracking()
@@ -82,6 +82,7 @@ public sealed class CashAndBankController(AppDbContext dbContext, ICurrentUserCo
     }
 
     [HttpGet("bank-accounts")]
+    [Authorize(Policy = Permissions.ReferenceDataRead)]
     public async Task<ActionResult<IReadOnlyList<BankAccountDto>>> BankAccounts(CancellationToken ct)
     {
         var accounts = await dbContext.BankAccounts.AsNoTracking()
@@ -174,6 +175,7 @@ public sealed class CashAndBankController(AppDbContext dbContext, ICurrentUserCo
     ];
 
     [HttpGet("banks")]
+    [Authorize(Policy = Permissions.ReferenceDataRead)]
     public async Task<ActionResult<IReadOnlyList<BankDto>>> Banks(CancellationToken ct)
     {
         var agencyId = currentUser.ActiveOrganizationId;

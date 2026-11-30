@@ -16,10 +16,10 @@ namespace Aqsat.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/settings/agency-commission-rates")]
-[Authorize(Policy = Permissions.PolicyRead)]
 public sealed class AgencyCommissionRatesController(AppDbContext dbContext, ICurrentUserContext currentUser) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Policy = Permissions.PolicyReadOrSettingsWrite)]
     public async Task<ActionResult<IReadOnlyList<AgencyCommissionRateDto>>> List(CancellationToken ct)
     {
         var rates = await dbContext.AgencyCommissionRates

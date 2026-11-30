@@ -29,7 +29,7 @@ public sealed class RenewalWatchJob(AppDbContext dbContext, ISmsSender smsSender
 
         foreach (var agencyId in agencyIds)
         {
-            AgencyContext.Current = agencyId;
+            using var _ = AgencyContext.BeginScope(agencyId);
 
             await CreateAutoWatchesAsync(agencyId, today, ct);
             await SendDueRemindersAsync(agencyId, today, ct);
@@ -137,7 +137,7 @@ public sealed class RenewalWatchJob(AppDbContext dbContext, ISmsSender smsSender
         {
             await dbContext.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (SqlExceptionHelper.IsDuplicateKey(ex))
         {
             // Same "duplicate = success" idempotency as SmsReminderJob — a concurrent run already
             // won the unique-index race.

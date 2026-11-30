@@ -47,9 +47,23 @@ public sealed class AlertEvaluationService(
             .Where(e => e.Type == SecurityEventType.FailedLogin && e.OccurredAt >= windowStart)
             .ToListAsync(ct);
 
-        var openOccurrences = await dbContext.AlertOccurrences
+        var openOccurrenceRows = await dbContext.AlertOccurrences
             .Where(o => o.Status != AlertStatus.Resolved)
-            .ToDictionaryAsync(o => o.RuleId, ct);
+            .OrderByDescending(o => o.LastSeenAt)
+            .ToListAsync(ct);
+
+        // If two overlapping sampler runs ever insert two open occurrences for one rule, keep the
+        // newest and resolve the extras rather than crashing the whole evaluation pass with
+        // ArgumentException in ToDictionaryAsync.
+        var openOccurrences = new Dictionary<Guid, AlertOccurrence>();
+        foreach (var occ in openOccurrenceRows)
+        {
+            if (!openOccurrences.TryAdd(occ.RuleId, occ))
+            {
+                occ.Status = AlertStatus.Resolved;
+                occ.LastSeenAt = now;
+            }
+        }
 
         // A disabled (or deleted) rule must not leave its last breach hanging as Active forever —
         // resolve it here so the board only ever shows live rules.

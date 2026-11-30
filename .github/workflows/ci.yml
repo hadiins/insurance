@@ -59,7 +59,28 @@ jobs:
           sudo mkdir -p /tmp/aqsat-backup-ci
           sudo chmod 777 /tmp/aqsat-backup-ci
           stat -c '%A %U:%G %n' /tmp/aqsat-backup-ci
+      # Build once with warnings treated as errors: the suite catches behaviour regressions but a
+      # build with warnings is still a broken build, and a starved dev machine can otherwise keep
+      # warnings out of sight. Nothing in the tree warns today, so any hit is new.
+      - run: dotnet build Aqsat.sln --configuration Release -warnaserror
       - run: dotnet test tests/Aqsat.UnitTests/Aqsat.UnitTests.csproj --configuration Release
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/aqsat-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: src/aqsat-web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      # `tsc -b && vite build` — type errors and a failing bundle both fail the job.
+      - run: npm run build
 
   gitleaks:
     runs-on: ubuntu-latest

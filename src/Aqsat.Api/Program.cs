@@ -157,6 +157,13 @@ try
         {
             options.AddPolicy(permission, policy => policy.RequireClaim("permission", permission));
         }
+
+        options.AddPolicy(Permissions.PolicyReadOrSettingsWrite, policy =>
+            policy.RequireClaim("permission", Permissions.PolicyRead, Permissions.SettingsWrite));
+        options.AddPolicy(Permissions.ReferenceDataRead, policy =>
+            policy.RequireClaim("permission",
+                Permissions.PolicyRead, Permissions.PolicyWrite, Permissions.PaymentWrite,
+                Permissions.FinanceRead, Permissions.SettingsWrite));
     });
 
     // A /health that only proves the process is listening is a false green: the app is useless

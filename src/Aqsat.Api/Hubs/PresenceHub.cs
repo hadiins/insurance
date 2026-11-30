@@ -36,7 +36,7 @@ public sealed class PresenceHub(
     public async Task Enter(Guid agencyId, string entityType, Guid entityId)
     {
         var (userId, displayName) = await ResolveCallerAsync(agencyId);
-        var group = GroupName(entityType, entityId);
+        var group = GroupName(agencyId, entityType, entityId);
         await Groups.AddToGroupAsync(Context.ConnectionId, group);
 
         var list = await presenceService.UpsertAsync(agencyId, entityType, entityId, userId, displayName, Context.ConnectionId, isEditing: false);
@@ -52,7 +52,7 @@ public sealed class PresenceHub(
     public async Task SetEditing(Guid agencyId, string entityType, Guid entityId, bool isEditing)
     {
         var (userId, displayName) = await ResolveCallerAsync(agencyId);
-        var group = GroupName(entityType, entityId);
+        var group = GroupName(agencyId, entityType, entityId);
 
         var list = await presenceService.UpsertAsync(agencyId, entityType, entityId, userId, displayName, Context.ConnectionId, isEditing);
         await Clients.Group(group).SendAsync("PresenceChanged", list);
@@ -63,8 +63,8 @@ public sealed class PresenceHub(
         var removed = await presenceService.RemoveByConnectionAsync(Context.ConnectionId);
         foreach (var removal in removed)
         {
-            AgencyContext.Current = removal.AgencyId;
-            var group = GroupName(removal.EntityType, removal.EntityId);
+            using var _ = AgencyContext.BeginScope(removal.AgencyId);
+            var group = GroupName(removal.AgencyId, removal.EntityType, removal.EntityId);
             var list = await presenceService.ListAsync(removal.EntityType, removal.EntityId);
             await Clients.Group(group).SendAsync("PresenceChanged", list);
         }
@@ -108,7 +108,7 @@ public sealed class PresenceHub(
         return (userId, displayName);
     }
 
-    private static string GroupName(string entityType, Guid entityId) => $"{entityType}:{entityId}";
+    private static string GroupName(Guid agencyId, string entityType, Guid entityId) => $"{agencyId}:{entityType}:{entityId}";
 
     private static string AppGroupName(Guid agencyId) => $"app:{agencyId}";
 }

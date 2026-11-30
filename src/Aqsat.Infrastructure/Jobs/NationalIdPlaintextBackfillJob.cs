@@ -54,7 +54,7 @@ public sealed class NationalIdPlaintextBackfillJob(
 
             foreach (var agencyId in agencyIds)
             {
-                AgencyContext.Current = agencyId;
+                using var _ = AgencyContext.BeginScope(agencyId);
                 await BackfillBatchesAsync(table, ct);
                 dbContext.ChangeTracker.Clear();
             }

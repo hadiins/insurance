@@ -33,7 +33,7 @@ public sealed class PolicyNumberBackfillJob(AppDbContext dbContext)
 
         foreach (var agencyId in agencyIds)
         {
-            AgencyContext.Current = agencyId;
+            using var _ = AgencyContext.BeginScope(agencyId);
 
             await PolicyNumberDefaultsSeeder.EnsureAgencyDefaultsAsync(dbContext, agencyId, ct);
             var format = await dbContext.PolicyNumberFormats.AsNoTracking()

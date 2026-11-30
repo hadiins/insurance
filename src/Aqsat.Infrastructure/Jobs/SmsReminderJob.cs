@@ -96,21 +96,26 @@ public sealed class SmsReminderJob(
             // Server's 2100-parameter limit for a large agency.
             // SentAt is a DateTimeOffset, so the recency floor is the START of that Iranian day in
             // UTC — inclusive, so a log written at 00:05 Tehran time is never excluded by rounding.
+            var lookbackDays = Math.Max(offsets.DefaultIfEmpty(0).Max(), 14) + 2;
             var oldestRelevantUtc = new DateTimeOffset(
-                today.AddDays(-14).ToDateTime(TimeOnly.MinValue), IranClock.Offset);
-            var alreadySentOffsets = await dbContext.ReminderLogs.AsNoTracking()
+                today.AddDays(-lookbackDays).ToDateTime(TimeOnly.MinValue), IranClock.Offset);
+            var existingInstallmentLogs = await dbContext.ReminderLogs.AsNoTracking()
                 .Where(r => r.InstallmentId != null
                             && r.RecipientType == ReminderRecipientType.Customer
                             && offsets.Contains(r.OffsetDays)
                             && r.SentAt >= oldestRelevantUtc)
-                .Select(r => new { r.InstallmentId, r.OffsetDays })
+                .Select(r => new { r.InstallmentId, r.OffsetDays, r.Status })
                 .ToListAsync(ct);
-            var alreadySent = alreadySentOffsets
-                .Where(r => r.InstallmentId.HasValue)
+            var alreadySent = existingInstallmentLogs
+                .Where(r => r.InstallmentId.HasValue && r.Status == ReminderSendStatus.Sent)
                 .GroupBy(r => r.InstallmentId!.Value)
                 .ToDictionary(
                     g => g.Key,
                     g => (HashSet<int>)g.Select(x => x.OffsetDays).ToHashSet());
+            var failedInstallmentOffsets = existingInstallmentLogs
+                .Where(r => r.InstallmentId.HasValue && r.Status == ReminderSendStatus.Failed)
+                .Select(r => (r.InstallmentId!.Value, r.OffsetDays))
+                .ToHashSet();
 
             foreach (var installment in candidates)
             {
@@ -168,18 +173,33 @@ public sealed class SmsReminderJob(
                     installment.DueDate, customBody, paymentLink);
                 var sent = await smsSender.SendAsync(mobile, text, agencyId, ct);
 
-                dbContext.ReminderLogs.Add(new ReminderLog
+                var existingFailed = failedInstallmentOffsets.Contains((installment.Id, offset.Value))
+                    ? await dbContext.ReminderLogs.FirstOrDefaultAsync(
+                        r => r.InstallmentId == installment.Id
+                             && r.OffsetDays == offset.Value
+                             && r.RecipientType == ReminderRecipientType.Customer, ct)
+                    : null;
+                if (existingFailed is not null)
                 {
-                    AgencyId = agencyId,
-                    InstallmentId = installment.Id,
-                    RecipientType = ReminderRecipientType.Customer,
-                    Mobile = mobile,
-                    OffsetDays = offset.Value,
-                    TemplateKey = InstallmentReminderTemplate.Key,
-                    Channel = ReminderChannel.Sms,
-                    Status = sent ? ReminderSendStatus.Sent : ReminderSendStatus.Failed,
-                    SentAt = DateTimeOffset.UtcNow,
-                });
+                    existingFailed.Mobile = mobile;
+                    existingFailed.Status = sent ? ReminderSendStatus.Sent : ReminderSendStatus.Failed;
+                    existingFailed.SentAt = DateTimeOffset.UtcNow;
+                }
+                else
+                {
+                    dbContext.ReminderLogs.Add(new ReminderLog
+                    {
+                        AgencyId = agencyId,
+                        InstallmentId = installment.Id,
+                        RecipientType = ReminderRecipientType.Customer,
+                        Mobile = mobile,
+                        OffsetDays = offset.Value,
+                        TemplateKey = InstallmentReminderTemplate.Key,
+                        Channel = ReminderChannel.Sms,
+                        Status = sent ? ReminderSendStatus.Sent : ReminderSendStatus.Failed,
+                        SentAt = DateTimeOffset.UtcNow,
+                    });
+                }
 
                 // Persist THIS reminder before sending the next one. The old code accumulated every
                 // agency's reminders in one pending batch and saved once at the end: a single duplicate
@@ -191,7 +211,7 @@ public sealed class SmsReminderJob(
                 {
                     await dbContext.SaveChangesAsync(ct);
                 }
-                catch (DbUpdateException)
+                catch (DbUpdateException ex) when (SqlExceptionHelper.IsDuplicateKey(ex))
                 {
                     // Duplicate = success (the unique index caught a concurrent run or the manual-send
                     // endpoint). Detach ONLY this one entry; nothing else is pending anymore.
@@ -236,20 +256,24 @@ public sealed class SmsReminderJob(
                 })
                 .ToListAsync(ct);
 
-            var dpSentOffsets = await dbContext.ReminderLogs.AsNoTracking()
+            var dpExistingLogs = await dbContext.ReminderLogs.AsNoTracking()
                 .Where(r => r.PolicyId != null
                             && r.RecipientType == ReminderRecipientType.Customer
                             && r.TemplateKey == DownPaymentReminderTemplate.Key
                             && offsets.Contains(r.OffsetDays)
                             && r.SentAt >= oldestRelevantUtc)
-                .Select(r => new { r.PolicyId, r.OffsetDays })
+                .Select(r => new { r.PolicyId, r.OffsetDays, r.Status })
                 .ToListAsync(ct);
-            var dpSent = dpSentOffsets
-                .Where(r => r.PolicyId.HasValue)
+            var dpSent = dpExistingLogs
+                .Where(r => r.PolicyId.HasValue && r.Status == ReminderSendStatus.Sent)
                 .GroupBy(r => r.PolicyId!.Value)
                 .ToDictionary(
                     g => g.Key,
                     g => (HashSet<int>)g.Select(x => x.OffsetDays).ToHashSet());
+            var dpFailedOffsets = dpExistingLogs
+                .Where(r => r.PolicyId.HasValue && r.Status == ReminderSendStatus.Failed)
+                .Select(r => (r.PolicyId!.Value, r.OffsetDays))
+                .ToHashSet();
 
             foreach (var dp in dpCandidates)
             {
@@ -298,18 +322,34 @@ public sealed class SmsReminderJob(
                     dp.PolicyNumber, dp.Amount, dp.DueDate, dpCustomBody, paymentLink);
                 var sent = await smsSender.SendAsync(mobile, text, agencyId, ct);
 
-                dbContext.ReminderLogs.Add(new ReminderLog
+                var existingFailedDp = dpFailedOffsets.Contains((dp.Id, offset.Value))
+                    ? await dbContext.ReminderLogs.FirstOrDefaultAsync(
+                        r => r.PolicyId == dp.Id
+                             && r.InstallmentId == null
+                             && r.OffsetDays == offset.Value
+                             && r.RecipientType == ReminderRecipientType.Customer, ct)
+                    : null;
+                if (existingFailedDp is not null)
                 {
-                    AgencyId = agencyId,
-                    PolicyId = dp.Id,
-                    RecipientType = ReminderRecipientType.Customer,
-                    Mobile = mobile,
-                    OffsetDays = offset.Value,
-                    TemplateKey = DownPaymentReminderTemplate.Key,
-                    Channel = ReminderChannel.Sms,
-                    Status = sent ? ReminderSendStatus.Sent : ReminderSendStatus.Failed,
-                    SentAt = DateTimeOffset.UtcNow,
-                });
+                    existingFailedDp.Mobile = mobile;
+                    existingFailedDp.Status = sent ? ReminderSendStatus.Sent : ReminderSendStatus.Failed;
+                    existingFailedDp.SentAt = DateTimeOffset.UtcNow;
+                }
+                else
+                {
+                    dbContext.ReminderLogs.Add(new ReminderLog
+                    {
+                        AgencyId = agencyId,
+                        PolicyId = dp.Id,
+                        RecipientType = ReminderRecipientType.Customer,
+                        Mobile = mobile,
+                        OffsetDays = offset.Value,
+                        TemplateKey = DownPaymentReminderTemplate.Key,
+                        Channel = ReminderChannel.Sms,
+                        Status = sent ? ReminderSendStatus.Sent : ReminderSendStatus.Failed,
+                        SentAt = DateTimeOffset.UtcNow,
+                    });
+                }
 
                 // Per-reminder commit, same as the installment loop: a duplicate (policy, offset)
                 // costs only its own row, never the whole day's batch.
@@ -317,7 +357,7 @@ public sealed class SmsReminderJob(
                 {
                     await dbContext.SaveChangesAsync(ct);
                 }
-                catch (DbUpdateException)
+                catch (DbUpdateException ex) when (SqlExceptionHelper.IsDuplicateKey(ex))
                 {
                     dbContext.ChangeTracker.Clear();
                 }

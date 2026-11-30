@@ -57,6 +57,11 @@ public sealed class ReportsController(AppDbContext dbContext, TimeProvider timeP
         [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] string basis,
         [FromQuery] int? writeOffThresholdDays, CancellationToken ct)
     {
+        if (to < from)
+        {
+            return ValidationProblem("بازهٔ تاریخ نامعتبر است.");
+        }
+
         if (!Enum.TryParse<PnlBasis>(basis, ignoreCase: true, out var pnlBasis))
         {
             return ValidationProblem("مبنای محاسبه باید Accrual یا Cash باشد.");

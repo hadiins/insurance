@@ -32,7 +32,7 @@ public sealed class VehiclePlateBackfillJob(AppDbContext dbContext)
 
         foreach (var agencyId in agencyIds)
         {
-            AgencyContext.Current = agencyId;
+            using var _ = AgencyContext.BeginScope(agencyId);
 
             var cursor = 0L;
             int fetchedThisBatch;

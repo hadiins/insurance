@@ -18,7 +18,7 @@ namespace Aqsat.Api.Controllers;
 [ApiController]
 [Route("api/cash-flow")]
 [Authorize(Policy = Permissions.FinanceRead)]
-public sealed class CashFlowController(AppDbContext dbContext, ICurrentUserContext currentUser) : ControllerBase
+public sealed class CashFlowController(AppDbContext dbContext, ICurrentUserContext currentUser, TimeProvider timeProvider) : ControllerBase
 {
     [HttpGet("balances")]
     public async Task<ActionResult<CashFlowBalancesDto>> Balances(CancellationToken ct)
@@ -167,11 +167,14 @@ public sealed class CashFlowController(AppDbContext dbContext, ICurrentUserConte
     public async Task<ActionResult<CashFlowForecastDto>> Forecast([FromQuery] int days = 30, CancellationToken ct = default)
     {
         days = Math.Clamp(days, 7, 90);
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = IranClock.Today(timeProvider);
         var end = today.AddDays(days);
 
         var installments = await dbContext.Installments.AsNoTracking()
-            .Where(i => i.Status != Domain.Enums.InstallmentStatus.Settled && i.DueDate <= end && i.Amount > i.PaidAmount)
+            .Where(i => i.Status != Domain.Enums.InstallmentStatus.Settled
+                && i.Policy.Status != Domain.Enums.PolicyStatus.Cancelled
+                && i.DueDate <= end
+                && i.Amount > i.PaidAmount)
             .Select(i => new { i.DueDate, Open = i.Amount - i.PaidAmount })
             .ToListAsync(ct);
         var cheques = await dbContext.PaymentCheques.AsNoTracking()
@@ -190,7 +193,8 @@ public sealed class CashFlowController(AppDbContext dbContext, ICurrentUserConte
         }
 
         var settledUnremitted = await dbContext.Installments.AsNoTracking()
-            .Where(i => i.Status == Domain.Enums.InstallmentStatus.Settled)
+            .Where(i => i.Status == Domain.Enums.InstallmentStatus.Settled
+                && i.Policy.Status != Domain.Enums.PolicyStatus.Cancelled)
             .Where(i => !dbContext.InsurerRemittanceLines.Any(l => l.InstallmentId == i.Id))
             .SumAsync(i => (decimal?)i.Amount, ct) ?? 0m;
 

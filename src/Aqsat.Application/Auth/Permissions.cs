@@ -21,6 +21,12 @@ public static class Permissions
     /// read-only).</summary>
     public const string PlatformOwner = "Platform.Owner";
 
+    /// <summary>Composite authorization policy names (never granted as role claims; registered in
+    /// Program.cs via RequireClaim so endpoints shared between policy readers and settings writers
+    /// don't accidentally stack two [Authorize] attributes into an AND).</summary>
+    public const string PolicyReadOrSettingsWrite = "PolicyReadOrSettingsWrite";
+    public const string ReferenceDataRead = "ReferenceDataRead";
+
     public static readonly IReadOnlyList<string> All =
     [
         PolicyRead, PolicyWrite, PaymentWrite, ImportRun, SettingsWrite, LockForceRelease, ReportRead,

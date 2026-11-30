@@ -243,6 +243,5 @@ public sealed class MetricsSamplerJob(
     }
 
     private static bool IsDuplicateKey(DbUpdateException ex) =>
-        ex.InnerException?.Message.Contains("duplicate key", StringComparison.OrdinalIgnoreCase) == true ||
-        ex.InnerException?.Message.Contains("unique index", StringComparison.OrdinalIgnoreCase) == true;
+        SqlExceptionHelper.IsDuplicateKey(ex);
 }

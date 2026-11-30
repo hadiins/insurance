@@ -122,12 +122,13 @@ public class PackageRegistrationEndpointTests : IClassFixture<WebApplicationFact
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();
+        // Package registration is owner-only: the separate Headquarters owner account drives it.
         var loginResponse = await client.PostAsJsonAsync(
-            "/api/auth/login", new LoginRequest(fixture.DualAgencyManagerMobile, DevSeeder.SeededUserPassword));
+            "/api/auth/login", new LoginRequest(fixture.PlatformOwnerMobile, DevSeeder.SeededUserPassword));
         loginResponse.EnsureSuccessStatusCode();
         var token = (await loginResponse.Content.ReadFromJsonAsync<LoginResponse>())!.Token;
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        client.DefaultRequestHeaders.Add("X-Organization-Id", fixture.AgencyAId.ToString());
+        client.DefaultRequestHeaders.Add("X-Organization-Id", fixture.HeadquartersId.ToString());
         return client;
     }
 }

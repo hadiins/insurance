@@ -35,8 +35,14 @@ public sealed class NavBadgesController(AppDbContext dbContext, TimeProvider tim
                 && i.Policy.Status != Aqsat.Domain.Enums.PolicyStatus.Cancelled
                 && i.SettlementDeadline < today, ct);
 
-        var cheques = await dbContext.PaymentCheques.AsNoTracking()
+        // Match ChequesController.List: open cheques span both PaymentCheques and Sayadi guarantee
+        // Collaterals, so the sidebar badge never disagrees with the unified list it opens.
+        var paymentCheques = await dbContext.PaymentCheques.AsNoTracking()
             .CountAsync(c => c.Status == CollateralStatus.Held || c.Status == CollateralStatus.AtBank, ct);
+        var collateralCheques = await dbContext.Collaterals.AsNoTracking()
+            .CountAsync(c => c.Type == CollateralType.ChequeSayadi
+                && (c.Status == CollateralStatus.Held || c.Status == CollateralStatus.AtBank), ct);
+        var cheques = paymentCheques + collateralCheques;
 
         var riskReviews = await dbContext.ManualReviews.AsNoTracking()
             .CountAsync(r => r.Status == ManualReviewStatus.Pending || r.Status == ManualReviewStatus.InReview, ct);

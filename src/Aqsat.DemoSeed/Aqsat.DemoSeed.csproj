@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Operator tool: recreates the browser-walkthrough database (AqsatUI by default) from
+         DevSeeder.SeedBrowserDemoAsync, so the demo database no longer needs a throwaway xunit
+         test to be seeded. Dev-machine only; it writes fake fixture data, never production. -->
+    <AssemblyName>aqsat-demo-seed</AssemblyName>
+    <!-- Same reason as Aqsat.PdTrainer: Microsoft.Data.SqlClient resolves en-us at connection
+         time and throws under invariant globalization. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Aqsat.Infrastructure\Aqsat.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

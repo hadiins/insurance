@@ -110,7 +110,7 @@ public sealed class AgencyStatsRollupJob(
         {
             await dbContext.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (SqlExceptionHelper.IsDuplicateKey(ex))
         {
             // Two overlapping runs (nightly racing the manual full rebuild) hit the
             // (AgencyId, StatDate) unique index — the other run's numbers are just as correct.

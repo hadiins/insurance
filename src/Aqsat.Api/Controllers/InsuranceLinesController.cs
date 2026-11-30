@@ -13,7 +13,7 @@ namespace Aqsat.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/insurance-lines")]
-[Authorize(Policy = Permissions.PolicyRead)]
+[Authorize(Policy = Permissions.ReferenceDataRead)]
 public sealed class InsuranceLinesController(AppDbContext dbContext) : ControllerBase
 {
     [HttpGet]

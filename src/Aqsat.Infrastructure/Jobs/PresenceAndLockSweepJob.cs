@@ -26,7 +26,7 @@ public sealed class PresenceAndLockSweepJob(AppDbContext dbContext, IPresenceSer
 
         foreach (var agencyId in agencyIds)
         {
-            AgencyContext.Current = agencyId;
+            using var _ = AgencyContext.BeginScope(agencyId);
 
             await presenceService.SweepExpiredAsync(PresenceExpiry, ct);
 
