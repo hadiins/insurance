@@ -111,6 +111,15 @@ public static class DevSeeder
     /// <summary>Known dev-only password for every seeded user — this is fake fixture data, never real credentials.</summary>
     public const string SeededUserPassword = "Passw0rd!1";
 
+    /// <summary>
+    /// PBKDF2 is deliberately slow (~550 ms per call on the build machine), and the suite re-seeds this
+    /// fixture more than a hundred times per run, so the hash is computed once per process and reused.
+    /// Fixture users all share one password, so a shared hash changes nothing about what is exercised;
+    /// real accounts never come through here.
+    /// </summary>
+    private static readonly Lazy<string> FixturePasswordHash =
+        new(() => new Security.PasswordHasher().Hash(SeededUserPassword));
+
     public sealed record SeededAuthFixture(
         Guid HeadquartersId,
         Guid RegionalId,
@@ -194,8 +203,7 @@ public static class DevSeeder
 
         await context.SaveChangesAsync(ct);
 
-        var hasher = new PasswordHasher();
-        var passwordHash = hasher.Hash(SeededUserPassword);
+        var passwordHash = FixturePasswordHash.Value;
 
         // Mobile is globally unique — a random 8-digit suffix keeps re-runs collision-free in
         // practice, unless the caller pinned demo numbers.

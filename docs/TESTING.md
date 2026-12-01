@@ -48,6 +48,21 @@ Consequences:
 - Test hosts log to the console only: several hosts writing one rolling log file in the same
   process would contend for the handle.
 
+### Why the folder is seeded per test, not once per collection
+
+`DevSeeder.SeedAuthFixtureAsync` was measured at ~763 ms per call, and the suite calls it more than
+100 times — roughly 80 s of the run. 72% of that call was a single PBKDF2 hash (550 ms), not the
+database: 10 empty `SaveChanges` round-trips cost 36 ms in total. The hash is now computed once per
+process (`FixturePasswordHash`), which brings a seed down to ~170 ms; the fixture users all share one
+password, so a shared hash changes nothing the tests exercise.
+
+Seeding once per collection was considered and rejected: the fixture is **mutable** test data. Tests
+clear an agency's data (`ClearAgencyDataEndpointTests`), reset the owner and its password
+(`OwnerBootstrapEndpointTests`), change a seeded user's password (`ChangePasswordEndpointTests`) and
+delete seeded customers/users. One shared fixture would let those tests break every later test in the
+collection — the cross-test coupling the per-collection databases exist to remove. The remaining
+seeding cost is real database writes, and each test needs its own copy of them.
+
 If a new test class boots the API, put it in one of the three collections
 (`[Collection(TestCollections.ApiN)]`) and take `ApiNFactory` as a constructor parameter. The factory
 is the collection fixture, so xUnit builds **one host per collection** (three for the suite) and
