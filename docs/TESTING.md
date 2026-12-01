@@ -52,9 +52,16 @@ Consequences:
 
 `DevSeeder.SeedAuthFixtureAsync` was measured at ~763 ms per call, and the suite calls it more than
 100 times — roughly 80 s of the run. 72% of that call was a single PBKDF2 hash (550 ms), not the
-database: 10 empty `SaveChanges` round-trips cost 36 ms in total. The hash is now computed once per
-process (`FixturePasswordHash`), which brings a seed down to ~170 ms; the fixture users all share one
-password, so a shared hash changes nothing the tests exercise.
+database: 10 empty `SaveChanges` round-trips cost 36 ms in total. Two changes followed the
+measurement:
+
+- the hash is computed once per process (`FixturePasswordHash`) — the fixture users all share one
+  password, so a shared hash changes nothing the tests exercise (~763 ms → ~170 ms);
+- the seeder now uses navigation properties (`Organization.Parent`, `RolePermission.Role`,
+  `UserOrgRole.User/Organization/Role`) so EF orders the inserts itself: organizations, then
+  roles + permissions + users + memberships go in one `SaveChanges` each instead of three and four
+  (~170 ms → ~75 ms). Cash boxes and bank accounts stay two round-trips because RLS scopes them by
+  agency, and one `AgencyContext` cannot cover both agencies.
 
 Seeding once per collection was considered and rejected: the fixture is **mutable** test data. Tests
 clear an agency's data (`ClearAgencyDataEndpointTests`), reset the owner and its password

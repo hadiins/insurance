@@ -157,17 +157,13 @@ public static class DevSeeder
         // fresh AgencyId per run.
         var suffix = Guid.NewGuid().ToString("N")[..6];
 
+        // The Parent navigation (not ParentId) lets EF work out the insert order itself, so all four
+        // organizations go in one round-trip instead of three.
         var hq = new Organization { Level = OrganizationLevel.Headquarters, Code = $"HQ-{suffix}", Name = "دفتر مرکزی", IsActive = true };
-        context.Organizations.Add(hq);
-        await context.SaveChangesAsync(ct);
-
-        var regional = new Organization { Level = OrganizationLevel.Regional, ParentId = hq.Id, Code = $"REG-{suffix}", Name = "منطقهٔ یک", IsActive = true };
-        context.Organizations.Add(regional);
-        await context.SaveChangesAsync(ct);
-
-        var agencyA = new Organization { Level = OrganizationLevel.Agency, ParentId = regional.Id, Code = $"4001-{suffix}", Name = "نمایندگی ۴۰۰۱", City = "تهران", InsurerName = "شرکت بیمهٔ آزمایشی", IsActive = true };
-        var agencyB = new Organization { Level = OrganizationLevel.Agency, ParentId = regional.Id, Code = $"4002-{suffix}", Name = "نمایندگی ۴۰۰۲", City = "مشهد", InsurerName = "شرکت بیمهٔ آزمایشی", IsActive = true };
-        context.Organizations.AddRange(agencyA, agencyB);
+        var regional = new Organization { Parent = hq, Level = OrganizationLevel.Regional, Code = $"REG-{suffix}", Name = "منطقهٔ یک", IsActive = true };
+        var agencyA = new Organization { Parent = regional, Level = OrganizationLevel.Agency, Code = $"4001-{suffix}", Name = "نمایندگی ۴۰۰۱", City = "تهران", InsurerName = "شرکت بیمهٔ آزمایشی", IsActive = true };
+        var agencyB = new Organization { Parent = regional, Level = OrganizationLevel.Agency, Code = $"4002-{suffix}", Name = "نمایندگی ۴۰۰۲", City = "مشهد", InsurerName = "شرکت بیمهٔ آزمایشی", IsActive = true };
+        context.Organizations.AddRange(hq, regional, agencyA, agencyB);
         await context.SaveChangesAsync(ct);
 
         // Verification credits (owner decision 2026-10-13, change 1): fixture agencies start with a
@@ -187,21 +183,21 @@ public static class DevSeeder
         // every owner screen and the two roles would be indistinguishable in the browser.
         var ownerRole = new Role { Name = $"Owner-{suffix}", IsSystemRole = true };
         context.Roles.AddRange(managerRole, staffRole, ownerRole);
-        await context.SaveChangesAsync(ct);
 
+        // Roles, their permissions, the users and the memberships only reference each other, so nav
+        // properties (not ids) let EF order the inserts itself: one SaveChanges for the whole identity
+        // fixture instead of four round-trips.
         foreach (var permission in Permissions.All.Where(p => p != Permissions.PlatformOwner))
         {
-            context.RolePermissions.Add(new RolePermission { RoleId = managerRole.Id, Permission = permission });
+            context.RolePermissions.Add(new RolePermission { Role = managerRole, Permission = permission });
         }
 
-        context.RolePermissions.Add(new RolePermission { RoleId = ownerRole.Id, Permission = Permissions.PlatformOwner });
+        context.RolePermissions.Add(new RolePermission { Role = ownerRole, Permission = Permissions.PlatformOwner });
 
         foreach (var permission in Permissions.All.Where(p => p is not (Permissions.PaymentWrite or Permissions.SettingsWrite or Permissions.PlatformOwner)))
         {
-            context.RolePermissions.Add(new RolePermission { RoleId = staffRole.Id, Permission = permission });
+            context.RolePermissions.Add(new RolePermission { Role = staffRole, Permission = permission });
         }
-
-        await context.SaveChangesAsync(ct);
 
         var passwordHash = FixturePasswordHash.Value;
 
@@ -215,8 +211,20 @@ public static class DevSeeder
         var agencyOnlyStaff = new AppUser { FullName = "کارمند بدون دسترسی پرداخت", Mobile = agencyOnlyStaffMobile, PasswordHash = passwordHash, IsActive = true };
         var platformOwner = new AppUser { FullName = "مالک پلتفرم", Mobile = platformOwnerMobile, PasswordHash = passwordHash, IsActive = true };
         context.Users.AddRange(dualAgencyManager, agencyOnlyStaff, platformOwner);
+
+        // Deliberately a DIFFERENT role per agency for the dual-agency user — Task 4's check is
+        // "two roles in two agencies", not just two memberships. Manager in A, Staff in B proves
+        // permissions actually change with the active org, not merely ActiveOrganizationId.
+        context.UserOrgRoles.AddRange(
+            new UserOrgRole { User = dualAgencyManager, Organization = agencyA, Role = managerRole },
+            new UserOrgRole { User = dualAgencyManager, Organization = agencyB, Role = staffRole },
+            new UserOrgRole { User = agencyOnlyStaff, Organization = agencyA, Role = staffRole },
+            // Owner membership lives at Headquarters only — never inside an agency.
+            new UserOrgRole { User = platformOwner, Organization = hq, Role = ownerRole });
         await context.SaveChangesAsync(ct);
 
+        // RLS scopes cash boxes and bank accounts by agency, so these two stay separate: one
+        // SaveChanges cannot carry rows for two agencies under one AgencyContext.
         AgencyContext.Current = agencyA.Id;
         context.CashBoxes.Add(new CashBox { AgencyId = agencyA.Id, Name = "صندوق پیش‌فرض آزمایشی", IsActive = true });
         context.BankAccounts.Add(new BankAccount { AgencyId = agencyA.Id, BankName = "بانک آزمایشی", AccountNumber = "TEST-001", IsActive = true });
@@ -224,17 +232,6 @@ public static class DevSeeder
         AgencyContext.Current = agencyB.Id;
         context.CashBoxes.Add(new CashBox { AgencyId = agencyB.Id, Name = "صندوق پیش‌فرض آزمایشی", IsActive = true });
         context.BankAccounts.Add(new BankAccount { AgencyId = agencyB.Id, BankName = "بانک آزمایشی", AccountNumber = "TEST-002", IsActive = true });
-        await context.SaveChangesAsync(ct);
-
-        // Deliberately a DIFFERENT role per agency for the dual-agency user — Task 4's check is
-        // "two roles in two agencies", not just two memberships. Manager in A, Staff in B proves
-        // permissions actually change with the active org, not merely ActiveOrganizationId.
-        context.UserOrgRoles.AddRange(
-            new UserOrgRole { UserId = dualAgencyManager.Id, OrganizationId = agencyA.Id, RoleId = managerRole.Id },
-            new UserOrgRole { UserId = dualAgencyManager.Id, OrganizationId = agencyB.Id, RoleId = staffRole.Id },
-            new UserOrgRole { UserId = agencyOnlyStaff.Id, OrganizationId = agencyA.Id, RoleId = staffRole.Id },
-            // Owner membership lives at Headquarters only — never inside an agency.
-            new UserOrgRole { UserId = platformOwner.Id, OrganizationId = hq.Id, RoleId = ownerRole.Id });
         await context.SaveChangesAsync(ct);
 
         return new SeededAuthFixture(
