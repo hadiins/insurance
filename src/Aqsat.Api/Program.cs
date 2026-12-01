@@ -27,12 +27,32 @@ using System.Threading.RateLimiting;
 
 const string ViteDevCorsPolicy = "ViteDev";
 
-Log.Logger = new LoggerConfiguration()
+// dotnet test hosts the app in-process via WebApplicationFactory, which never sets a distinct
+// environment name for it — the entry assembly is the only reliable signal. Hangfire's recurring
+// jobs iterate every agency and write to the DB on a real timer, which would otherwise run
+// against the same database the test fixtures write to.
+var isTestHost = Assembly.GetEntryAssembly()?.GetName().Name == "testhost";
+
+// Several test collections host this app at the same time in one process; a shared rolling log file
+// would have them fighting over the same handle (and the same log), so test hosts log to the
+// console only.
+var bootstrapLogger = new LoggerConfiguration()
     .MinimumLevel.Information()
     .Enrich.FromLogContext()
-    .WriteTo.Console()
-    .WriteTo.File("logs/aqsat-api-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 30)
-    .CreateBootstrapLogger();
+    .WriteTo.Console();
+if (!isTestHost)
+{
+    bootstrapLogger = bootstrapLogger.WriteTo.File(
+        "logs/aqsat-api-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 30);
+}
+
+// A reloadable bootstrap logger can be frozen exactly once per process (UseSerilog does that while
+// building a host), which breaks the moment three collections build three hosts side by side under
+// dotnet test — the second one throws "The logger is already frozen". Test hosts therefore use a
+// plain logger; the app keeps the reloadable one.
+Log.Logger = isTestHost
+    ? bootstrapLogger.CreateLogger()
+    : bootstrapLogger.CreateBootstrapLogger();
 
 try
 {
@@ -45,31 +65,16 @@ try
     CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
     CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 
-    // dotnet test hosts the app in-process via WebApplicationFactory, which never sets a distinct
-    // environment name for it — the entry assembly is the only reliable signal. Hangfire's recurring
-    // jobs iterate every agency and write to the DB on a real timer, which would otherwise run
-    // against the same shared LocalDB that test fixtures write to.
-    var isTestHost = Assembly.GetEntryAssembly()?.GetName().Name == "testhost";
-
     var builder = WebApplication.CreateBuilder(args);
 
-    // The test suite wipes its tables on every assembly load, so a WebApplicationFactory-hosted
-    // instance must never connect to the developer's real database. AQSAT_TEST_CONNECTION must
-    // point it at a dedicated database — there is deliberately no default connection string
-    // (with credentials) baked into the source.
     if (isTestHost)
     {
-        var testConnection = Environment.GetEnvironmentVariable("AQSAT_TEST_CONNECTION");
-        if (string.IsNullOrWhiteSpace(testConnection))
-        {
-            throw new InvalidOperationException(
-                "AQSAT_TEST_CONNECTION is not set — the test host refuses to guess a database. " +
-                "Point it at a dedicated test database, e.g. (PowerShell): " +
-                "$env:AQSAT_TEST_CONNECTION = 'Server=localhost;Database=AqsatTest;User Id=sa;Password=<yours>;TrustServerCertificate=True;MultipleActiveResultSets=true'");
-        }
-
-        builder.Configuration["ConnectionStrings:Default"] = testConnection;
-
+        // The connection string is NOT read here. Each test collection's host supplies its own
+        // database through configuration (tests/Aqsat.UnitTests/Testing/TestApiFactory.cs), which a
+        // WebApplicationFactory can only apply while the host is being built — i.e. after these
+        // lines. Program therefore never has (and never needs) a test connection at startup, and
+        // there is deliberately no default connection string with credentials baked into source.
+        //
         // Deterministic TEST-ONLY credentials for the throwaway test host. They sign tokens and
         // hash fields inside this process alone and are never valid in any deployed environment —
         // which is why they can live in source, unlike real keys.
@@ -78,12 +83,20 @@ try
         builder.Configuration["Encryption:NationalIdKey"] = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     }
 
-    builder.Host.UseSerilog((context, services, configuration) => configuration
-        .ReadFrom.Configuration(context.Configuration)
-        .ReadFrom.Services(services)
-        .Enrich.FromLogContext()
-        .WriteTo.Console()
-        .WriteTo.File("logs/aqsat-api-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 30));
+    builder.Host.UseSerilog((context, services, configuration) =>
+    {
+        configuration
+            .ReadFrom.Configuration(context.Configuration)
+            .ReadFrom.Services(services)
+            .Enrich.FromLogContext()
+            .WriteTo.Console();
+
+        if (!isTestHost)
+        {
+            configuration.WriteTo.File(
+                "logs/aqsat-api-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 30);
+        }
+    });
 
     builder.Services.AddControllers()
         .ConfigureApiBehaviorOptions(options =>

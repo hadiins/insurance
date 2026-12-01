@@ -19,17 +19,16 @@ namespace Aqsat.UnitTests.Countdown;
 /// system clock forward one day and confirm everything re-sorts (windows shift, urgency relabels).
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class CountdownEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class CountdownEndpointTests : IClassFixture<Api3Factory>
 {
     private static readonly DateOnly Today = new(2026, 3, 10);
     private readonly MutableTimeProvider _timeProvider = new(new DateTimeOffset(Today.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
     private readonly WebApplicationFactory<Program> _factory;
 
-    public CountdownEndpointTests(WebApplicationFactory<Program> factory)
+    public CountdownEndpointTests(Api3Factory factory)
     {
         _factory = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseEnvironment("Development");
             builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(_timeProvider));
         });
     }
@@ -37,7 +36,7 @@ public class CountdownEndpointTests : IClassFixture<WebApplicationFactory<Progra
     [Fact]
     public async Task Dashboard_orders_rows_by_deadline_then_amount_and_the_shortfall_is_arithmetically_right()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         AgencyContext.Current = fixture.AgencyAId;

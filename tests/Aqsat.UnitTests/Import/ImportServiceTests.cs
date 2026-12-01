@@ -15,6 +15,7 @@ namespace Aqsat.UnitTests.Import;
 /// Runs against a real local SQL Server database, same as RowLevelSecurityTests/AuthenticationTests
 /// — proves the generic import pipeline (Task 6) end to end, not a mocked persistence layer.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class ImportServiceTests
 {
     private static readonly string[] Headers =

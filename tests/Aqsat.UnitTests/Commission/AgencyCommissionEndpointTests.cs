@@ -20,13 +20,13 @@ namespace Aqsat.UnitTests.Commission;
 /// record-full-payment endpoint for non-installment policies.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class AgencyCommissionEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class AgencyCommissionEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public AgencyCommissionEndpointTests(WebApplicationFactory<Program> factory)
+    public AgencyCommissionEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public class AgencyCommissionEndpointTests : IClassFixture<WebApplicationFactory
 
     private async Task<(DevSeeder.SeededAuthFixture Fixture, AppDbContext SeedContext, HttpClient Client)> SeedAsync()
     {
-        var seedContext = TestDbContextFactory.Create();
+        var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
 

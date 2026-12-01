@@ -13,19 +13,19 @@ namespace Aqsat.UnitTests.Installments;
 
 /// <summary>اقساط معوق / تسویه‌های جزئی — no date window, unlike /api/countdown.</summary>
 [Collection(TestCollections.Api2)]
-public class InstallmentsWorklistEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class InstallmentsWorklistEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public InstallmentsWorklistEndpointTests(WebApplicationFactory<Program> factory)
+    public InstallmentsWorklistEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task OverdueOnly_excludes_installments_whose_deadline_has_not_passed()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines
@@ -65,7 +65,7 @@ public class InstallmentsWorklistEndpointTests : IClassFixture<WebApplicationFac
     [Fact]
     public async Task FromTo_filters_and_search_by_mobile_national_id_and_plate_find_the_policy()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines

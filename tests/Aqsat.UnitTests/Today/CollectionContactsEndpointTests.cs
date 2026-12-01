@@ -20,13 +20,13 @@ namespace Aqsat.UnitTests.Today;
 /// foreign key (rule 11).
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class CollectionContactsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class CollectionContactsEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public CollectionContactsEndpointTests(WebApplicationFactory<Program> factory)
+    public CollectionContactsEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class CollectionContactsEndpointTests : IClassFixture<WebApplicationFacto
         // installment, and describes the action rather than the person. Its action is Created —
         // CollectionContact IS the logged event, so the audit override writes it automatically
         // rather than leaving a developer to remember; EntityType is what tells it apart.
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var agencyId = Guid.Parse(client.DefaultRequestHeaders.GetValues("X-Organization-Id").Single());
         AgencyContext.Current = agencyId;
         var audit = await seedContext.AuditEntries
@@ -119,7 +119,7 @@ public class CollectionContactsEndpointTests : IClassFixture<WebApplicationFacto
     {
         var (client, _, policy, installmentId) = await SetUpPolicyAsync();
 
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await SignInFixtureAsync(seedContext);
         var clientB = await SignInAsAsync(fixture.DualAgencyManagerMobile, fixture.AgencyBId);
 
@@ -152,7 +152,7 @@ public class CollectionContactsEndpointTests : IClassFixture<WebApplicationFacto
     private async Task<(HttpClient Client, DevSeeder.SeededAuthFixture Fixture, CreatePolicyResultDto Policy, Guid InstallmentId)>
         SetUpPolicyAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await SignInFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines

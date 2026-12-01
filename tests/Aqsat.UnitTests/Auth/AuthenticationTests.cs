@@ -16,18 +16,18 @@ namespace Aqsat.UnitTests.Auth;
 /// Proves Task 4's own check: org switching and 403-not-500 on a missing permission.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class AuthenticationTests : IClassFixture<WebApplicationFactory<Program>>
+public class AuthenticationTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public AuthenticationTests(WebApplicationFactory<Program> factory)
+    public AuthenticationTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     private async Task<(DevSeeder.SeededAuthFixture Fixture, HttpClient Client)> SeedAndCreateClientAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         return (fixture, _factory.CreateClient());
     }

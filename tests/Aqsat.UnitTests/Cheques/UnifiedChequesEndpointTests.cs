@@ -19,19 +19,19 @@ namespace Aqsat.UnitTests.Cheques;
 /// both so nothing hides from «چک‌های پیشِ رو» / «چک‌های برگشتی». Status updates stay on the
 /// per-source endpoints — PaymentCheque's bounce-driven reversal is the single unwind path.</summary>
 [Collection(TestCollections.Api3)]
-public class UnifiedChequesEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class UnifiedChequesEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public UnifiedChequesEndpointTests(WebApplicationFactory<Program> factory)
+    public UnifiedChequesEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Both_sources_appear_filtered_by_status_and_window_and_are_hidden_from_other_agencies()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines
@@ -125,7 +125,7 @@ public class UnifiedChequesEndpointTests : IClassFixture<WebApplicationFactory<P
     [Fact]
     public async Task Returning_a_payment_cheque_unwinds_its_payment_and_a_collateral_cheque_can_be_returned_too()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines

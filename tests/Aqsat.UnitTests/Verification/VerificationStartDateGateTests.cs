@@ -24,11 +24,11 @@ namespace Aqsat.UnitTests.Verification;
 /// stamp, so no IApiIrClient stub is needed.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class VerificationStartDateGateTests : IClassFixture<WebApplicationFactory<Program>>
+public class VerificationStartDateGateTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public VerificationStartDateGateTests(WebApplicationFactory<Program> factory) => _factory = factory;
+    public VerificationStartDateGateTests(Api3Factory factory) => _factory = factory;
 
     /// <summary>Seeds the auth fixture + customer, sets the agency's VerificationStartDate, enables
     /// the customer portal (wizard setup data), logs in as agency A's operator, and returns
@@ -36,7 +36,7 @@ public class VerificationStartDateGateTests : IClassFixture<WebApplicationFactor
     private async Task<(HttpClient Client, DevSeeder.SeededAuthFixture Fixture, Guid CustomerId, Guid LineId)>
         SeedAsync(DateOnly? verificationStartDate)
     {
-        await using var seed = TestDbContextFactory.Create();
+        await using var seed = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seed);
         await InsuranceLineSeeder.EnsureSeededAsync(seed);
         var lineId = await seed.InsuranceLines
@@ -85,7 +85,7 @@ public class VerificationStartDateGateTests : IClassFixture<WebApplicationFactor
         created.EnsureSuccessStatusCode();
         var result = (await created.Content.ReadFromJsonAsync<CreatePolicyResultDto>())!;
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = agencyId;
         return await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == result.PolicyId);
     }
@@ -177,7 +177,7 @@ public class VerificationStartDateGateTests : IClassFixture<WebApplicationFactor
         created.EnsureSuccessStatusCode();
         var result = (await created.Content.ReadFromJsonAsync<CreatePolicyResultDto>())!;
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var row = await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == result.PolicyId);
 

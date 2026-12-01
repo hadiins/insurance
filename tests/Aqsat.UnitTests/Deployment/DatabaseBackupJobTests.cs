@@ -16,6 +16,7 @@ namespace Aqsat.UnitTests.Deployment;
 /// Server engine (LocalDB) a production container would run — a clean database standing in for a
 /// clean container. See docs/RESTORE-RUNBOOK.md for the operator-facing procedure this proves out.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class DatabaseBackupJobTests
 {
     [Fact]

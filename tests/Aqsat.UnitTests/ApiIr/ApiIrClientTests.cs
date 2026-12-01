@@ -17,6 +17,7 @@ namespace Aqsat.UnitTests.ApiIr;
 /// docs/TASKS.md Task 14: sandbox-by-default routing, success-checked (not data-checked) envelopes,
 /// and cost logging — without ever making a real network call.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class ApiIrClientTests
 {
     [Fact]

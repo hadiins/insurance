@@ -17,15 +17,15 @@ namespace Aqsat.UnitTests.Marketers;
 /// profile into a working panel login (seeded "بازاریاب" role + Marketer.AppUserId link), plus the
 /// issuance-side MarketerId wiring that locks the commission rate at policy creation.</summary>
 [Collection(TestCollections.Api3)]
-public class MarketerPanelAccessEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class MarketerPanelAccessEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
     private readonly DevSeeder.SeededAuthFixture _fixture;
 
-    public MarketerPanelAccessEndpointTests(WebApplicationFactory<Program> factory)
+    public MarketerPanelAccessEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
-        using var seedContext = TestDbContextFactory.Create();
+        _factory = factory;
+        using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         _fixture = DevSeeder.SeedAuthFixtureAsync(seedContext).GetAwaiter().GetResult();
         InsuranceLineSeeder.EnsureSeededAsync(seedContext).GetAwaiter().GetResult();
         MarketerRoleSeeder.EnsureSeededAsync(seedContext).GetAwaiter().GetResult();
@@ -81,7 +81,7 @@ public class MarketerPanelAccessEndpointTests : IClassFixture<WebApplicationFact
 
         // Every marketer view is audited — same transaction, per CLAUDE.md rule 29's override — and
         // the rate really was locked into the policy row at issuance, not read live later.
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = _fixture.AgencyAId;
         var audited = await seedContext.AuditEntries.AsNoTracking()
             .AnyAsync(a => a.PolicyId == policy.PolicyId && a.Description.Contains("بازاریاب پنل‌دار"));
@@ -189,7 +189,7 @@ public class MarketerPanelAccessEndpointTests : IClassFixture<WebApplicationFact
 
         // The role is exactly Marketer.SelfView — and no role carrying Platform.Owner ever leaks
         // into this list.
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var permissions = await seedContext.RolePermissions.AsNoTracking()
             .Where(p => p.RoleId == marketerRole.Id && !p.IsDeleted)
             .Select(p => p.Permission)
@@ -207,7 +207,7 @@ public class MarketerPanelAccessEndpointTests : IClassFixture<WebApplicationFact
 
     private async Task<Guid> LineIdAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         return await seedContext.InsuranceLines
             .Where(l => l.Code == InsuranceLineSeeder.ThirdPartyCode).Select(l => l.Id).FirstAsync();
     }

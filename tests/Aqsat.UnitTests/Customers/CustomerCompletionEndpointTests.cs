@@ -16,13 +16,13 @@ namespace Aqsat.UnitTests.Customers;
 /// and per-row save, including the format rules §2 states apply the same way here as on manual
 /// entry.</summary>
 [Collection(TestCollections.Api2)]
-public class CustomerCompletionEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class CustomerCompletionEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public CustomerCompletionEndpointTests(WebApplicationFactory<Program> factory)
+    public CustomerCompletionEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public class CustomerCompletionEndpointTests : IClassFixture<WebApplicationFacto
             else c.PassportNumber = $"P{Guid.NewGuid():N}"[..9];
         });
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         // The seed helper's AgencyContext assignment doesn't flow back out of its async frame (RLS).
         AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
         var stored = await verify.Customers.AsNoTracking().SingleAsync(c => c.Id == customerId);
@@ -168,7 +168,7 @@ public class CustomerCompletionEndpointTests : IClassFixture<WebApplicationFacto
 
     private async Task<(HttpClient Client, Guid CustomerId)> SeedIncompleteCustomerAsync(Action<Customer>? configure = null)
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         AgencyContext.Current = fixture.AgencyAId;

@@ -26,16 +26,15 @@ namespace Aqsat.UnitTests.Platform;
 /// exercised end-to-end by configuring that window down to milliseconds for the test.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class PlatformUpdatesEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PlatformUpdatesEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly RecordingSmsSender _smsSender = new();
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PlatformUpdatesEndpointTests(WebApplicationFactory<Program> factory)
+    public PlatformUpdatesEndpointTests(Api1Factory factory)
     {
         _factory = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseEnvironment("Development");
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Updater:MaintenanceWarningSeconds"] = "0",
@@ -155,7 +154,7 @@ public class PlatformUpdatesEndpointTests : IClassFixture<WebApplicationFactory<
     {
         var fixture = await SeedFixtureAsync();
 
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var package = new UpdatePackage
         {
             // Unique index on Version: the entropy must survive leftovers from an aborted run
@@ -193,7 +192,7 @@ public class PlatformUpdatesEndpointTests : IClassFixture<WebApplicationFactory<
             return _cachedFixture;
         }
 
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         _cachedFixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         return _cachedFixture;
     }

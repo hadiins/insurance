@@ -17,19 +17,19 @@ namespace Aqsat.UnitTests.Reports;
 /// from the pending list once remitted, and a second attempt to remit the same installment is
 /// rejected (the settlement-deadline discipline this whole feature exists for).</summary>
 [Collection(TestCollections.Api1)]
-public class InsurerRemittanceEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class InsurerRemittanceEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public InsurerRemittanceEndpointTests(WebApplicationFactory<Program> factory)
+    public InsurerRemittanceEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Settled_installment_appears_pending_then_disappears_once_remitted_and_cannot_be_remitted_twice()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines

@@ -14,19 +14,19 @@ namespace Aqsat.UnitTests.Reports;
 /// <summary>Task 18's collections report: server-side paging and a summary that tells on-time
 /// settlement apart from late settlement and still-open installments.</summary>
 [Collection(TestCollections.Api1)]
-public class CollectionsReportEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class CollectionsReportEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public CollectionsReportEndpointTests(WebApplicationFactory<Program> factory)
+    public CollectionsReportEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Paging_returns_the_right_slice_and_the_summary_tells_on_time_from_late_settlement()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines

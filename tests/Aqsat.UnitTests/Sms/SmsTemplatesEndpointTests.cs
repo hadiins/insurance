@@ -11,19 +11,19 @@ namespace Aqsat.UnitTests.Sms;
 /// <summary>قالب پیامک‌ها — no saved row means the hard-coded default is in effect; saving one
 /// overrides it; deleting it resets back to the default.</summary>
 [Collection(TestCollections.Api3)]
-public class SmsTemplatesEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class SmsTemplatesEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public SmsTemplatesEndpointTests(WebApplicationFactory<Program> factory)
+    public SmsTemplatesEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Save_overrides_the_default_and_delete_resets_it()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();

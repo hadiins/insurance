@@ -15,19 +15,19 @@ namespace Aqsat.UnitTests.Settings;
 /// <summary>کاربران و دسترسی‌ها — add a membership to this agency, list it, then remove access
 /// without touching the underlying AppUser (it may hold memberships in other agencies too).</summary>
 [Collection(TestCollections.Api1)]
-public class UsersEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class UsersEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public UsersEndpointTests(WebApplicationFactory<Program> factory)
+    public UsersEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Create_lists_and_deactivate_a_membership()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();
@@ -63,7 +63,7 @@ public class UsersEndpointTests : IClassFixture<WebApplicationFactory<Program>>
     [Fact]
     public async Task System_role_is_excluded_from_the_picker_and_rejected_if_forced()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var systemRole = new Role { Name = $"مالک آزمایشی {Guid.NewGuid():N}"[..20], IsSystemRole = true };

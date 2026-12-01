@@ -19,20 +19,20 @@ namespace Aqsat.UnitTests.Platform;
 /// tracked, or a save onto an already-existing row silently did nothing while still answering 200.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class ApiIrSettingsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class ApiIrSettingsEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public ApiIrSettingsEndpointTests(WebApplicationFactory<Program> factory)
+    public ApiIrSettingsEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     /// <summary>Same Platform.Owner seeding RoleManagementEndpointTests uses — the apiir panel and
     /// the roles panel share one audience and must stay behind the same gate.</summary>
     private async Task<HttpClient> CreateOwnerClientAsync()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api1);
         var hq = new Organization { Level = Domain.Enums.OrganizationLevel.Headquarters, Code = $"HQ-{Guid.NewGuid():N}"[..10], Name = "دفتر مرکزی آزمایشی", IsActive = true };
         context.Organizations.Add(hq);
         await context.SaveChangesAsync();
@@ -64,7 +64,7 @@ public class ApiIrSettingsEndpointTests : IClassFixture<WebApplicationFactory<Pr
     // read creates the row" into a no-op, so every test starts from an empty table.
     private static async Task ClearApiIrSettingsAsync()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api1);
         await context.Database.ExecuteSqlRawAsync("DELETE FROM ApiIrSettings");
     }
 
@@ -103,7 +103,7 @@ public class ApiIrSettingsEndpointTests : IClassFixture<WebApplicationFactory<Pr
         Assert.NotNull(saved.UpdatedAt);
 
         // The write must survive into a completely different DbContext — not just the response.
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api1);
         var row = await verify.ApiIrSettings.AsNoTracking().SingleAsync();
         Assert.True(row.AllowPaidEndpoints);
         Assert.Equal("sk-live-1234567890abcdef", row.ApiKey);
@@ -131,7 +131,7 @@ public class ApiIrSettingsEndpointTests : IClassFixture<WebApplicationFactory<Pr
     {
         await ClearApiIrSettingsAsync();
 
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api1);
         var hq = new Organization { Level = Domain.Enums.OrganizationLevel.Headquarters, Code = $"HQ-{Guid.NewGuid():N}"[..10], Name = "دفتر مرکزی آزمایشی", IsActive = true };
         context.Organizations.Add(hq);
         await context.SaveChangesAsync();

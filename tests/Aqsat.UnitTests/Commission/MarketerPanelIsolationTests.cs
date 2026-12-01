@@ -22,19 +22,19 @@ namespace Aqsat.UnitTests.Commission;
 /// surface marketer B's customer.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class MarketerPanelIsolationTests : IClassFixture<WebApplicationFactory<Program>>
+public class MarketerPanelIsolationTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public MarketerPanelIsolationTests(WebApplicationFactory<Program> factory)
+    public MarketerPanelIsolationTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task A_marketers_panel_never_shows_another_marketers_customer()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         AgencyContext.Current = fixture.AgencyAId;

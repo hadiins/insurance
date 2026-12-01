@@ -10,6 +10,7 @@ namespace Aqsat.UnitTests.Concurrency;
 /// separate DbContext instances load the same row, one saves first, and the second's save (still
 /// holding the pre-update RowVersion) must be rejected rather than silently overwrite.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class RowVersionConflictTests
 {
     [Fact]

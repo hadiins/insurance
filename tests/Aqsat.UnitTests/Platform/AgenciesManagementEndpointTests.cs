@@ -16,18 +16,18 @@ namespace Aqsat.UnitTests.Platform;
 /// this endpoint creates both atomically, auto-provisioning a default manager role the first time
 /// so a fresh install (no roles besides the system owner role) isn't a dead end.</summary>
 [Collection(TestCollections.Api1)]
-public class AgenciesManagementEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class AgenciesManagementEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public AgenciesManagementEndpointTests(WebApplicationFactory<Program> factory)
+    public AgenciesManagementEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     private async Task<HttpClient> CreateOwnerClientAsync()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api1);
         var hq = new Organization { Level = Domain.Enums.OrganizationLevel.Headquarters, Code = $"HQ-{Guid.NewGuid():N}"[..10], Name = "دفتر مرکزی آزمایشی", IsActive = true };
         context.Organizations.Add(hq);
         await context.SaveChangesAsync();

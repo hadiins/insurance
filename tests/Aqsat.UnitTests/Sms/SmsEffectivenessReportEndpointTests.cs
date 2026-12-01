@@ -25,18 +25,18 @@ namespace Aqsat.UnitTests.Sms;
 /// between tests, so a shared window would make exact counts depend on execution order.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class SmsEffectivenessReportEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class SmsEffectivenessReportEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public SmsEffectivenessReportEndpointTests(WebApplicationFactory<Program> factory)
+    public SmsEffectivenessReportEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     private static async Task<DevSeeder.SeededAuthFixture> GetOrCreateFixtureAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         return await DevSeeder.SeedAuthFixtureAsync(seedContext);
     }
 
@@ -172,7 +172,7 @@ public class SmsEffectivenessReportEndpointTests : IClassFixture<WebApplicationF
     {
         var fixture = await GetOrCreateFixtureAsync();
         var client = await LoginForAsync(fixture, fixture.AgencyAId);
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
 
         // Window: 2027-01 (this test's alone). Sends on 2027-01-10.
@@ -215,7 +215,7 @@ public class SmsEffectivenessReportEndpointTests : IClassFixture<WebApplicationF
     {
         var fixture = await GetOrCreateFixtureAsync();
         var client = await LoginForAsync(fixture, fixture.AgencyAId);
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
 
         var tag = Guid.NewGuid().ToString("N")[..6];
@@ -246,7 +246,7 @@ public class SmsEffectivenessReportEndpointTests : IClassFixture<WebApplicationF
     {
         var fixture = await GetOrCreateFixtureAsync();
         var client = await LoginForAsync(fixture, fixture.AgencyAId);
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
 
         var tag = Guid.NewGuid().ToString("N")[..6];
@@ -275,7 +275,7 @@ public class SmsEffectivenessReportEndpointTests : IClassFixture<WebApplicationF
     {
         var fixture = await GetOrCreateFixtureAsync();
         var client = await LoginForAsync(fixture, fixture.AgencyAId);
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
 
         var tag = Guid.NewGuid().ToString("N")[..6];
@@ -323,7 +323,7 @@ public class SmsEffectivenessReportEndpointTests : IClassFixture<WebApplicationF
     {
         var fixture = await GetOrCreateFixtureAsync();
         var client = await LoginForAsync(fixture, fixture.AgencyAId);
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
 
         var tag = Guid.NewGuid().ToString("N")[..6];
@@ -360,7 +360,7 @@ public class SmsEffectivenessReportEndpointTests : IClassFixture<WebApplicationF
     {
         var fixture = await GetOrCreateFixtureAsync();
         var client = await LoginForAsync(fixture, fixture.AgencyAId);
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
 
         var tag = Guid.NewGuid().ToString("N")[..6];
@@ -386,7 +386,7 @@ public class SmsEffectivenessReportEndpointTests : IClassFixture<WebApplicationF
     {
         var fixture = await GetOrCreateFixtureAsync();
         var client = await LoginForAsync(fixture, fixture.AgencyAId);
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
 
         var tag = Guid.NewGuid().ToString("N")[..6];
@@ -408,7 +408,7 @@ public class SmsEffectivenessReportEndpointTests : IClassFixture<WebApplicationF
     public async Task AgencyB_data_is_invisible_to_agencyA_under_rls()
     {
         var fixture = await GetOrCreateFixtureAsync();
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyBId;
 
         var tag = Guid.NewGuid().ToString("N")[..6];

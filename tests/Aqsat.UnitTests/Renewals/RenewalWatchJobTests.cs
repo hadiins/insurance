@@ -14,6 +14,7 @@ namespace Aqsat.UnitTests.Renewals;
 /// NotifyDaysBefore = 2. Advance the clock to day 58 — exactly one reminder, to both the customer
 /// and their marketer. Mark converted — linked to the new policy.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class RenewalWatchJobTests
 {
     /// <summary>The 30/15/7-day ladder: only rungs at or below the watch's own lead time fire.</summary>

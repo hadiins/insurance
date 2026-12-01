@@ -20,13 +20,13 @@ namespace Aqsat.UnitTests.Payments;
 /// reversal undoes the allocation with its own audit trail.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class PaymentEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PaymentEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PaymentEndpointTests(WebApplicationFactory<Program> factory)
+    public PaymentEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public class PaymentEndpointTests : IClassFixture<WebApplicationFactory<Program>
 
     private async Task<(DevSeeder.SeededAuthFixture Fixture, AppDbContext SeedContext, HttpClient Client)> SeedAsync()
     {
-        var seedContext = TestDbContextFactory.Create();
+        var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
 

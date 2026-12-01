@@ -13,19 +13,19 @@ namespace Aqsat.UnitTests.Countdown;
 /// <summary>GET /api/countdown/summary — the header bell's three counters in one call: overdue
 /// installments, renewal watches due for a reminder, and incomplete customer profiles.</summary>
 [Collection(TestCollections.Api3)]
-public class TodaySummaryEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class TodaySummaryEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public TodaySummaryEndpointTests(WebApplicationFactory<Program> factory)
+    public TodaySummaryEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task The_summary_counts_overdue_installments_due_renewals_and_incomplete_profiles()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines

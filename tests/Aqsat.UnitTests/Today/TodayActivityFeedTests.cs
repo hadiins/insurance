@@ -21,13 +21,13 @@ namespace Aqsat.UnitTests.Today;
 /// pins the agency boundary that dropping the filter must not breach.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class TodayActivityFeedTests : IClassFixture<WebApplicationFactory<Program>>
+public class TodayActivityFeedTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public TodayActivityFeedTests(WebApplicationFactory<Program> factory)
+    public TodayActivityFeedTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public class TodayActivityFeedTests : IClassFixture<WebApplicationFactory<Progra
 
         // A cash box is required to receive a cheque, and RLS blocks the insert — so the seed
         // context must act as the agency to create it.
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         AgencyContext.Current = agencyId;
         var cashBox = new CashBox { AgencyId = agencyId, Name = "صندوق تست چک برگشتی" };
         seedContext.CashBoxes.Add(cashBox);
@@ -93,7 +93,7 @@ public class TodayActivityFeedTests : IClassFixture<WebApplicationFactory<Progra
 
     private async Task<(HttpClient Client, DevSeeder.SeededAuthFixture Fixture, Guid LineId)> SignInAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines

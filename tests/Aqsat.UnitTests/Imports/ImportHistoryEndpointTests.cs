@@ -15,19 +15,19 @@ namespace Aqsat.UnitTests.Imports;
 /// already writes (ImportBatch/ImportRow); seeded directly here rather than through a real xlsx
 /// commit, since only the read side is under test.</summary>
 [Collection(TestCollections.Api3)]
-public class ImportHistoryEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class ImportHistoryEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public ImportHistoryEndpointTests(WebApplicationFactory<Program> factory)
+    public ImportHistoryEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task History_lists_batches_and_mismatches_lists_only_failed_rows()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         AgencyContext.Current = fixture.AgencyAId;

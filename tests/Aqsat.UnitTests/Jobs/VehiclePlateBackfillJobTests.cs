@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Aqsat.UnitTests.Jobs;
 
 /// <summary>docs/TASK-25-IDENTITY-VEHICLE.md §7 step 6.</summary>
+[Collection(TestCollections.Base)]
 public class VehiclePlateBackfillJobTests
 {
     [Fact]

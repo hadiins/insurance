@@ -31,18 +31,17 @@ namespace Aqsat.UnitTests.Verification;
 /// ApiIrClientTests (the established pattern for api.ir-backed actions).
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PolicyVerificationEndpointTests : IClassFixture<Api3Factory>
 {
     private const decimal Fee = 40_000m;
 
     private readonly WebApplicationFactory<Program> _factory;
     private readonly StubApiIrClient _apiIr = new();
 
-    public PolicyVerificationEndpointTests(WebApplicationFactory<Program> factory)
+    public PolicyVerificationEndpointTests(Api3Factory factory)
     {
         _factory = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseEnvironment("Development");
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IApiIrClient>();
@@ -60,7 +59,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
     private async Task<Harness> CreateScheduledInstallmentPolicyAsync(
         decimal downPayment = 2_000_000m, string? mobile = "09125556677", string? nationalId = "0072345453")
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var thirdPartyLineId = await seedContext.InsuranceLines
@@ -154,7 +153,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         AgencyContext.Current = null;
         try
         {
-            await using var context = TestDbContextFactory.Create();
+            await using var context = TestDbContextFactory.Create(TestCollections.Api3);
             // The shared LocalDB survives across test classes: a sibling class can leave its own
             // singleton row behind (or a get-or-create race can leave two). FirstOrDefault would
             // then read a stale or duplicate row nondeterministically, and a no-change SaveChanges
@@ -204,7 +203,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         created.EnsureSuccessStatusCode();
         var cashPolicy = (await created.Content.ReadFromJsonAsync<CreatePolicyResultDto>())!;
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = h.Fixture.AgencyAId;
         var row = await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == cashPolicy.PolicyId);
         Assert.False(row.IsInstallment);
@@ -249,7 +248,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
             var h = await CreateScheduledInstallmentPolicyAsync();
 
             // The policy stamps RequiresVerification=false plus the bypass marker at creation.
-            await using var verify = TestDbContextFactory.Create();
+            await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
             AgencyContext.Current = h.Fixture.AgencyAId;
             var row = await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == h.PolicyId);
             Assert.True(row.IsInstallment);
@@ -292,7 +291,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         await SetVerificationEnabledAsync(true);
         var h = await CreateScheduledInstallmentPolicyAsync();
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = h.Fixture.AgencyAId;
         var row = await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == h.PolicyId);
         Assert.True(row.RequiresVerification);
@@ -342,7 +341,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
 
         var h = await CreateScheduledInstallmentPolicyAsync();
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = h.Fixture.AgencyAId;
         var row = await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == h.PolicyId);
         Assert.True(row.IsInstallment);
@@ -417,7 +416,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         Assert.Equal(500m, report.LoanDebtTotalAmountToman);
         Assert.True(report.RawSuccess);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = h.Fixture.AgencyAId;
         var stored = await verify.CreditReports.AsNoTracking().SingleAsync(r => r.PolicyId == h.PolicyId);
         Assert.Equal(h.CustomerId, stored.CustomerId);
@@ -444,7 +443,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         Assert.DoesNotContain("0072345453", body);
 
         // 5. The agency's own edited contract text replaces the default on the portal.
-        await using (var editContext = TestDbContextFactory.Create())
+        await using (var editContext = TestDbContextFactory.Create(TestCollections.Api3))
         {
             AgencyContext.Current = h.Fixture.AgencyAId;
             var settings = await editContext.OrgSettings.SingleAsync(s => s.OrganizationId == h.Fixture.AgencyAId);
@@ -509,7 +508,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         Assert.Null(publicInfo.DownPaymentAmountToman);
         Assert.Null(publicInfo.Installments);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = h.Fixture.AgencyAId;
         var policy = await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == h.PolicyId);
         Assert.Equal(PolicyStatus.Cancelled, policy.Status);
@@ -546,7 +545,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
             $"/api/policies/{h.PolicyId}/verification");
         Assert.Equal("FeePaid", status!.Stage);
         Assert.Null(status.CreditReport);
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = h.Fixture.AgencyAId;
         Assert.False(await verify.CreditReports.AsNoTracking().AnyAsync(r => r.PolicyId == h.PolicyId));
 
@@ -592,7 +591,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         accepted.EnsureSuccessStatusCode();
 
         AgencyContext.Current = h.Fixture.AgencyAId;
-        await using (var expire = TestDbContextFactory.Create())
+        await using (var expire = TestDbContextFactory.Create(TestCollections.Api3))
         {
             var invitation = await expire.CustomerPortalInvitations.FirstAsync(i => i.Token == dto.Token);
             invitation.ExpiresAtUtc = DateTimeOffset.UtcNow.AddMinutes(-1);
@@ -622,7 +621,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         Guid agencyId, Guid customerId, Guid? policyId, bool rawSuccess, DateTimeOffset retrievedAtUtc,
         int chequeCount = 5)
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = agencyId;
         context.CreditReports.Add(new CreditReport
         {
@@ -655,7 +654,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
         Assert.NotNull(status!.CreditReport);
         Assert.Equal(5, status.CreditReport.ChequeCount);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = h.Fixture.AgencyAId;
         var copied = await verify.CreditReports.AsNoTracking().SingleAsync(r => r.PolicyId == h.PolicyId);
         Assert.Equal(h.CustomerId, copied.CustomerId);
@@ -736,7 +735,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
 
         // A real prior policy row — CreditReports.PolicyId is a hard FK (rule 4).
         Guid previousPolicyId;
-        await using (var seed = TestDbContextFactory.Create())
+        await using (var seed = TestDbContextFactory.Create(TestCollections.Api3))
         {
             AgencyContext.Current = h.Fixture.AgencyAId;
             var thirdPartyLineId = await seed.InsuranceLines
@@ -801,7 +800,7 @@ public class PolicyVerificationEndpointTests : IClassFixture<WebApplicationFacto
 
     private async Task<Guid> GetThirdPartyLineIdAsync()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         await InsuranceLineSeeder.EnsureSeededAsync(context);
         return await context.InsuranceLines
             .Where(l => l.Code == InsuranceLineSeeder.ThirdPartyCode).Select(l => l.Id).FirstAsync();

@@ -29,16 +29,15 @@ namespace Aqsat.UnitTests.Portal;
 /// silent empty result.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PortalInvitationEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
     private readonly StubApiIrClient _apiIr = new();
 
-    public PortalInvitationEndpointTests(WebApplicationFactory<Program> factory)
+    public PortalInvitationEndpointTests(Api3Factory factory)
     {
         _factory = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseEnvironment("Development");
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IApiIrClient>();
@@ -50,7 +49,7 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
     private async Task<(HttpClient Client, DevSeeder.SeededAuthFixture Fixture, Guid CustomerId)> SetupAgencyCustomerAsync(
         bool portalEnabled = true, string? mobile = "09123334444", string? nationalId = "0072345453")
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         Aqsat.Infrastructure.Persistence.AgencyContext.Current = fixture.AgencyAId;
@@ -99,7 +98,7 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
     private static async Task<Guid> CreateInvitationDirectAsync(
         Guid agencyId, Guid customerId, decimal fee, TimeSpan ttl)
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         Aqsat.Infrastructure.Persistence.AgencyContext.Current = agencyId;
         var invitation = new Aqsat.Domain.CustomerPortalInvitation
         {
@@ -176,7 +175,7 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
         Assert.Contains("لینک فعال", await second.Content.ReadAsStringAsync());
 
         // Once the legacy row is no longer Pending, a new free link issues normally.
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         Aqsat.Infrastructure.Persistence.AgencyContext.Current = fixture.AgencyAId;
         await context.CustomerPortalInvitations
             .Where(i => i.CustomerId == customerId)
@@ -226,7 +225,7 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
         // New-style links are settled at zero from creation (owner decision 2026-10-13 change 1),
         // so the /pay path is exercised through a LEGACY Pending row — the only kind it serves.
         await CreateInvitationDirectAsync(fixture.AgencyAId, customerId, 40_000m, TimeSpan.FromHours(48));
-        await using var linkContext = TestDbContextFactory.Create();
+        await using var linkContext = TestDbContextFactory.Create(TestCollections.Api3);
         Aqsat.Infrastructure.Persistence.AgencyContext.Current = fixture.AgencyAId;
         var token = await linkContext.CustomerPortalInvitations.AsNoTracking()
             .Where(i => i.CustomerId == customerId)
@@ -234,7 +233,7 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
             .FirstAsync();
 
         // Platform kill switch ON with the Mock provider — the owner panel's normal dev setup.
-        await using var platformContext = TestDbContextFactory.Create();
+        await using var platformContext = TestDbContextFactory.Create(TestCollections.Api3);
         var platformSettings = await platformContext.PlatformPaymentSettings.FirstOrDefaultAsync();
         if (platformSettings is null)
         {
@@ -251,7 +250,7 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
         var result = await pay.Content.ReadFromJsonAsync<PublicPortalPayResultDto>();
         Assert.Equal(40_000m, result!.PaidAmountToman);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         Aqsat.Infrastructure.Persistence.AgencyContext.Current = fixture.AgencyAId;
         var row = await verify.CustomerPortalInvitations.AsNoTracking()
             .SingleAsync(i => i.Token == token);
@@ -271,14 +270,14 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
         // A legacy Pending link — a new-style link is already settled at zero, so /pay refuses it
         // («قبلاً پرداخت شده») before the platform switch is even consulted.
         await CreateInvitationDirectAsync(fixture.AgencyAId, customerId, 40_000m, TimeSpan.FromHours(48));
-        await using var linkContext = TestDbContextFactory.Create();
+        await using var linkContext = TestDbContextFactory.Create(TestCollections.Api3);
         Aqsat.Infrastructure.Persistence.AgencyContext.Current = fixture.AgencyAId;
         var token = await linkContext.CustomerPortalInvitations.AsNoTracking()
             .Where(i => i.CustomerId == customerId)
             .Select(i => i.Token)
             .FirstAsync();
 
-        await using var platformContext = TestDbContextFactory.Create();
+        await using var platformContext = TestDbContextFactory.Create(TestCollections.Api3);
         await platformContext.Database.ExecuteSqlRawAsync(
             "IF EXISTS (SELECT 1 FROM PlatformPaymentSettings) UPDATE PlatformPaymentSettings SET Enabled = 0");
 
@@ -294,7 +293,7 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
         var (client, fixture, customerId) = await SetupAgencyCustomerAsync(portalEnabled: true);
         await CreateInvitationDirectAsync(fixture.AgencyAId, customerId, 10_000m, TimeSpan.FromHours(-1));
 
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         Aqsat.Infrastructure.Persistence.AgencyContext.Current = fixture.AgencyAId;
         var token = await context.CustomerPortalInvitations.AsNoTracking()
             .Where(i => i.CustomerId == customerId)
@@ -381,7 +380,7 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
         Assert.Equal(2, _apiIr.CreditCalls);
 
         // A standalone report: no policy, scoped to the agency, marked retrievable by the operator.
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         Aqsat.Infrastructure.Persistence.AgencyContext.Current = fixture.AgencyAId;
         var report = await verify.CreditReports.AsNoTracking().SingleAsync(r => r.CustomerId == customerId);
         Assert.Null(report.PolicyId);
@@ -494,7 +493,7 @@ public class PortalInvitationEndpointTests : IClassFixture<WebApplicationFactory
     private static async Task SeedStandaloneReportAsync(
         Guid agencyId, Guid customerId, bool rawSuccess, DateTimeOffset retrievedAtUtc)
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         Aqsat.Infrastructure.Persistence.AgencyContext.Current = agencyId;
         context.CreditReports.Add(new Aqsat.Domain.CreditReport
         {

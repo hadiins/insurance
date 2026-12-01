@@ -20,16 +20,15 @@ namespace Aqsat.UnitTests.Release;
 /// it still needs a real row to point at").
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class PackageRegistrationEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PackageRegistrationEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly RSA _signingKey = RSA.Create(2048);
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PackageRegistrationEndpointTests(WebApplicationFactory<Program> factory)
+    public PackageRegistrationEndpointTests(Api3Factory factory)
     {
         _factory = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseEnvironment("Development");
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Updater:SigningPublicKeyPem"] = _signingKey.ExportSubjectPublicKeyInfoPem(),
@@ -118,7 +117,7 @@ public class PackageRegistrationEndpointTests : IClassFixture<WebApplicationFact
 
     private async Task<HttpClient> AuthenticatedClientAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();

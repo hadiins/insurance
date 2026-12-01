@@ -19,13 +19,13 @@ namespace Aqsat.UnitTests.Installments;
 /// that installment; editing its due date reapplies the holiday-shift rule to its deadline.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class InstallmentEditEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class InstallmentEditEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public InstallmentEditEndpointTests(WebApplicationFactory<Program> factory)
+    public InstallmentEditEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class InstallmentEditEndpointTests : IClassFixture<WebApplicationFactory<
         Assert.True(result.IsManuallyEdited);
         Assert.Equal(installments[0].DueDate, result.DueDate);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         AgencyContext.Current = installments[0].AgencyId;
         var untouched = await verify.Installments.AsNoTracking().SingleAsync(i => i.Id == installments[1].Id);
         Assert.Equal(1_000_000m, untouched.Amount);
@@ -70,7 +70,7 @@ public class InstallmentEditEndpointTests : IClassFixture<WebApplicationFactory<
     {
         var (client, installments) = await SeedPolicyWithInstallmentsAsync();
 
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         AgencyContext.Current = installments[0].AgencyId;
         var settled = await seedContext.Installments.SingleAsync(i => i.Id == installments[0].Id);
         settled.PaidAmount = settled.Amount;
@@ -88,7 +88,7 @@ public class InstallmentEditEndpointTests : IClassFixture<WebApplicationFactory<
     {
         var (client, installments) = await SeedPolicyWithInstallmentsAsync();
 
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         AgencyContext.Current = installments[0].AgencyId;
         var partial = await seedContext.Installments.SingleAsync(i => i.Id == installments[0].Id);
         partial.PaidAmount = 600_000m;
@@ -103,7 +103,7 @@ public class InstallmentEditEndpointTests : IClassFixture<WebApplicationFactory<
 
     private async Task<(HttpClient Client, List<Installment> Installments)> SeedPolicyWithInstallmentsAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         AgencyContext.Current = fixture.AgencyAId;

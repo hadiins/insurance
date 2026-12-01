@@ -16,19 +16,19 @@ namespace Aqsat.UnitTests.Collateral;
 /// through the real IApiIrClient, which no HTTP-pipeline test calls — the established pattern for
 /// every api.ir-backed action in this codebase).</summary>
 [Collection(TestCollections.Api3)]
-public class CollateralEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class CollateralEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public CollateralEndpointTests(WebApplicationFactory<Program> factory)
+    public CollateralEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Registering_a_cheque_without_a_sayad_id_is_rejected_and_a_valid_one_appears_in_the_upcoming_view()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines

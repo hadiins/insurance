@@ -20,16 +20,15 @@ namespace Aqsat.UnitTests.Platform;
 /// (IsActive=false), login stays closed until the platform owner activates the agency, and every
 /// request is gated by the owner's PlatformSignupSettings switch (absent row = closed).</summary>
 [Collection(TestCollections.Api1)]
-public class AgencySignupEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class AgencySignupEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly RecordingSmsSender _smsSender = new();
     private readonly WebApplicationFactory<Program> _factory;
 
-    public AgencySignupEndpointTests(WebApplicationFactory<Program> factory)
+    public AgencySignupEndpointTests(Api1Factory factory)
     {
         _factory = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseEnvironment("Development");
             builder.ConfigureServices(services => services.AddSingleton<ISmsSender>(_smsSender));
         });
     }
@@ -38,7 +37,7 @@ public class AgencySignupEndpointTests : IClassFixture<WebApplicationFactory<Pro
     /// persistent test database keeps whatever the previous test left behind.</summary>
     private static async Task SetSignupOpenAsync(bool open)
     {
-        using var context = TestDbContextFactory.Create();
+        using var context = TestDbContextFactory.Create(TestCollections.Api1);
         var settings = await context.PlatformSignupSettings.SingleOrDefaultAsync();
         if (settings is null)
         {
@@ -75,7 +74,7 @@ public class AgencySignupEndpointTests : IClassFixture<WebApplicationFactory<Pro
     public async Task Signup_creates_a_pending_agency_with_a_working_manager_login_after_approval()
     {
         await SetSignupOpenAsync(true);
-        using var seedContext = TestDbContextFactory.Create();
+        using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var hq = new Organization { Level = OrganizationLevel.Headquarters, Code = $"HQ-{Guid.NewGuid():N}"[..10], Name = "دفتر مرکزی آزمایشی", IsActive = true };
         seedContext.Organizations.Add(hq);
         await seedContext.SaveChangesAsync();
@@ -94,7 +93,7 @@ public class AgencySignupEndpointTests : IClassFixture<WebApplicationFactory<Pro
 
         // The org exists, is PENDING, sits under HQ, and carries the auto-generated SU- code.
         var nameSuffix = mobile[^4..];
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api1);
         var org = await verify.Organizations.AsNoTracking()
             .Include(o => o.Parent)
             .SingleAsync(o => o.Code.StartsWith("SU-") && o.Name.Contains(nameSuffix));
@@ -148,7 +147,7 @@ public class AgencySignupEndpointTests : IClassFixture<WebApplicationFactory<Pro
     public async Task Invalid_input_is_rejected_without_sending_the_sms_or_creating_anything()
     {
         await SetSignupOpenAsync(true);
-        using var seedContext = TestDbContextFactory.Create();
+        using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var hq = new Organization { Level = OrganizationLevel.Headquarters, Code = $"HQ-{Guid.NewGuid():N}"[..10], Name = "دفتر مرکزی آزمایشی", IsActive = true };
         seedContext.Organizations.Add(hq);
         await seedContext.SaveChangesAsync();
@@ -194,7 +193,7 @@ public class AgencySignupEndpointTests : IClassFixture<WebApplicationFactory<Pro
             $"نمایندگی {tag}", "مدیر", mobile, code, "Password-1", "آتلانتیس", null, null));
         Assert.Equal(HttpStatusCode.BadRequest, badProvince.StatusCode);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api1);
         var orgs = await verify.Organizations.AsNoTracking()
             .CountAsync(o => o.Level == OrganizationLevel.Agency && o.Name.Contains(tag));
         Assert.Equal(0, orgs);
@@ -205,7 +204,7 @@ public class AgencySignupEndpointTests : IClassFixture<WebApplicationFactory<Pro
     {
         // Seed a fully working agency + manager, then flip the org to inactive — the middleware
         // must refuse every authenticated request with a message, never an empty scope (rule 17).
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var hq = new Organization { Level = OrganizationLevel.Headquarters, Code = $"HQ-{Guid.NewGuid():N}"[..10], Name = "دفتر مرکزی آزمایشی", IsActive = true };
         seedContext.Organizations.Add(hq);
         await seedContext.SaveChangesAsync();
@@ -246,7 +245,7 @@ public class AgencySignupEndpointTests : IClassFixture<WebApplicationFactory<Pro
         var anonymousGet = await client.GetAsync("/api/platform/signup-settings");
         Assert.Equal(HttpStatusCode.Unauthorized, anonymousGet.StatusCode);
 
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var hq = new Organization { Level = OrganizationLevel.Headquarters, Code = $"HQ-{Guid.NewGuid():N}"[..10], Name = "دفتر مرکزی آزمایشی", IsActive = true };
         seedContext.Organizations.Add(hq);
         await seedContext.SaveChangesAsync();
@@ -268,7 +267,7 @@ public class AgencySignupEndpointTests : IClassFixture<WebApplicationFactory<Pro
 
     private async Task<HttpClient> CreateOwnerClientAsync(Guid hqId)
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api1);
         var ownerRole = new Role { Name = $"Owner-{Guid.NewGuid():N}"[..12], IsSystemRole = true };
         context.Roles.Add(ownerRole);
         await context.SaveChangesAsync();

@@ -21,6 +21,7 @@ namespace Aqsat.UnitTests.Auth;
 /// is parented under the single Headquarters org, so an ambient widening would quietly turn the
 /// owner's own dashboard into a cross-tenant scan.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class ScopeResolutionHierarchyTests
 {
     [Theory]

@@ -14,13 +14,13 @@ namespace Aqsat.UnitTests.Settings;
 /// GET must mirror those same defaults, and PUT must create the row on first write, not require it
 /// to already exist.</summary>
 [Collection(TestCollections.Api1)]
-public class AgencySettingsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class AgencySettingsEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public AgencySettingsEndpointTests(WebApplicationFactory<Program> factory)
+    public AgencySettingsEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public class AgencySettingsEndpointTests : IClassFixture<WebApplicationFactory<P
 
     private async Task<HttpClient> AuthenticatedClientAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();

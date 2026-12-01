@@ -18,18 +18,18 @@ namespace Aqsat.UnitTests.Reports;
 /// audit-log filters/export, agency data export, and the per-insurer next due date (which must
 /// follow the agency's InsurerRemittanceDays setting).</summary>
 [Collection(TestCollections.Api1)]
-public class NewReportsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class NewReportsEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public NewReportsEndpointTests(WebApplicationFactory<Program> factory)
+    public NewReportsEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     private async Task<(HttpClient Client, Guid AgencyId, AppDbContext Db)> SetUpAsync()
     {
-        var db = TestDbContextFactory.Create();
+        var db = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(db);
         await InsuranceLineSeeder.EnsureSeededAsync(db);
         var client = _factory.CreateClient();
@@ -61,7 +61,7 @@ public class NewReportsEndpointTests : IClassFixture<WebApplicationFactory<Progr
         (await client.PostAsJsonAsync($"/api/policies/{policy!.PolicyId}/schedule", new ScheduleRequest(0m, 1))).EnsureSuccessStatusCode();
         // A fresh context: the agency session context is applied when a connection opens, and the
         // setup context's connection was opened before AgencyContext.Current was set.
-        await using var scoped = TestDbContextFactory.Create();
+        await using var scoped = TestDbContextFactory.Create(TestCollections.Api1);
         var installmentId = await scoped.Installments.Where(i => i.PolicyId == policy.PolicyId).Select(i => i.Id).FirstAsync();
         (await client.PostAsJsonAsync("/api/payments", new RecordPaymentRequest(installmentId, amount, today, "نقدی", null))).EnsureSuccessStatusCode();
         return installmentId;

@@ -12,19 +12,19 @@ namespace Aqsat.UnitTests.Auth;
 /// <summary>Self-service password change — works for any logged-in user (owner, manager, staff),
 /// requires the current password, and the new password actually takes effect on the next login.</summary>
 [Collection(TestCollections.Api3)]
-public class ChangePasswordEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class ChangePasswordEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public ChangePasswordEndpointTests(WebApplicationFactory<Program> factory)
+    public ChangePasswordEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Wrong_current_password_is_rejected_and_correct_flow_changes_the_login()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();

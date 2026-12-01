@@ -22,13 +22,13 @@ namespace Aqsat.UnitTests.Concurrency;
 /// and the mandatory reason + audit trail are all exercised against the real LocalDB database.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class LockEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class LockEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public LockEndpointTests(WebApplicationFactory<Program> factory)
+    public LockEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class LockEndpointTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.Equal(entityId, payload.entityId);
         Assert.Equal(reason, payload.reason);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var audit = await verify.AuditEntries.AsNoTracking()
             .SingleAsync(a => a.EntityId == entityId && a.Action == AuditAction.LockForceReleased);
@@ -129,7 +129,7 @@ public class LockEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 
     private async Task<(DevSeeder.SeededAuthFixture Fixture, HttpClient StaffClient, HttpClient ManagerClient)> SeedAndLoginBothAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var staffClient = await LoginAsync(fixture.AgencyOnlyStaffMobile, fixture.AgencyAId);

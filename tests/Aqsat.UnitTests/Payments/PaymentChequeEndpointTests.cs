@@ -19,13 +19,13 @@ namespace Aqsat.UnitTests.Payments;
 /// the same unwind a manual reversal does — installment reopens, commission slice goes back Pending.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class PaymentChequeEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PaymentChequeEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PaymentChequeEndpointTests(WebApplicationFactory<Program> factory)
+    public PaymentChequeEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public class PaymentChequeEndpointTests : IClassFixture<WebApplicationFactory<Pr
 
     private async Task<(DevSeeder.SeededAuthFixture Fixture, AppDbContext SeedContext, HttpClient Client)> SeedAsync()
     {
-        var seedContext = TestDbContextFactory.Create();
+        var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
 

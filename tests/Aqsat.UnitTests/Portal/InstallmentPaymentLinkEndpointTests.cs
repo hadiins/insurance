@@ -29,18 +29,18 @@ namespace Aqsat.UnitTests.Portal;
 /// a silent empty result.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class InstallmentPaymentLinkEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public InstallmentPaymentLinkEndpointTests(WebApplicationFactory<Program> factory)
+    public InstallmentPaymentLinkEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     private async Task<(HttpClient Client, DevSeeder.SeededAuthFixture Fixture)> LoginManagerAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();
@@ -133,7 +133,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
     private static async Task<(Guid LinkId, string Token)> CreateLinkDirectAsync(
         Guid agencyId, Guid customerId, TimeSpan ttl)
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = agencyId;
         var link = new CustomerPaymentLink
         {
@@ -161,7 +161,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
     public async Task The_public_page_lists_open_installments_across_policies_and_marks_overdue()
     {
         var (_, fixture) = await LoginManagerAsync();
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
 
         var customerId = await SeedInstallmentPolicyAsync(context, fixture.AgencyAId, "مشتری لینک پرداخت", "09123334455");
@@ -221,7 +221,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
     public async Task Paying_through_the_link_lands_in_the_same_state_as_an_agent_recorded_receipt()
     {
         var (client, fixture) = await LoginManagerAsync();
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
 
         var onlineCustomerId = await SeedInstallmentPolicyAsync(context, fixture.AgencyAId, "مشتری آنلاین", "09123334456");
@@ -247,7 +247,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
             manualInstallment.Id, 1_000_000m, today, "نقدی", null));
         record.EnsureSuccessStatusCode();
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
 
         foreach (var (customerId, source) in new[] { (onlineCustomerId, "PORTAL"), (manualCustomerId, "AGENT") })
@@ -296,7 +296,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
     public async Task A_duplicate_pay_call_on_the_same_day_is_idempotent()
     {
         var (_, fixture) = await LoginManagerAsync();
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var customerId = await SeedInstallmentPolicyAsync(context, fixture.AgencyAId, "مشتری تکراری", "09123334458");
         var installment = await context.Installments.AsNoTracking()
@@ -313,7 +313,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
         var secondResult = await second.Content.ReadFromJsonAsync<PublicPaymentLinkPayResultDto>();
         Assert.Equal(1_000_000m, secondResult!.PaidAmountToman);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         Assert.Equal(1, await verify.Payments.AsNoTracking().CountAsync(p => p.InstallmentIdHint == installment.Id));
         Assert.Equal(1, await verify.PaymentAllocations.AsNoTracking().CountAsync(a => a.InstallmentId == installment.Id));
@@ -323,7 +323,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
     public async Task A_settled_installment_and_another_customers_installment_are_refused()
     {
         var (_, fixture) = await LoginManagerAsync();
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var customerId = await SeedInstallmentPolicyAsync(context, fixture.AgencyAId, "مشتری رد شده", "09123334459");
         var otherCustomerId = await SeedInstallmentPolicyAsync(context, fixture.AgencyAId, "مشتری دیگر", "09123334460");
@@ -355,7 +355,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
     public async Task Expired_revoked_and_unknown_tokens_are_refused_with_a_persian_reason()
     {
         var (_, fixture) = await LoginManagerAsync();
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var customerId = await SeedInstallmentPolicyAsync(context, fixture.AgencyAId, "مشتری منقضی", "09123334461");
 
@@ -365,7 +365,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
         Assert.Contains("اعتبار", await expired.Content.ReadAsStringAsync());
 
         var (_, revokedToken) = await CreateLinkDirectAsync(fixture.AgencyAId, customerId, TimeSpan.FromDays(30));
-        await using var revokeContext = TestDbContextFactory.Create();
+        await using var revokeContext = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var link = await revokeContext.CustomerPaymentLinks.SingleAsync(l => l.Token == revokedToken);
         link.Status = PaymentLinkStatus.Revoked;
@@ -383,7 +383,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
     public async Task An_operator_sees_the_link_status_and_can_revoke_it()
     {
         var (client, fixture) = await LoginManagerAsync();
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var customerId = await SeedInstallmentPolicyAsync(context, fixture.AgencyAId, "مشتری لغو", "09123334462");
         var (linkId, token) = await CreateLinkDirectAsync(fixture.AgencyAId, customerId, TimeSpan.FromDays(30));
@@ -396,7 +396,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
         var revoke = await client.PostAsync($"/api/portal/links/customer/{customerId}/revoke", null);
         Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         Assert.Equal(PaymentLinkStatus.Revoked,
             (await verify.CustomerPaymentLinks.AsNoTracking().SingleAsync(l => l.Id == linkId)).Status);
@@ -417,7 +417,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
     public async Task Another_agency_cannot_see_or_revoke_a_foreign_customers_link()
     {
         var (clientA, fixture) = await LoginManagerAsync();
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var customerId = await SeedInstallmentPolicyAsync(context, fixture.AgencyAId, "مشتری ایزوله", "09123334463");
         await CreateLinkDirectAsync(fixture.AgencyAId, customerId, TimeSpan.FromDays(30));
@@ -455,14 +455,14 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
         // land correctly through EF's temp-value fixup. Asserted against the DATABASE's two
         // rows, not the in-memory object where a placeholder Guid would hide the bug.
         var (_, fixture) = await LoginManagerAsync();
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var customerId = await SeedInstallmentPolicyAsync(context, fixture.AgencyAId, "مشتری ایندکس", "09123334464");
 
         var service = CreateService(context, new MockPaymentGateway(NullLogger<MockPaymentGateway>.Instance));
         var link = await service.EnsureLinkAsync(customerId, Guid.NewGuid());
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var storedLink = await verify.CustomerPaymentLinks.AsNoTracking().SingleAsync(l => l.Token == link.Token);
         var indexRow = await verify.PaymentLinkTokenIndex.AsNoTracking().SingleAsync(t => t.Token == link.Token);
@@ -478,12 +478,12 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
         // AsNoTracking — a mutation that SaveChanges silently ignores; both paths now mutate a
         // TRACKED entity, which this test proves end-to-end for the shared mechanics.)
         var (_, fixture) = await LoginManagerAsync();
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var customerId = await SeedInstallmentPolicyAsync(context, fixture.AgencyAId, "مشتری تمدید", "09123334466");
         var (_, token) = await CreateLinkDirectAsync(fixture.AgencyAId, customerId, TimeSpan.FromDays(1));
 
-        await using var before = TestDbContextFactory.Create();
+        await using var before = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var beforeRow = await before.CustomerPaymentLinks.AsNoTracking().SingleAsync(l => l.Token == token);
 
@@ -491,7 +491,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
         var service = CreateService(context, new MockPaymentGateway(NullLogger<MockPaymentGateway>.Instance));
         var refreshed = await service.EnsureLinkAsync(customerId, Guid.NewGuid());
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var afterRow = await verify.CustomerPaymentLinks.AsNoTracking().SingleAsync(l => l.Token == token);
         Assert.Equal(refreshed.Id, afterRow.Id);
@@ -508,7 +508,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
         // violation, not an under-capture — it must be refused before any Payment/Allocation row
         // or installment balance math can see it.
         var (_, fixture) = await LoginManagerAsync();
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var customerId = await SeedInstallmentPolicyAsync(context, fixture.AgencyAId, "مشتری مبلغ صفر", "09123334465");
         var installmentId = await context.Installments.AsNoTracking()
@@ -521,7 +521,7 @@ public class InstallmentPaymentLinkEndpointTests : IClassFixture<WebApplicationF
             () => service.PayInstallmentAsync(token, installmentId, "1.2.3.4"));
         Assert.Contains("نامعتبر", ex.Message);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         Assert.Equal(0, await verify.Payments.AsNoTracking().CountAsync(p => p.InstallmentIdHint == installmentId));
         Assert.Equal(0, await verify.PaymentAllocations.AsNoTracking().CountAsync(a => a.InstallmentId == installmentId));

@@ -22,13 +22,13 @@ namespace Aqsat.UnitTests.Reports;
 /// (pending until settled).
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class ProfitAndLossEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class ProfitAndLossEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public ProfitAndLossEndpointTests(WebApplicationFactory<Program> factory)
+    public ProfitAndLossEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     // DateOnly's default ToString/interpolation formats using CurrentCulture's calendar — on a
@@ -41,7 +41,7 @@ public class ProfitAndLossEndpointTests : IClassFixture<WebApplicationFactory<Pr
     [Fact]
     public async Task Accrual_and_cash_bases_both_hand_compute_to_the_rial_and_diverge_coherently_after_one_installment_settles()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines
@@ -148,7 +148,7 @@ public class ProfitAndLossEndpointTests : IClassFixture<WebApplicationFactory<Pr
     [Fact]
     public async Task ByMonth_groups_by_Jalali_month_in_chronological_order()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines

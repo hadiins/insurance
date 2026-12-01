@@ -14,19 +14,19 @@ namespace Aqsat.UnitTests.Settings;
 /// <summary>لاگ فعالیت — Policy already implements IAuditableEntity, so creating one writes an
 /// AuditEntry automatically (CLAUDE.md rule 29); this only proves the read side surfaces it.</summary>
 [Collection(TestCollections.Api1)]
-public class AuditLogEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class AuditLogEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public AuditLogEndpointTests(WebApplicationFactory<Program> factory)
+    public AuditLogEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task A_policy_creation_shows_up_in_the_audit_log_and_search_filters_it()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines

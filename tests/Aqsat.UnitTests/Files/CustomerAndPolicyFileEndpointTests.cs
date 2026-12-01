@@ -16,19 +16,19 @@ namespace Aqsat.UnitTests.Files;
 /// AuditEntry.PolicyId, rendered as "actor — when — what".
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class CustomerAndPolicyFileEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class CustomerAndPolicyFileEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public CustomerAndPolicyFileEndpointTests(WebApplicationFactory<Program> factory)
+    public CustomerAndPolicyFileEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Customer_file_aggregates_two_policies_and_policy_file_shows_the_payment_in_its_timeline()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines

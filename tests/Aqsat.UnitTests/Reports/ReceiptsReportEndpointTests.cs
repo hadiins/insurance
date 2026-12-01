@@ -17,19 +17,19 @@ namespace Aqsat.UnitTests.Reports;
 /// the same window must both show up, split correctly by MethodType and cheque status.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class ReceiptsReportEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class ReceiptsReportEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public ReceiptsReportEndpointTests(WebApplicationFactory<Program> factory)
+    public ReceiptsReportEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Cash_down_payment_and_cheque_installment_payment_both_appear_split_by_method()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines

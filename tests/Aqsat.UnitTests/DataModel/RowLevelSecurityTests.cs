@@ -12,6 +12,7 @@ namespace Aqsat.UnitTests.DataModel;
 /// `(localdb)\MSSQLLocalDB`) — proving RLS actually isolates tenants, not just reviewing the
 /// generated SQL by eye. Requires `dotnet ef database update` to have been run first.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class RowLevelSecurityTests
 {
     [Fact]

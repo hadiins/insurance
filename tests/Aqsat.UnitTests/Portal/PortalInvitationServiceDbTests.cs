@@ -9,6 +9,7 @@ namespace Aqsat.UnitTests.Portal;
 
 /// <summary>Reproduces the service's exact RLS flow outside HTTP: session-context stamping via
 /// the interceptor, the RLS-exempt token-index lookup, and inserts under the block predicate.</summary>
+[Collection(TestCollections.Base)]
 public class PortalInvitationServiceDbTests
 {
     [Fact]

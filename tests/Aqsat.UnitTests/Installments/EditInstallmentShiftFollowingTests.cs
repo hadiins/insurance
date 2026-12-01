@@ -17,15 +17,15 @@ namespace Aqsat.UnitTests.Installments;
 /// installment's due date re-lays the remaining installments on the same Jalali monthly cadence,
 /// anchored to the new date. Settled installments are history and never move (CLAUDE.md).</summary>
 [Collection(TestCollections.Api2)]
-public class EditInstallmentShiftFollowingTests : IClassFixture<WebApplicationFactory<Program>>
+public class EditInstallmentShiftFollowingTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
     private readonly DevSeeder.SeededAuthFixture _fixture;
 
-    public EditInstallmentShiftFollowingTests(WebApplicationFactory<Program> factory)
+    public EditInstallmentShiftFollowingTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
-        using var seedContext = TestDbContextFactory.Create();
+        _factory = factory;
+        using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         _fixture = DevSeeder.SeedAuthFixtureAsync(seedContext).GetAwaiter().GetResult();
         InsuranceLineSeeder.EnsureSeededAsync(seedContext).GetAwaiter().GetResult();
     }
@@ -59,7 +59,7 @@ public class EditInstallmentShiftFollowingTests : IClassFixture<WebApplicationFa
             new ScheduleRequest(0m, installmentCount));
         schedule.EnsureSuccessStatusCode();
 
-        return (policy.PolicyId, TestDbContextFactory.Create());
+        return (policy.PolicyId, TestDbContextFactory.Create(TestCollections.Api2));
     }
 
     private static async Task<List<Installment>> LoadAsync(AppDbContext seedContext, Guid policyId)
@@ -70,7 +70,7 @@ public class EditInstallmentShiftFollowingTests : IClassFixture<WebApplicationFa
 
     private static Guid GetLineId()
     {
-        using var seedContext = TestDbContextFactory.Create();
+        using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         return seedContext.InsuranceLines
             .Where(l => l.Code == InsuranceLineSeeder.ThirdPartyCode).Select(l => l.Id).First();
     }

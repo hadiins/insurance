@@ -15,6 +15,7 @@ namespace Aqsat.UnitTests.Renewals;
 /// because the job's window was <c>EndDate &gt;= today</c> — any policy that slipped past its end
 /// date while the app pool was idle was excluded forever.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class RenewalAutoWatchTests
 {
     [Fact]

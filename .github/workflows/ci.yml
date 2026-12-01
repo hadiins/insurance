@@ -2,9 +2,10 @@
 # the product's core security boundary and cannot be exercised against an in-memory provider)
 # plus a secret-scan gate so a leaked credential fails the build instead of waiting for a tag.
 #
-# AQSAT_TEST_CONNECTION points the suite at the ephemeral job's service container — its sa
-# password is a throwaway value that only ever exists inside this ephemeral runner, which is why
-# it can live in source (unlike any real environment's credentials).
+# AQSAT_TEST_CONNECTION names the server and the BASE database of the suite; each test collection
+# derives its own `AqsatTest_api1..3` database from it and the three collections run in parallel.
+# The sa password is a throwaway value that only ever exists inside this ephemeral runner, which is
+# why it can live in source (unlike any real environment's credentials).
 #
 # AQSAT_BACKUP_DIRECTORY points the backup tests at a directory bind-mounted into the SQL Server
 # service container below. BACKUP DATABASE writes server-side, so without the shared mount the

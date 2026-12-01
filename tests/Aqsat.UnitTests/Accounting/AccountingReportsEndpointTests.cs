@@ -20,13 +20,13 @@ namespace Aqsat.UnitTests.Accounting;
 /// by days past due with the remaining Balance, never the original Amount.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class AccountingReportsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class AccountingReportsEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public AccountingReportsEndpointTests(WebApplicationFactory<Program> factory)
+    public AccountingReportsEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     // Query strings must be built with an explicit invariant format — on a Persian-locale host a
@@ -52,7 +52,7 @@ public class AccountingReportsEndpointTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task Cancelled_policy_disappears_from_pnl_on_both_bases()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines
@@ -126,7 +126,7 @@ public class AccountingReportsEndpointTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task Insurer_liability_splits_pending_remitance_by_insurer_and_drops_remitted_rows()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines
@@ -198,7 +198,7 @@ public class AccountingReportsEndpointTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task Aging_report_buckets_balances_by_days_past_due_and_ignores_cancelled_policies()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines

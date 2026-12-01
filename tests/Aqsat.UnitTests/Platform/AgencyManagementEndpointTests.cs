@@ -24,20 +24,20 @@ namespace Aqsat.UnitTests.Platform;
 /// so global totals are only ever asserted as non-zero.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class AgencyManagementEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class AgencyManagementEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public AgencyManagementEndpointTests(WebApplicationFactory<Program> factory)
+    public AgencyManagementEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     /// <summary>Same Platform.Owner seeding PlatformPaymentEndpointTests uses — the whole
     /// api/platform/agencies surface shares that single gate.</summary>
     private async Task<HttpClient> CreateOwnerClientAsync()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api1);
         var hq = new Organization { Level = OrganizationLevel.Headquarters, Code = $"HQ-{Guid.NewGuid():N}"[..10], Name = "دفتر مرکزی آزمایشی", IsActive = true };
         context.Organizations.Add(hq);
         await context.SaveChangesAsync();
@@ -70,7 +70,7 @@ public class AgencyManagementEndpointTests : IClassFixture<WebApplicationFactory
     private static async Task<(Guid Id, string Code)> CreateAgencyWithStatsAsync(
         string province, bool isActive, int policies, int sms, int inquiryPayments, decimal revenue, int inquiryCalls)
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api1);
         var code = $"AG-{Guid.NewGuid():N}"[..12];
         var org = new Organization
         {
@@ -106,7 +106,7 @@ public class AgencyManagementEndpointTests : IClassFixture<WebApplicationFactory
 
     private static async Task<(Guid AgencyId, Guid CustomerId)> SeedAgencyWithActivityAsync()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api1);
         var (agencyA, _) = await DevSeeder.SeedTwoAgenciesAsync(context);
 
         Aqsat.Infrastructure.Persistence.AgencyContext.Current = agencyA.AgencyId;
@@ -290,7 +290,7 @@ public class AgencyManagementEndpointTests : IClassFixture<WebApplicationFactory
         Assert.Equal("فارس", updated.Province);
         Assert.False(updated.IsActive);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api1);
         var row = await verify.Organizations.AsNoTracking().SingleAsync(o => o.Id == id);
         Assert.Equal("فارس", row.Province);
         Assert.Equal("شهر جدید", row.City);
@@ -308,11 +308,11 @@ public class AgencyManagementEndpointTests : IClassFixture<WebApplicationFactory
 
         // The job loops every Agency org in the shared dev database; the assertion only reads this
         // one agency's rows back, so leftover fixture data cannot break it.
-        await using var jobContext = TestDbContextFactory.Create();
+        await using var jobContext = TestDbContextFactory.Create(TestCollections.Api1);
         var job = new AgencyStatsRollupJob(jobContext, new AgencyStatsService(jobContext), TimeProvider.System);
         await job.RunAsync().WaitAsync(TimeSpan.FromMinutes(5));
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api1);
         var today = IranClock.Today();
         var todayRow = await verify.AgencyStatsDaily.AsNoTracking()
             .SingleOrDefaultAsync(s => s.AgencyId == agencyId && s.StatDate == today);

@@ -18,18 +18,18 @@ namespace Aqsat.UnitTests.Customers;
 /// enforced (now shared through CustomerCreationService), plus a national-ID duplicate guard.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class CreateCustomerEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class CreateCustomerEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public CreateCustomerEndpointTests(WebApplicationFactory<Program> factory)
+    public CreateCustomerEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     private async Task<(HttpClient Client, DevSeeder.SeededAuthFixture Fixture)> LoginAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();
@@ -84,7 +84,7 @@ public class CreateCustomerEndpointTests : IClassFixture<WebApplicationFactory<P
         Assert.Equal(dto.Customer.Id, found.Customer!.Id);
 
         // The keyed HMAC travels alongside the plaintext column (rule 12) for dedupe/audit paths.
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         AgencyContext.Current = fixture.AgencyAId;
         var row = await verify.Customers.AsNoTracking().FirstAsync(c => c.Id == dto.Customer.Id);
         Assert.NotNull(row.NationalIdHash);

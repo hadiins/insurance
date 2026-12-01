@@ -19,19 +19,19 @@ namespace Aqsat.UnitTests.Payments;
 /// must be recordable with neither, while still settling the installment.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class PosDirectPaymentEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PosDirectPaymentEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PosDirectPaymentEndpointTests(WebApplicationFactory<Program> factory)
+    public PosDirectPaymentEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Recording_a_pos_direct_payment_needs_no_cashbox_or_bank_account_and_settles_the_installment()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines

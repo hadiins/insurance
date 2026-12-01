@@ -18,6 +18,7 @@ namespace Aqsat.UnitTests.Import;
 /// Mirrors the real sample's distribution: 60.6% تجارت آفرینان تسنیم (109 rows) + 15.6% literal
 /// اقساطی (28 rows) = 137 installment; the remaining 43 are 12.8%-ish نقدی (23) and blank (20).
 /// </summary>
+[Collection(TestCollections.Base)]
 public class FanavaranImportServiceTests
 {
     private static readonly string[] Headers =

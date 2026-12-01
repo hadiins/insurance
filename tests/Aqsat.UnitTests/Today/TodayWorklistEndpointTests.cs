@@ -20,13 +20,13 @@ namespace Aqsat.UnitTests.Today;
 /// chips, their server-side counters, the xlsx export, and the sidebar badges.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class TodayWorklistEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class TodayWorklistEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public TodayWorklistEndpointTests(WebApplicationFactory<Program> factory)
+    public TodayWorklistEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public class TodayWorklistEndpointTests : IClassFixture<WebApplicationFactory<Pr
             byChip!.Select(r => r.InstallmentId).OrderBy(id => id));
 
         // RLS: agency B's manager sees none of agency A's rows, even acting in the same process.
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var clientB = await SignInAsAsync(fixture.DualAgencyManagerMobile, fixture.AgencyBId);
         var rowsB = await clientB.GetFromJsonAsync<List<InstallmentWorklistRowDto>>("/api/installments");
         Assert.DoesNotContain(rowsB!, r => r.PolicyId == policy.PolicyId);
@@ -72,7 +72,7 @@ public class TodayWorklistEndpointTests : IClassFixture<WebApplicationFactory<Pr
 
         // A cash box is required to receive a cheque — RLS blocks the insert, so the seed context
         // must act as the agency to create it.
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var agencyId = Guid.Parse(client.DefaultRequestHeaders.GetValues("X-Organization-Id").Single());
         AgencyContext.Current = agencyId;
         var cashBox = new CashBox { AgencyId = agencyId, Name = "صندوق تست امروز" };
@@ -219,7 +219,7 @@ public class TodayWorklistEndpointTests : IClassFixture<WebApplicationFactory<Pr
 
     private async Task<(HttpClient Client, DevSeeder.SeededAuthFixture Fixture, Guid LineId)> SignInAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines

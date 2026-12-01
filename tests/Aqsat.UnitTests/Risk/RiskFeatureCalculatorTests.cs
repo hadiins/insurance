@@ -17,6 +17,7 @@ namespace Aqsat.UnitTests.Risk;
 /// test pins that pairing: if a reversal ever stopped deleting allocations, the old on-time
 /// payment would mask the late replacement and the ratio would lie.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class RiskFeatureCalculatorTests
 {
     [Fact]

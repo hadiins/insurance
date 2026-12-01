@@ -16,18 +16,18 @@ namespace Aqsat.UnitTests.Platform;
 /// Platform.Owner session may create/edit/delete one — an agency's own SettingsWrite manager can
 /// only ASSIGN an existing role via /api/settings/users, never redefine what it grants.</summary>
 [Collection(TestCollections.Api1)]
-public class RoleManagementEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class RoleManagementEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public RoleManagementEndpointTests(WebApplicationFactory<Program> factory)
+    public RoleManagementEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     private async Task<(HttpClient Client, Guid HqId, Guid SystemRoleId)> CreateOwnerClientAsync()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api1);
         var hq = new Organization { Level = Domain.Enums.OrganizationLevel.Headquarters, Code = $"HQ-{Guid.NewGuid():N}"[..10], Name = "دفتر مرکزی آزمایشی", IsActive = true };
         context.Organizations.Add(hq);
         await context.SaveChangesAsync();

@@ -24,13 +24,13 @@ namespace Aqsat.UnitTests.InputValidation;
 /// payment date, a Persian keyboard on the login form, an empty login body.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class InputValidationEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class InputValidationEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public InputValidationEndpointTests(WebApplicationFactory<Program> factory)
+    public InputValidationEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class InputValidationEndpointTests : IClassFixture<WebApplicationFactory<
 
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
         var policy = await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == result!.PolicyId);
         Assert.Equal(start, policy.StartDate);
@@ -163,7 +163,7 @@ public class InputValidationEndpointTests : IClassFixture<WebApplicationFactory<
     [Fact]
     public async Task Login_accepts_a_persian_digit_mobile()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var persianMobile = string.Concat(fixture.DualAgencyManagerMobile.Select(ToPersianDigit));
@@ -190,7 +190,7 @@ public class InputValidationEndpointTests : IClassFixture<WebApplicationFactory<
 
     private async Task<(HttpClient Client, Guid LineId)> CreateClientWithLineAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines
@@ -225,7 +225,7 @@ public class InputValidationEndpointTests : IClassFixture<WebApplicationFactory<
     /// unpaid installment is all the endpoint needs to reach the PaidOn guard.</summary>
     private async Task<(HttpClient Client, Guid InstallmentId)> SeedScheduledPolicyAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines

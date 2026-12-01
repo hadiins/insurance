@@ -21,18 +21,18 @@ namespace Aqsat.UnitTests.Risk;
 /// decision, no double-decide), and the warnings feed.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class RiskStage3EndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class RiskStage3EndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public RiskStage3EndpointTests(WebApplicationFactory<Program> factory)
+    public RiskStage3EndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     private async Task<(HttpClient Client, DevSeeder.SeededAuthFixture Fixture)> LoginAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();
@@ -61,7 +61,7 @@ public class RiskStage3EndpointTests : IClassFixture<WebApplicationFactory<Progr
     /// default credit limit — the assessment lands on MANUAL_REVIEW via the OVER_CREDIT_LIMIT rule.</summary>
     private static async Task<Guid> SeedReviewBandCustomerAsync(Guid agencyId)
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api2);
         await InsuranceLineSeeder.EnsureSeededAsync(context);
         var lineId = await context.InsuranceLines
             .Where(l => l.Code == InsuranceLineSeeder.ThirdPartyCode)
@@ -200,7 +200,7 @@ public class RiskStage3EndpointTests : IClassFixture<WebApplicationFactory<Progr
         Assert.Equal(HttpStatusCode.BadRequest, second.StatusCode);
 
         AgencyContext.Current = fixture.AgencyAId;
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         Assert.True(await verify.AuditEntries.AsNoTracking().AnyAsync(a =>
             a.AgencyId == fixture.AgencyAId
             && a.EntityType == "ManualReview"
@@ -216,7 +216,7 @@ public class RiskStage3EndpointTests : IClassFixture<WebApplicationFactory<Progr
         await AssessAndOpenReviewAsync(client, customerId, fixture);
 
         AgencyContext.Current = fixture.AgencyAId;
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api2);
         var warning = new RiskWarning
         {
             Id = SequentialGuidGenerator.Next(),

@@ -14,19 +14,19 @@ namespace Aqsat.UnitTests.Settings;
 /// CRUD with per-agency isolation (a second agency's list must be invisible and its own seed
 /// must not see the first agency's rows as duplicates).</summary>
 [Collection(TestCollections.Api1)]
-public class BanksEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class BanksEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public BanksEndpointTests(WebApplicationFactory<Program> factory)
+    public BanksEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task First_read_seeds_the_default_list_then_crud_and_isolation_apply()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = await LoginClientAsync(fixture.DualAgencyManagerMobile, fixture.AgencyAId);

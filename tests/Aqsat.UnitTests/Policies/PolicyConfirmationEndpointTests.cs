@@ -15,19 +15,19 @@ namespace Aqsat.UnitTests.Policies;
 /// <summary>در انتظار تأیید مشتری — mark-pending-confirmation / confirm is a two-state internal
 /// worklist flag, not a customer-facing flow.</summary>
 [Collection(TestCollections.Api2)]
-public class PolicyConfirmationEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PolicyConfirmationEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PolicyConfirmationEndpointTests(WebApplicationFactory<Program> factory)
+    public PolicyConfirmationEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Marking_pending_then_confirming_round_trips_through_the_list_filter()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines

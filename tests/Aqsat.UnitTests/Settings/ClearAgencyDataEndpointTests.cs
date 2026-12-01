@@ -19,16 +19,15 @@ namespace Aqsat.UnitTests.Settings;
 /// behind typing the agency's own Code back AND a 6-digit SMS code sent to the agency-manager
 /// mobile configured in settings (never the logged-in user's own number).</summary>
 [Collection(TestCollections.Api1)]
-public class ClearAgencyDataEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class ClearAgencyDataEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly RecordingSmsSender _smsSender = new();
     private readonly WebApplicationFactory<Program> _factory;
 
-    public ClearAgencyDataEndpointTests(WebApplicationFactory<Program> factory)
+    public ClearAgencyDataEndpointTests(Api1Factory factory)
     {
         _factory = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseEnvironment("Development");
             builder.ConfigureServices(services => services.AddSingleton<ISmsSender>(_smsSender));
         });
     }
@@ -36,7 +35,7 @@ public class ClearAgencyDataEndpointTests : IClassFixture<WebApplicationFactory<
     [Fact]
     public async Task Without_a_manager_mobile_or_a_valid_otp_the_wipe_is_rejected_and_with_both_it_clears_and_audits()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var (agencyA, _) = await DevSeeder.SeedTwoAgenciesAsync(seedContext);
         var mobile = await SeedFullManagerAsync(seedContext, agencyA.AgencyId);
 
@@ -95,7 +94,7 @@ public class ClearAgencyDataEndpointTests : IClassFixture<WebApplicationFactory<
 
         // A wipe this destructive is a bulk ExecuteUpdate — bypassing the audit override — so it
         // must carry its own audit row (rule 27/29).
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api1);
         AgencyContext.Current = agencyA.AgencyId;
         var audit = await verify.AuditEntries.AsNoTracking()
             .AnyAsync(a => a.AgencyId == agencyA.AgencyId && a.EntityId == agencyA.AgencyId
@@ -106,7 +105,7 @@ public class ClearAgencyDataEndpointTests : IClassFixture<WebApplicationFactory<
     [Fact]
     public async Task Requesting_an_otp_without_a_configured_manager_mobile_is_rejected()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var (agencyA, _) = await DevSeeder.SeedTwoAgenciesAsync(seedContext);
         var mobile = await SeedFullManagerAsync(seedContext, agencyA.AgencyId);
 

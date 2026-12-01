@@ -25,13 +25,13 @@ namespace Aqsat.UnitTests.Risk;
 /// and the settings endpoint's Platform.Owner gate.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class NetworkRiskEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public NetworkRiskEndpointTests(WebApplicationFactory<Program> factory)
+    public NetworkRiskEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     private static IFieldEncryptor BuildFieldEncryptor()
@@ -80,7 +80,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
     /// (non-insufficient-data) assessment, which is what writes the NetworkRiskProfile row.</summary>
     private static async Task<(Guid CustomerId, string NationalId)> SeedAssessedCustomerAsync(Guid agencyId)
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api2);
         await InsuranceLineSeeder.EnsureSeededAsync(context);
         var lineId = await context.InsuranceLines
             .Where(l => l.Code == InsuranceLineSeeder.ThirdPartyCode)
@@ -138,7 +138,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
     /// tests, so every test must pin the state it assumes instead of relying on insert order.</summary>
     private static async Task SetNetworkEnabledAsync(bool enabled)
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api2);
         var settings = await context.RiskNetworkSettings.SingleOrDefaultAsync();
         if (settings is null)
         {
@@ -159,7 +159,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
     [Fact]
     public async Task The_switch_is_off_by_default_even_with_data_present()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         // The settings singleton is PLATFORM-wide on the shared test database — a test that
         // enabled it earlier in this run would otherwise leak ON state in here. "Default" can
         // only be asserted after clearing the row (soft-deleted rows are invisible to the
@@ -174,7 +174,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
         assess.EnsureSuccessStatusCode();
 
         AgencyContext.Current = fixture.AgencyAId;
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         Assert.True(await verify.NetworkRiskProfiles.AsNoTracking()
             .AnyAsync(p => p.AgencyId == fixture.AgencyAId && p.CustomerId == customerId));
 
@@ -189,7 +189,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
     [Fact]
     public async Task Once_the_owner_enables_it_agency_B_sees_A_status_and_the_shape_has_no_amounts_or_identity()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         var (customerId, nationalId) = await SeedAssessedCustomerAsync(fixture.AgencyAId);
 
@@ -227,7 +227,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
 
         // The lookup itself was audited under B's agency — the one compliance requirement (rule 29).
         AgencyContext.Current = fixture.AgencyBId;
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         Assert.True(await verify.AuditEntries.AsNoTracking().AnyAsync(a =>
             a.AgencyId == fixture.AgencyBId
             && a.EntityType == "NetworkRiskLookup"
@@ -238,7 +238,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
     [Fact]
     public async Task A_plate_lookup_returns_every_agency_that_ever_owned_the_plate()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         var (customerA, nationalIdA) = await SeedAssessedCustomerAsync(fixture.AgencyAId);
         var (customerB, nationalIdB) = await SeedAssessedCustomerAsync(fixture.AgencyBId);
@@ -255,7 +255,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
         // The plate index rows the nightly sync would have written for this pair.
         var plate = UniquePlate();
         var encryptor = BuildFieldEncryptor();
-        await using var indexContext = TestDbContextFactory.Create();
+        await using var indexContext = TestDbContextFactory.Create(TestCollections.Api2);
         indexContext.NetworkRiskPlateIndex.AddRange(
             new NetworkRiskPlateIndex
             {
@@ -289,7 +289,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
     [Fact]
     public async Task Re_assessment_updates_the_single_network_row_instead_of_duplicating()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         var (customerId, nationalId) = await SeedAssessedCustomerAsync(fixture.AgencyAId);
 
@@ -298,7 +298,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
 
         // Settle the overdue installment, then re-assess: the same person, healthier numbers.
         AgencyContext.Current = fixture.AgencyAId;
-        await using var settleContext = TestDbContextFactory.Create();
+        await using var settleContext = TestDbContextFactory.Create(TestCollections.Api2);
         var installment = await settleContext.Installments
             .Where(i => i.Policy.CustomerId == customerId)
             .FirstAsync();
@@ -326,7 +326,7 @@ public class NetworkRiskEndpointTests : IClassFixture<WebApplicationFactory<Prog
     [Fact]
     public async Task Settings_are_owner_only_and_the_network_requires_authentication()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var clientB = await LoginClientAsync(fixture.DualAgencyManagerMobile, fixture.AgencyBId);

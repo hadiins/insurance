@@ -14,19 +14,19 @@ namespace Aqsat.UnitTests.Customers;
 /// or vehicle plate. The worklist search is covered in InstallmentsWorklistEndpointTests; this
 /// exercises the customers and policies lists, which the shell's main search pages call.</summary>
 [Collection(TestCollections.Api2)]
-public class CrossFieldSearchEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class CrossFieldSearchEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public CrossFieldSearchEndpointTests(WebApplicationFactory<Program> factory)
+    public CrossFieldSearchEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Customers_and_policies_find_the_same_person_by_every_identity_key()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines

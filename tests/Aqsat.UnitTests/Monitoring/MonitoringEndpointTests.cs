@@ -22,13 +22,13 @@ namespace Aqsat.UnitTests.Monitoring;
 /// password writes, and the alert-rule CRUD + ack/resolve lifecycle.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class MonitoringEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public MonitoringEndpointTests(WebApplicationFactory<Program> factory)
+    public MonitoringEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     private async Task<HttpClient> LoginClientAsync(string mobile, Guid orgId)
@@ -48,13 +48,13 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
     /// test host, so nothing else writes samples during the run.</summary>
     private static async Task ClearMetricSamplesAsync()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         await context.MetricSamples.IgnoreQueryFilters().ExecuteDeleteAsync();
     }
 
     private static async Task SeedSamplesAsync(params MetricSample[] samples)
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         context.MetricSamples.AddRange(samples);
         await context.SaveChangesAsync();
     }
@@ -68,7 +68,7 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
     [Fact]
     public async Task Monitoring_is_owner_only_and_the_forbidden_call_itself_is_recorded()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         var since = DateTimeOffset.UtcNow;
 
@@ -83,7 +83,7 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
         Assert.Equal(HttpStatusCode.Forbidden, (await agencyUser.GetAsync("/api/monitoring/alert-rules")).StatusCode);
 
         // PermissionDeniedMiddleware wrote the security event on the way out.
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         Assert.True(await verify.SecurityEvents.AsNoTracking().AnyAsync(e =>
             e.Type == SecurityEventType.PermissionDenied
             && e.OccurredAt >= since
@@ -93,7 +93,7 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
     [Fact]
     public async Task A_wrong_password_writes_a_failed_login_security_event()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         var since = DateTimeOffset.UtcNow;
 
@@ -102,7 +102,7 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
             "/api/auth/login", new LoginRequest(fixture.DualAgencyManagerMobile, "not-the-seeded-password"));
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         var failed = await verify.SecurityEvents.AsNoTracking()
             .Where(e => e.Type == SecurityEventType.FailedLogin && e.OccurredAt >= since)
             .ToListAsync();
@@ -116,7 +116,7 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
     public async Task Overview_aggregates_the_window_and_counts_downtime_against_uptime()
     {
         await ClearMetricSamplesAsync();
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         // Three minutes inside the last hour: 120 requests / 6 errors total, a distinctive latency
@@ -164,7 +164,7 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
     public async Task Timeseries_buckets_by_the_range_step_instead_of_returning_every_minute()
     {
         await ClearMetricSamplesAsync();
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         // Three consecutive minutes engineered to sit inside ONE 10-minute bucket (the 24h step),
@@ -205,7 +205,7 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
     [Fact]
     public async Task Alert_rules_crud_and_occurrence_ack_resolve()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         var owner = await LoginClientAsync(fixture.PlatformOwnerMobile, fixture.HeadquartersId);
 
@@ -233,7 +233,7 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
 
         // An occurrence on that rule goes Active → Acknowledged → Resolved.
-        await using var seedRule = TestDbContextFactory.Create();
+        await using var seedRule = TestDbContextFactory.Create(TestCollections.Api3);
         var occurrence = new AlertOccurrence
         {
             RuleId = created.Id,
@@ -253,7 +253,7 @@ public class MonitoringEndpointTests : IClassFixture<WebApplicationFactory<Progr
         (await owner.PutAsync($"/api/monitoring/alerts/{occurrence.Id}/ack", null)).EnsureSuccessStatusCode();
         (await owner.PutAsync($"/api/monitoring/alerts/{occurrence.Id}/resolve", null)).EnsureSuccessStatusCode();
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api3);
         var resolved = await verify.AlertOccurrences.AsNoTracking().SingleAsync(o => o.Id == occurrence.Id);
         Assert.Equal(AlertStatus.Resolved, resolved.Status);
 

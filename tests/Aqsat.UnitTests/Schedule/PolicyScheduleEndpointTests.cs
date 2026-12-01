@@ -19,19 +19,19 @@ namespace Aqsat.UnitTests.Schedule;
 /// permission, not just that the calculators themselves are correct in isolation.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class PolicyScheduleEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PolicyScheduleEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PolicyScheduleEndpointTests(WebApplicationFactory<Program> factory)
+    public PolicyScheduleEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Scheduling_a_policy_creates_installments_matching_the_specs_worked_example()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var thirdPartyLineId = await seedContext.InsuranceLines
@@ -119,7 +119,7 @@ public class PolicyScheduleEndpointTests : IClassFixture<WebApplicationFactory<P
     [Fact]
     public async Task Down_payment_is_recognized_in_cash_basis_pnl_on_the_day_it_was_collected()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var thirdPartyLineId = await seedContext.InsuranceLines

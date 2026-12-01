@@ -17,19 +17,19 @@ namespace Aqsat.UnitTests.Reports;
 /// P&amp;L net profit as a real third expense line (never a discount, never derived).
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class ExpensesEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class ExpensesEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public ExpensesEndpointTests(WebApplicationFactory<Program> factory)
+    public ExpensesEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Recording_an_expense_appears_in_its_report_and_reduces_pnl_net_profit()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();

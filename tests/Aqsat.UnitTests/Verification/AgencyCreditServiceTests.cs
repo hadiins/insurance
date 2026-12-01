@@ -18,6 +18,7 @@ namespace Aqsat.UnitTests.Verification;
 /// these tests run with AgencyContext.Current = null — exactly the platform-owner scope a grant is
 /// made in.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class AgencyCreditServiceTests
 {
     private static AgencyCreditService NewService(AppDbContext db) =>

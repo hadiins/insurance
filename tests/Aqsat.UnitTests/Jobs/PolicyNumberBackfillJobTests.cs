@@ -10,6 +10,7 @@ namespace Aqsat.UnitTests.Jobs;
 /// <summary>docs/TASK-24-POLICY-NUMBER.md §9 steps 3-5 — the backfill run itself, including the
 /// specific bug this review caught: a policy number that never parses must not spin the batch loop
 /// forever.</summary>
+[Collection(TestCollections.Base)]
 public class PolicyNumberBackfillJobTests
 {
     [Fact]

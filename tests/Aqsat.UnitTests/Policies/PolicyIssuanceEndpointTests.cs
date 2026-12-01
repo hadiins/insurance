@@ -22,13 +22,13 @@ namespace Aqsat.UnitTests.Policies;
 /// RequiresProperty is enforced at the service layer, not just the frontend form.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class PolicyIssuanceEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PolicyIssuanceEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PolicyIssuanceEndpointTests(WebApplicationFactory<Program> factory)
+    public PolicyIssuanceEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class PolicyIssuanceEndpointTests : IClassFixture<WebApplicationFactory<P
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
         var policy = await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == result!.PolicyId);
         Assert.Equal(9_500_000m, policy.TotalReceivable);
@@ -106,7 +106,7 @@ public class PolicyIssuanceEndpointTests : IClassFixture<WebApplicationFactory<P
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
         var policy = await verify.Policies.AsNoTracking().Include(p => p.Vehicle).SingleAsync(p => p.Id == result!.PolicyId);
         Assert.Equal("55الف555-63", policy.Vehicle!.PlateNormalized);
@@ -135,7 +135,7 @@ public class PolicyIssuanceEndpointTests : IClassFixture<WebApplicationFactory<P
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
         var customer = await verify.Customers.AsNoTracking().SingleAsync(c => c.Id == result!.CustomerId);
         Assert.Equal("مجید", customer.FirstName);
@@ -224,7 +224,7 @@ public class PolicyIssuanceEndpointTests : IClassFixture<WebApplicationFactory<P
         implicitInstallment.EnsureSuccessStatusCode();
         var result = await implicitInstallment.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
         AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         var row = await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == result!.PolicyId);
         Assert.True(row.IsInstallment);
         Assert.True(row.RequiresVerification);
@@ -279,7 +279,7 @@ public class PolicyIssuanceEndpointTests : IClassFixture<WebApplicationFactory<P
             response.EnsureSuccessStatusCode();
             var result = await response.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
             AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
-            await using var verify = TestDbContextFactory.Create();
+            await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
             return await verify.Vehicles.AsNoTracking()
                 .Where(v => v.Id == verify.Policies.Where(p => p.Id == result!.PolicyId).Select(p => p.VehicleId).Single())
                 .Select(v => v.ManufactureYear).SingleAsync();
@@ -299,7 +299,7 @@ public class PolicyIssuanceEndpointTests : IClassFixture<WebApplicationFactory<P
 
     private async Task<(HttpClient Client, Guid SalisLineId, Guid AtashLineId)> SeedAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
 

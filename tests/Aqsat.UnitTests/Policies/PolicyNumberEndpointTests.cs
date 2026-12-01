@@ -15,13 +15,13 @@ namespace Aqsat.UnitTests.Policies;
 /// <summary>docs/TASK-24-POLICY-NUMBER.md §2/§3/§6 — the issuance form's locked-segment display,
 /// serial suggestion, and the one blocking rule (duplicate number in the same agency).</summary>
 [Collection(TestCollections.Api2)]
-public class PolicyNumberEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PolicyNumberEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PolicyNumberEndpointTests(WebApplicationFactory<Program> factory)
+    public PolicyNumberEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public class PolicyNumberEndpointTests : IClassFixture<WebApplicationFactory<Pro
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
         var policy = await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == result!.PolicyId);
         Assert.True(policy.PnManualEntry);
@@ -192,7 +192,7 @@ public class PolicyNumberEndpointTests : IClassFixture<WebApplicationFactory<Pro
         // Soft-delete the row directly — this is the production incident (2026-10-12): an abandoned
         // wizard draft burned its number, but the unfiltered unique index still counts it while
         // every EF read hides it behind the global IsDeleted filter.
-        await using (var verify = TestDbContextFactory.Create())
+        await using (var verify = TestDbContextFactory.Create(TestCollections.Api2))
         {
             AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
             var policy = await verify.Policies.SingleAsync(p => p.Id == firstResult!.PolicyId);
@@ -228,7 +228,7 @@ public class PolicyNumberEndpointTests : IClassFixture<WebApplicationFactory<Pro
         createResponse.EnsureSuccessStatusCode();
         var created = await createResponse.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
 
-        await using (var verify = TestDbContextFactory.Create())
+        await using (var verify = TestDbContextFactory.Create(TestCollections.Api2))
         {
             AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
             var policy = await verify.Policies.SingleAsync(p => p.Id == created!.PolicyId);
@@ -247,7 +247,7 @@ public class PolicyNumberEndpointTests : IClassFixture<WebApplicationFactory<Pro
 
     private async Task<(HttpClient Client, Guid SalisLineId, Guid AtashLineId)> SeedAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
 

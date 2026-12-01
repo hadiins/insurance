@@ -20,18 +20,18 @@ namespace Aqsat.UnitTests.Customers;
 /// inquiries never run for the passport-only kind (PolicyVerificationService checks Kind).
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class ForeignNationalCustomerEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class ForeignNationalCustomerEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public ForeignNationalCustomerEndpointTests(WebApplicationFactory<Program> factory)
+    public ForeignNationalCustomerEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     private async Task<(HttpClient Client, DevSeeder.SeededAuthFixture Fixture)> LoginAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();
@@ -69,7 +69,7 @@ public class ForeignNationalCustomerEndpointTests : IClassFixture<WebApplication
         Assert.True(found!.Found);
         Assert.Equal(CustomerKind.ForeignResident, found.Customer!.Kind);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         AgencyContext.Current = fixture.AgencyAId;
         var row = await verify.Customers.AsNoTracking().FirstAsync(c => c.Id == dto.Customer.Id);
         Assert.Equal(CustomerKind.ForeignResident, row.Kind);
@@ -111,7 +111,7 @@ public class ForeignNationalCustomerEndpointTests : IClassFixture<WebApplication
         Assert.Equal(CustomerKind.ForeignPassportOnly, found.Customer!.Kind);
         Assert.Equal(passport, found.Customer!.PassportNumber);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         AgencyContext.Current = fixture.AgencyAId;
         var row = await verify.Customers.AsNoTracking().FirstAsync(c => c.Id == dto.Customer.Id);
         Assert.Equal(CustomerKind.ForeignPassportOnly, row.Kind);

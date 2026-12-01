@@ -20,13 +20,13 @@ namespace Aqsat.UnitTests.Accounting;
 /// of a box while the P&amp;L shows the paid amount without double-counting the expense.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class CashFlowEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class CashFlowEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public CashFlowEndpointTests(WebApplicationFactory<Program> factory)
+    public CashFlowEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     // Query strings must be built with an explicit invariant format — on a Persian-locale host a
@@ -36,7 +36,7 @@ public class CashFlowEndpointTests : IClassFixture<WebApplicationFactory<Program
     [Fact]
     public async Task Balances_reflect_every_flow_kind_and_movements_list_them()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines
@@ -151,7 +151,7 @@ public class CashFlowEndpointTests : IClassFixture<WebApplicationFactory<Program
     [Fact]
     public async Task Transfer_validates_sides_amount_and_self_reference()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();
@@ -203,7 +203,7 @@ public class CashFlowEndpointTests : IClassFixture<WebApplicationFactory<Program
     [Fact]
     public async Task Paying_commissions_moves_cash_and_reports_the_paid_line_without_double_counting()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines

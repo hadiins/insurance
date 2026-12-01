@@ -5,19 +5,25 @@ using Microsoft.EntityFrameworkCore;
 namespace Aqsat.UnitTests.DataModel;
 
 /// <summary>
-/// Points at the dedicated TEST database (via the AQSAT_TEST_CONNECTION environment variable) so
-/// RLS tests exercise the real SQL Server security policy, not a fake/in-memory provider that
-/// wouldn't have RLS at all — while the suite's table wipes never touch the developer's real
-/// `Aqsat` database. The database is created and migrated by <see cref="TestDatabaseCleanup"/> on
-/// first run. No connection string with credentials lives in source: set the variable before
-/// running, e.g. (PowerShell)
+/// Points at a dedicated TEST database so RLS tests exercise the real SQL Server security policy,
+/// not a fake/in-memory provider that wouldn't have RLS at all — while the suite's table wipes never
+/// touch the developer's real `Aqsat` database. AQSAT_TEST_CONNECTION only names the server and the
+/// BASE database; collection tests pass their collection and get that collection's database
+/// (<see cref="Testing.TestDatabases.ConnectionFor"/>). Not every caller has an API host, so the
+/// connection is a parameter, never process-wide state. No connection string with credentials lives
+/// in source: set the variable before running, e.g. (PowerShell)
 /// <code>$env:AQSAT_TEST_CONNECTION = 'Server=localhost;Database=AqsatTest;User Id=sa;Password=...;TrustServerCertificate=True'</code>
 /// </summary>
 internal static class TestDbContextFactory
 {
-    /// <summary>Resolved per call: a collection test switches the suite to its own database before
-    /// the test body runs (Testing/TestDatabases.cs), so a cached value would point at the base DB.</summary>
-    public static string ConnectionString => TestDatabases.CurrentConnection;
+    public static string ConnectionString => TestDatabases.BaseConnection;
+
+    /// <summary>
+    /// Context for a test class in an API collection: that collection's database, named explicitly
+    /// so parallel collections never disagree about which database is "current".
+    /// </summary>
+    public static AppDbContext Create(string collection) =>
+        TestDatabases.CreateDbContext(TestDatabases.ConnectionFor(collection));
 
     public static AppDbContext Create()
     {

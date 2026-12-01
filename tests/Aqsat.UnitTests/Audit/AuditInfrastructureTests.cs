@@ -14,6 +14,7 @@ namespace Aqsat.UnitTests.Audit;
 /// Runs against a real local SQL Server database, same as RowLevelSecurityTests — proves
 /// AppDbContext.SaveChangesAsync's audit override (Task 5), not a mocked persistence layer.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class AuditInfrastructureTests
 {
     [Fact]

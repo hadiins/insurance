@@ -13,19 +13,19 @@ namespace Aqsat.UnitTests.Customers;
 /// <summary>مشتریان پرریسک — risk is read off existing data: a currently-overdue installment and a
 /// bounced cheque, no separate score to maintain.</summary>
 [Collection(TestCollections.Api2)]
-public class HighRiskCustomersEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class HighRiskCustomersEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public HighRiskCustomersEndpointTests(WebApplicationFactory<Program> factory)
+    public HighRiskCustomersEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task A_customer_with_an_overdue_installment_and_a_bounced_cheque_is_flagged()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines

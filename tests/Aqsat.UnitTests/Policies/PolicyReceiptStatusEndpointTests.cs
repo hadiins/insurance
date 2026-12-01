@@ -14,19 +14,19 @@ namespace Aqsat.UnitTests.Policies;
 /// <summary>«ثبت دریافت» — GET /policies/{id}/receipt-status must reflect scheduling, down-payment
 /// receipt, and open-installment state accurately as the policy moves through its lifecycle.</summary>
 [Collection(TestCollections.Api2)]
-public class PolicyReceiptStatusEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PolicyReceiptStatusEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PolicyReceiptStatusEndpointTests(WebApplicationFactory<Program> factory)
+    public PolicyReceiptStatusEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Status_tracks_scheduling_down_payment_and_installment_settlement()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines

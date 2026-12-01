@@ -5,13 +5,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Aqsat.UnitTests.Testing;
 
 /// <summary>
-/// One SQL Server database per xUnit collection. AQSAT_TEST_CONNECTION still names the base
-/// database (`AqsatTest` in CI, `AqsatE2E` locally); the N-th collection uses
-/// `&lt;base&gt;_&lt;collection&gt;`, so a test can only ever see data its own collection created.
-/// That removes the old shared-database contract ("do not rely on order") from day-to-day tests.
-///
-/// The switch is process-wide (the API host reads AQSAT_TEST_CONNECTION when it builds), so test
-/// collections must not run in parallel — see xunit.runner.json.
+/// One SQL Server database per xUnit collection. AQSAT_TEST_CONNECTION names the base database
+/// (`AqsatTest` in CI, `AqsatE2E` locally) and the server; each collection derives
+/// `&lt;base&gt;_&lt;collection&gt;` from it. Nothing here mutates process-wide state, so collections can
+/// run in parallel: the API host gets its collection's connection from configuration
+/// (<see cref="Aqsat.UnitTests.TestApiFactory"/>) and direct database tests ask for it explicitly.
 /// </summary>
 public static class TestDatabases
 {
@@ -24,39 +22,33 @@ public static class TestDatabases
     public static string BaseDatabase { get; } =
         new SqlConnectionStringBuilder(BaseConnection).InitialCatalog;
 
-    /// <summary>Connection the suite is currently pointed at (base DB outside a collection test).</summary>
-    public static string CurrentConnection { get; private set; } = BaseConnection;
-
+    /// <summary>Connection string of a collection's database (created on first <see cref="Prepare"/>).</summary>
     public static string ConnectionFor(string collection)
     {
         var suffix = new string(collection.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
-        var builder = new SqlConnectionStringBuilder(BaseConnection)
+        return new SqlConnectionStringBuilder(BaseConnection)
         {
             InitialCatalog = $"{BaseDatabase}_{suffix}",
-        };
-        return builder.ConnectionString;
+        }.ConnectionString;
     }
 
     /// <summary>
-    /// Switches the suite to this collection's database and empties it. Called once per collection
-    /// by the collection fixture, which xUnit constructs before any test class in that collection.
+    /// Creates/migrates/empties this collection's database. Called once per collection by the
+    /// collection fixture, which xUnit builds before any test class (several seed in their
+    /// constructor).
     /// </summary>
-    public static void Use(string collection)
+    public static void Prepare(string collection)
     {
-        var connection = ConnectionFor(collection);
-
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlServer(connection)
-            .AddInterceptors(new AgencySessionContextInterceptor())
-            .Options;
-
-        using var context = new AppDbContext(options);
+        using var context = CreateDbContext(ConnectionFor(collection));
         context.Database.Migrate(); // creates the database on first use
         Wipe(context);
-
-        CurrentConnection = connection;
-        Environment.SetEnvironmentVariable("AQSAT_TEST_CONNECTION", connection);
     }
+
+    public static AppDbContext CreateDbContext(string connection) =>
+        new(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(connection)
+            .AddInterceptors(new AgencySessionContextInterceptor())
+            .Options);
 
     /// <summary>
     /// Deletes the accumulation-prone tables. RLS and FK checks are disabled for the wipe: RLS

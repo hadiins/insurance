@@ -22,20 +22,20 @@ namespace Aqsat.UnitTests.Platform;
 /// silently did nothing while still answering 200.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class PlatformPaymentEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PlatformPaymentEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PlatformPaymentEndpointTests(WebApplicationFactory<Program> factory)
+    public PlatformPaymentEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     /// <summary>Same Platform.Owner seeding ApiIrSettingsEndpointTests uses — the payment panel and
     /// the apiir panel share one audience and must stay behind the same gate.</summary>
     private async Task<HttpClient> CreateOwnerClientAsync()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api1);
         var hq = new Organization { Level = Domain.Enums.OrganizationLevel.Headquarters, Code = $"HQ-{Guid.NewGuid():N}"[..10], Name = "دفتر مرکزی آزمایشی", IsActive = true };
         context.Organizations.Add(hq);
         await context.SaveChangesAsync();
@@ -70,7 +70,7 @@ public class PlatformPaymentEndpointTests : IClassFixture<WebApplicationFactory<
     /// owner-only gate. Same fixture user the 403-on-missing-permission checks use.</summary>
     private async Task<HttpClient> CreateAgencyOperatorClientAsync()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(context);
 
         var client = _factory.CreateClient();
@@ -87,7 +87,7 @@ public class PlatformPaymentEndpointTests : IClassFixture<WebApplicationFactory<
     // read creates the row" into a no-op, so every test starts from an empty table.
     private static async Task ClearPlatformPaymentSettingsAsync()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api1);
         await context.Database.ExecuteSqlRawAsync("DELETE FROM PlatformPaymentSettings");
     }
 
@@ -132,7 +132,7 @@ public class PlatformPaymentEndpointTests : IClassFixture<WebApplicationFactory<
         Assert.DoesNotContain("own-live-1234567890abcdef", await saveResponse.Content.ReadAsStringAsync());
 
         // The write must survive into a completely different DbContext — not just the response.
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api1);
         var row = await verify.PlatformPaymentSettings.AsNoTracking().SingleAsync();
         Assert.True(row.Enabled);
         Assert.Equal("own-live-1234567890abcdef", row.OwnerMerchantId);
@@ -302,7 +302,7 @@ public class PlatformPaymentEndpointTests : IClassFixture<WebApplicationFactory<
     {
         await ClearPlatformPaymentSettingsAsync();
 
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api1);
         var hq = new Organization { Level = Domain.Enums.OrganizationLevel.Headquarters, Code = $"HQ-{Guid.NewGuid():N}"[..10], Name = "دفتر مرکزی آزمایشی", IsActive = true };
         context.Organizations.Add(hq);
         await context.SaveChangesAsync();

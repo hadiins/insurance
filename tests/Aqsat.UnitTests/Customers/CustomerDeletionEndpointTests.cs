@@ -14,16 +14,16 @@ using Microsoft.EntityFrameworkCore;
 namespace Aqsat.UnitTests.Customers;
 
 [Collection(TestCollections.Api2)]
-public class CustomerDeletionEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class CustomerDeletionEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
-    public CustomerDeletionEndpointTests(WebApplicationFactory<Program> factory) =>
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+    public CustomerDeletionEndpointTests(Api2Factory factory) =>
+        _factory = factory;
 
     [Fact]
     public async Task A_completely_historyless_customer_is_soft_deleted_and_audited()
     {
-        await using var seed = TestDbContextFactory.Create();
+        await using var seed = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seed);
         AgencyContext.Current = fixture.AgencyAId;
         var customer = NewCustomer(fixture.AgencyAId, "مشتری قابل حذف");
@@ -38,7 +38,7 @@ public class CustomerDeletionEndpointTests : IClassFixture<WebApplicationFactory
         var response = await client.DeleteAsync($"/api/customers/{customer.Id}");
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         AgencyContext.Current = fixture.AgencyAId;
         // CLAUDE.md rule 7: no hard deletes. The row stays, flagged, and the global query filter
         // hides it from every read path from here on.
@@ -53,7 +53,7 @@ public class CustomerDeletionEndpointTests : IClassFixture<WebApplicationFactory
     [Fact]
     public async Task A_customer_with_a_policy_is_not_deletable_even_after_a_direct_delete_call()
     {
-        await using var seed = TestDbContextFactory.Create();
+        await using var seed = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seed);
         await InsuranceLineSeeder.EnsureSeededAsync(seed);
         AgencyContext.Current = fixture.AgencyAId;
@@ -81,7 +81,7 @@ public class CustomerDeletionEndpointTests : IClassFixture<WebApplicationFactory
 
         var response = await client.DeleteAsync($"/api/customers/{customer.Id}");
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         AgencyContext.Current = fixture.AgencyAId;
         Assert.True(await verify.Customers.AnyAsync(c => c.Id == customer.Id));
     }
@@ -89,7 +89,7 @@ public class CustomerDeletionEndpointTests : IClassFixture<WebApplicationFactory
     [Fact]
     public async Task Soft_deleted_related_history_still_blocks_deletion()
     {
-        await using var seed = TestDbContextFactory.Create();
+        await using var seed = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seed);
         AgencyContext.Current = fixture.AgencyAId;
         var customer = NewCustomer(fixture.AgencyAId, "مشتری با سابقه پنهان");

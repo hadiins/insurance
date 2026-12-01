@@ -18,6 +18,7 @@ namespace Aqsat.UnitTests.Sms;
 /// settle 85 before the second reminder window, run the job. Exactly 15 second reminders sent, not
 /// 100. CLAUDE.md rule 25's whole point (~185,000 toman/month/customer) rides on this being right.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class SmsReminderJobTests
 {
     private static SmsReminderJob CreateJob(

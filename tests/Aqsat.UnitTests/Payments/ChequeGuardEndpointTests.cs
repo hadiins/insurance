@@ -21,13 +21,13 @@ namespace Aqsat.UnitTests.Payments;
 /// is reversed, no status edit can show a healthy cheque on top of a reversed ledger.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class ChequeGuardEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class ChequeGuardEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public ChequeGuardEndpointTests(WebApplicationFactory<Program> factory)
+    public ChequeGuardEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public class ChequeGuardEndpointTests : IClassFixture<WebApplicationFactory<Prog
     /// cheque receipt needs; the live seed context comes back for post-call assertions.</summary>
     private async Task<(HttpClient Client, Guid InstallmentId, Guid CashBoxId, AppDbContext SeedContext, DevSeeder.SeededAuthFixture Fixture)> SeedChequeTargetAsync()
     {
-        var seedContext = TestDbContextFactory.Create();
+        var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
 

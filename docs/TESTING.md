@@ -26,21 +26,30 @@ API test classes are split into three collections (`api-1`, `api-2`, `api-3`, se
 emptied once, by the collection fixture, before any test class constructor runs
 (`Testing/TestDatabases.cs`).
 
+**Collections run in parallel.** Each API host is a `TestApiFactory` (`Testing/TestApiFactory.cs`)
+that supplies its collection's connection string through configuration; `Program.cs` never reads a
+connection from the environment and never writes one into it, so three hosts can run at once without
+racing. `AQSAT_TEST_CONNECTION` therefore only names the **server and the base database** — it is the
+one input the whole run shares.
+
 Consequences:
 
 - A collection can only see data its own tests created, so no test depends on execution order or
   on another area's leftovers.
-- Collections are still **serialized** (`parallelizeTestCollections: false` in
-  `xunit.runner.json`): the API host reads
-  `AQSAT_TEST_CONNECTION` from the process environment when it starts, and the collection fixture
-  swaps that variable. Parallel collections would hand one collection's host another collection's
-  database.
-- The base database is migrated and emptied once at assembly load for the few unit tests that do
-  not join a collection.
+- Tests that touch the database directly ask for the collection explicitly:
+  `TestDbContextFactory.Create(TestCollections.Api2)`. There is no "current database" static, by
+  design — that is what made parallel collections unsafe before.
+- Classes that only use the database directly (no API host) sit in `TestCollections.Base`; xUnit
+  runs one collection's classes one after another, so they share the base database the way they
+  always did, in parallel with the three API collections.
+- The base database is migrated and emptied once at assembly load.
 - The fixture (`DevSeeder`) uses random mobiles/role suffixes so repeated runs never collide;
   the browser demo (`SeedBrowserDemoAsync`) uses fixed ones on purpose.
+- Test hosts log to the console only: several hosts writing one rolling log file in the same
+  process would contend for the handle.
 
 If a new test class boots the API, put it in one of the three collections
-(`[Collection(TestCollections.ApiN)]`); it then gets that collection's database automatically.
-Adding a fourth area? Add a collection + fixture in `WebApplicationFactoryCollection.cs` rather
-than sharing a database with an unrelated area.
+(`[Collection(TestCollections.ApiN)]`), declare `IClassFixture<ApiNFactory>`, and take that type as
+the constructor parameter — xUnit resolves fixtures by exact type. Adding a fourth area? Add a
+constant, a collection definition, a fixture and an `ApiNFactory` rather than sharing a database with
+an unrelated area.

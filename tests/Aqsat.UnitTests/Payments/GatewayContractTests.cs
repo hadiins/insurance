@@ -19,6 +19,7 @@ namespace Aqsat.UnitTests.Payments;
 /// any request leaves the process. DB-touching coordinator behaviour (persisting, superseding,
 /// idempotent verify) is covered end-to-end by InstallmentPaymentLinkEndpointTests and
 /// PortalInvitationEndpointTests.</summary>
+[Collection(TestCollections.Base)]
 public class GatewayContractTests
 {
     private const string GooyaBase = "https://gooyapay.test";

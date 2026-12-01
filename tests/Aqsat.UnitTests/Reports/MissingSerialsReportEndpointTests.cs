@@ -14,19 +14,19 @@ namespace Aqsat.UnitTests.Reports;
 /// <summary>docs/TASK-24-POLICY-NUMBER.md §3 — a free Fanavaran reconciliation tool: every serial
 /// gap in the agency's sequence for a given year.</summary>
 [Collection(TestCollections.Api1)]
-public class MissingSerialsReportEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class MissingSerialsReportEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public MissingSerialsReportEndpointTests(WebApplicationFactory<Program> factory)
+    public MissingSerialsReportEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Finds_the_gaps_between_registered_serials()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines
@@ -79,7 +79,7 @@ public class MissingSerialsReportEndpointTests : IClassFixture<WebApplicationFac
     [Fact]
     public async Task A_year_with_no_registered_policies_reports_zero_missing()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();

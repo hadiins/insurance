@@ -15,13 +15,13 @@ namespace Aqsat.UnitTests.Settings;
 /// <summary>docs/TASK-24-POLICY-NUMBER.md §7 — settings ← line-code mapping and the tunable parts
 /// of the number format, plus §4.3's service-layer lock on AgencyCode.</summary>
 [Collection(TestCollections.Api1)]
-public class PolicyNumberSettingsEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PolicyNumberSettingsEndpointTests : IClassFixture<Api1Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PolicyNumberSettingsEndpointTests(WebApplicationFactory<Program> factory)
+    public PolicyNumberSettingsEndpointTests(Api1Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public class PolicyNumberSettingsEndpointTests : IClassFixture<WebApplicationFac
     {
         var (client, fixture) = await SeedAsync();
 
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var atashLineId = await seedContext.InsuranceLines.Where(l => l.Code == "ATASH").Select(l => l.Id).FirstAsync();
 
         var response = await client.PostAsJsonAsync(
@@ -79,7 +79,7 @@ public class PolicyNumberSettingsEndpointTests : IClassFixture<WebApplicationFac
         var afterFirstSet = await firstSet.Content.ReadFromJsonAsync<AgencySettingsDto>();
         Assert.False(afterFirstSet!.AgencyCodeLocked);
 
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var lineId = await seedContext.InsuranceLines
             .Where(l => l.Code == InsuranceLineSeeder.ThirdPartyCode).Select(l => l.Id).FirstAsync();
 
@@ -100,7 +100,7 @@ public class PolicyNumberSettingsEndpointTests : IClassFixture<WebApplicationFac
 
     private async Task<(HttpClient Client, DevSeeder.SeededAuthFixture Fixture)> SeedAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
 

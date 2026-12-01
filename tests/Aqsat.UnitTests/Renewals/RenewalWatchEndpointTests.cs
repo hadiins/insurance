@@ -14,19 +14,19 @@ namespace Aqsat.UnitTests.Renewals;
 /// <summary>Task 16's own check, HTTP surface: walk-in prospect registration and the
 /// convert/lost lifecycle. Conversion links the watch to the new policy, closing the loop.</summary>
 [Collection(TestCollections.Api3)]
-public class RenewalWatchEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class RenewalWatchEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public RenewalWatchEndpointTests(WebApplicationFactory<Program> factory)
+    public RenewalWatchEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Registering_a_walk_in_prospect_and_converting_it_links_the_new_policy()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines
@@ -76,7 +76,7 @@ public class RenewalWatchEndpointTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task Both_customer_id_and_prospect_fields_together_is_rejected_and_so_is_neither()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines

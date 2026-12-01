@@ -17,17 +17,16 @@ namespace Aqsat.UnitTests.Platform;
 /// organization, never any agency — and this endpoint is a true one-time bootstrap: a second call
 /// after an owner already exists must be refused, not create a second owner.</summary>
 [Collection(TestCollections.Api1)]
-public class OwnerBootstrapEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class OwnerBootstrapEndpointTests : IClassFixture<Api1Factory>
 {
     private const string TestSecret = "test-owner-secret";
     private const string OwnerRoleName = "مالک نرم‌افزار";
     private readonly WebApplicationFactory<Program> _factory;
 
-    public OwnerBootstrapEndpointTests(WebApplicationFactory<Program> factory)
+    public OwnerBootstrapEndpointTests(Api1Factory factory)
     {
         _factory = factory.WithWebHostBuilder(builder =>
         {
-            builder.UseEnvironment("Development");
             builder.ConfigureAppConfiguration((_, config) =>
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?> { ["Platform:BootstrapSecret"] = TestSecret });
@@ -38,7 +37,7 @@ public class OwnerBootstrapEndpointTests : IClassFixture<WebApplicationFactory<P
     [Fact]
     public async Task Wrong_secret_is_rejected_and_correct_secret_creates_a_working_owner_login()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
         var client = _factory.CreateClient();
 
         var uniqueTag = Guid.NewGuid().ToString("N")[..8];
@@ -110,7 +109,7 @@ public class OwnerBootstrapEndpointTests : IClassFixture<WebApplicationFactory<P
             "/api/platform/bootstrap-owner", new BootstrapOwnerRequest(TestSecret, "مالک نصب تازه", mobile, "Owner-Pass1"));
         response.EnsureSuccessStatusCode();
 
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api1);
         var ownerRole = await verify.Roles.AsNoTracking()
             .Include(r => r.RolePermissions)
             .FirstOrDefaultAsync(r => r.Name == OwnerRoleName);
@@ -134,7 +133,7 @@ public class OwnerBootstrapEndpointTests : IClassFixture<WebApplicationFactory<P
     /// depends on run order.</summary>
     private static async Task ResetOwnerBootstrapStateAsync()
     {
-        await using var setup = TestDbContextFactory.Create();
+        await using var setup = TestDbContextFactory.Create(TestCollections.Api1);
 
         var ownerRoles = await setup.Roles
             .Include(r => r.RolePermissions)

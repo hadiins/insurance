@@ -18,13 +18,13 @@ namespace Aqsat.UnitTests.DataModel;
 /// agency A must not count as a duplicate for agency B.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class CrossAgencyIsolationEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class CrossAgencyIsolationEndpointTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public CrossAgencyIsolationEndpointTests(WebApplicationFactory<Program> factory)
+    public CrossAgencyIsolationEndpointTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public class CrossAgencyIsolationEndpointTests : IClassFixture<WebApplicationFac
     {
         var (_, clientB, _, fixture) = await SetUpAsync();
 
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         AgencyContext.Current = fixture.AgencyAId;
         var marketerId = await context.Marketers.Select(m => (Guid?)m.Id).FirstOrDefaultAsync();
         if (marketerId is null) return; // seed has no marketer for agency A — nothing to leak
@@ -76,7 +76,7 @@ public class CrossAgencyIsolationEndpointTests : IClassFixture<WebApplicationFac
     {
         var (_, clientB, policyNumber, _) = await SetUpAsync();
 
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api3);
         await InsuranceLineSeeder.EnsureSeededAsync(context);
         var lineId = await context.InsuranceLines
             .Where(l => l.Code == InsuranceLineSeeder.ThirdPartyCode).Select(l => l.Id).FirstAsync();
@@ -94,7 +94,7 @@ public class CrossAgencyIsolationEndpointTests : IClassFixture<WebApplicationFac
 
     private async Task<(HttpClient A, HttpClient B, string PolicyNumber, DevSeeder.SeededAuthFixture Fixture)> SetUpAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines

@@ -24,6 +24,7 @@ namespace Aqsat.UnitTests.DataModel;
 ///   rows keyed by the keyed HMAC NationalIdHash (no amounts, no identity) written in every
 ///   assessment's own transaction.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class RlsCoverageTests
 {
     /// <summary>Deliberately NOT under the RLS policy — see the class summary. Adding a table

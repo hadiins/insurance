@@ -119,7 +119,7 @@ public class RiskAssessmentJobTests
     [Fact]
     public async Task The_nightly_run_assesses_every_policy_holder_as_scheduled()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api2);
         var (agencyId, _) = await SeedAgencyWithCustomerAsync(context);
 
         var job = new RiskAssessmentJob(
@@ -142,7 +142,7 @@ public class RiskAssessmentJobTests
     [Fact]
     public async Task A_customer_without_any_policy_is_left_alone()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(context);
 
         var job = new RiskAssessmentJob(
@@ -162,7 +162,7 @@ public class RiskAssessmentJobTests
     [Fact]
     public async Task The_nightly_run_indexes_the_plates_of_assessed_customers()
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api2);
         var (agencyId, plateNormalized) = await SeedAgencyWithCustomerAsync(context);
 
         var job = new RiskAssessmentJob(

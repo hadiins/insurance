@@ -17,6 +17,7 @@ namespace Aqsat.UnitTests.DataModel;
 /// inside a subtree whose roots were created microseconds ago, so "nothing outside my subtree is
 /// visible" is a check that can genuinely fail rather than one padded by filtering to known ids.
 /// </summary>
+[Collection(TestCollections.Base)]
 public class HierarchyReadScopeTests
 {
     private sealed record Fixture(

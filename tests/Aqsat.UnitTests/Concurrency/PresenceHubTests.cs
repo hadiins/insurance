@@ -15,13 +15,13 @@ namespace Aqsat.UnitTests.Concurrency;
 /// disconnect.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class PresenceHubTests : IClassFixture<WebApplicationFactory<Program>>
+public class PresenceHubTests : IClassFixture<Api3Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PresenceHubTests(WebApplicationFactory<Program> factory)
+    public PresenceHubTests(Api3Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     private sealed record PresenceEntryDto(Guid userId, string userDisplayName, bool isEditing, DateTimeOffset lastSeenAt);
@@ -29,7 +29,7 @@ public class PresenceHubTests : IClassFixture<WebApplicationFactory<Program>>
     [Fact]
     public async Task Both_connections_see_each_others_presence_and_the_departure_on_disconnect()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         var entityId = Guid.NewGuid();
 

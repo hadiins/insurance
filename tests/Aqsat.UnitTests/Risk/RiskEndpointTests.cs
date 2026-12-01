@@ -20,18 +20,18 @@ namespace Aqsat.UnitTests.Risk;
 /// is a 404, never a silent empty result — rule 17).
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class RiskEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class RiskEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public RiskEndpointTests(WebApplicationFactory<Program> factory)
+    public RiskEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     private async Task<(HttpClient Client, DevSeeder.SeededAuthFixture Fixture)> LoginAsync()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
 
         var client = _factory.CreateClient();
@@ -60,7 +60,7 @@ public class RiskEndpointTests : IClassFixture<WebApplicationFactory<Program>>
     /// with nothing overdue and no settled installments yet (a fresh installment customer).</summary>
     private static async Task<Guid> SeedCustomerWithPolicyAsync(Guid agencyId)
     {
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api2);
         await InsuranceLineSeeder.EnsureSeededAsync(context);
         var lineId = await context.InsuranceLines
             .Where(l => l.Code == InsuranceLineSeeder.ThirdPartyCode)
@@ -118,7 +118,7 @@ public class RiskEndpointTests : IClassFixture<WebApplicationFactory<Program>>
     {
         var (client, fixture) = await LoginAsync();
         AgencyContext.Current = fixture.AgencyAId;
-        await using var context = TestDbContextFactory.Create();
+        await using var context = TestDbContextFactory.Create(TestCollections.Api2);
         var customer = new Customer
         {
             AgencyId = fixture.AgencyAId,
@@ -172,7 +172,7 @@ public class RiskEndpointTests : IClassFixture<WebApplicationFactory<Program>>
         // The assessment wrote its audit row in the same transaction (rule 29), keyed to the
         // customer subject with PolicyId = Guid.Empty (no policy is the audit subject here).
         AgencyContext.Current = fixture.AgencyAId;
-        await using var verify = TestDbContextFactory.Create();
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
         Assert.True(await verify.AuditEntries.AsNoTracking().AnyAsync(a =>
             a.AgencyId == fixture.AgencyAId &&
             a.EntityType == "RiskAssessment" &&

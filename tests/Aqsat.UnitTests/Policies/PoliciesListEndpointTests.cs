@@ -14,19 +14,19 @@ namespace Aqsat.UnitTests.Policies;
 
 /// <summary>فهرست بیمه‌نامه‌ها / بیمه‌نامه‌های اقساطی / باطل‌شده‌ها — one endpoint, filtered.</summary>
 [Collection(TestCollections.Api2)]
-public class PoliciesListEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class PoliciesListEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public PoliciesListEndpointTests(WebApplicationFactory<Program> factory)
+    public PoliciesListEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task IsInstallment_and_status_filters_narrow_the_list()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines
@@ -76,7 +76,7 @@ public class PoliciesListEndpointTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task Search_accepts_serial_year_and_line_code_shapes()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var lineId = await seedContext.InsuranceLines

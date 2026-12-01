@@ -30,9 +30,10 @@ dotnet user-secrets set "Encryption:NationalIdKey" "$(openssl rand -base64 32)" 
 dotnet user-secrets set "Platform:BootstrapSecret" "<one-time-secret>" --project src/Aqsat.Api
 ```
 
-Run the test suite with `AQSAT_TEST_CONNECTION` pointing at a dedicated test database — it
+Run the test suite with `AQSAT_TEST_CONNECTION` naming a dedicated test server/database — it
 exercises real SQL Server, including Row-Level Security, so it will not pass against an
-in-memory provider, and it wipes its tables on every run (never point it at your real database):
+in-memory provider, and it creates, migrates and wipes `AqsatTest_api1..3` next to it (never point
+it at your real database):
 
 ```bash
 $env:AQSAT_TEST_CONNECTION = 'Server=localhost;Database=AqsatTest;User Id=sa;Password=<yours>;TrustServerCertificate=True;MultipleActiveResultSets=true'

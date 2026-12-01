@@ -17,19 +17,19 @@ namespace Aqsat.UnitTests.Commission;
 /// and a later rate change never touching entries already generated.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class MarketerCommissionEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class MarketerCommissionEndpointTests : IClassFixture<Api2Factory>
 {
     private readonly WebApplicationFactory<Program> _factory;
 
-    public MarketerCommissionEndpointTests(WebApplicationFactory<Program> factory)
+    public MarketerCommissionEndpointTests(Api2Factory factory)
     {
-        _factory = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Development"));
+        _factory = factory;
     }
 
     [Fact]
     public async Task Settling_seven_of_nine_installments_flips_exactly_seven_slices_payable_and_a_later_rate_change_does_not_touch_them()
     {
-        await using var seedContext = TestDbContextFactory.Create();
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
         var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
         await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
         var salisLineId = await seedContext.InsuranceLines
