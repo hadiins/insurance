@@ -53,3 +53,34 @@ If a new test class boots the API, put it in one of the three collections
 the constructor parameter — xUnit resolves fixtures by exact type. Adding a fourth area? Add a
 constant, a collection definition, a fixture and an `ApiNFactory` rather than sharing a database with
 an unrelated area.
+
+## Frontend unit tests (Vitest)
+
+```bash
+cd src/aqsat-web
+npm run test
+```
+
+`src/**/*.test.ts` only (`vitest.config.ts` excludes the Playwright specs). This is where the
+formatting rules live — `money()` is Persian digits, «٬» grouping and an explicit minus sign
+(U+2212) before the digits — because those are not browser behaviour. CI runs it in the `web` job.
+
+## Browser tests (Playwright)
+
+```bash
+cd src/aqsat-web
+npm run e2e
+```
+
+Nothing has to be running: `playwright.config.ts` starts both servers as `webServer` entries —
+`scripts/e2e-api.ps1` (Windows) / `scripts/e2e-api.sh` (Linux, CI) reseeds the demo database
+`AqsatUI` and then serves the API on 5027 in the foreground, and Vite starts on 5173. Playwright
+owns those processes and stops them when the run ends. `CI=true` makes both start even when
+something already answers on the ports; otherwise an existing dev server is reused and its database
+is left alone.
+
+- `E2E_BASE_URL` points the run at an already-running stack and skips `webServer` entirely.
+- `E2E_CHANNEL` picks the browser (default `msedge` locally because the bundle is not installed;
+  CI uses `chromium`).
+- The specs only rely on the fixed demo fixture (one customer, three policies, five installments),
+  so a reseed never invalidates them.

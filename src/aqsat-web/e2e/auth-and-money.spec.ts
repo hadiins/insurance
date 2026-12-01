@@ -6,7 +6,8 @@ import { expect, test, type Page } from "@playwright/test";
  *      and the platform owner must not see agency screens;
  *   2. money is rendered tabular (AGENTS.md §1), which is a CSS contract no unit test can see.
  *
- * Runs against the demo database seeded by scripts/reseed-ui-db.ps1 (fixed logins).
+ * The stack is started by playwright.config.ts (fresh demo database, API, Vite) and the logins are
+ * fixed by the demo fixture.
  */
 const PASSWORD = "Passw0rd!1";
 const MANAGER = "09120000001";
@@ -52,22 +53,28 @@ test("platform owner sees only platform screens", async ({ page }) => {
   await expect(sidebar.getByRole("button", { name: "فهرست اقساط", exact: true })).toHaveCount(0);
 });
 
-test("money formatting keeps Persian digits, separator and an explicit minus", async ({ page }) => {
+test("money cells keep Persian digits, a thousands separator and tabular alignment", async ({ page }) => {
   await login(page, MANAGER);
 
-  // Import the real helper the pages use instead of scraping one table: the contract is
-  // "Persian digits + thousands separator + explicit minus" (AGENTS.md §1), independent of which
-  // worklist happens to have rows on this demo dataset.
-  const formatted = await page.evaluate(async () => {
-    const mod = (await import("/src/lib/persian.ts")) as { money: (n: number) => string };
-    const td = document.createElement("td");
-    document.body.appendChild(td);
-    const variant = getComputedStyle(td).fontVariantNumeric;
-    td.remove();
-    return { positive: mod.money(1_234_567), negative: mod.money(-1_234_567), variant };
-  });
+  // The policy list is the smallest screen the demo fixture always fills (one customer, three
+  // policies), so it is the reliable place to see real money columns. Reading the rendered cell
+  // — not importing src/lib/persian.ts — keeps this spec valid against a built bundle too.
+  // Sidebar groups start collapsed; the menu search opens every group that matches, so this is the
+  // same path an operator takes rather than forcing a hidden element to be clicked.
+  const sidebar = page.getByRole("complementary");
+  await sidebar.getByRole("textbox", { name: "جست‌وجوی منو" }).fill("فهرست بیمه‌نامه‌ها");
+  await sidebar.getByRole("button", { name: "فهرست بیمه‌نامه‌ها", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "فهرست بیمه‌نامه‌ها" })).toBeVisible();
 
-  expect(formatted.positive).toBe("۱٬۲۳۴٬۵۶۷");
-  expect(formatted.negative).toBe("−۱٬۲۳۴٬۵۶۷");
-  expect(formatted.variant).toContain("tabular-nums");
+  // Tabs stay mounted when another is active, so match only the rendered table.
+  const cell = page
+    .locator("td")
+    .filter({ hasText: /[۰-۹]+٬[۰-۹]{3}/, visible: true })
+    .first();
+  await expect(cell).toBeVisible();
+
+  // Display rule: Persian digits with «٬» grouping (AGENTS.md §1).
+  await expect(cell).toContainText(/[۰-۹]+٬[۰-۹]{3}/);
+  // Alignment rule: the numeric style is inherited rather than re-declared per page.
+  expect(await cell.evaluate((el) => getComputedStyle(el).fontVariantNumeric)).toContain("tabular-nums");
 });

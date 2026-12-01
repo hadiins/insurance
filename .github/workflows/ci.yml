@@ -80,8 +80,57 @@ jobs:
           cache-dependency-path: src/aqsat-web/package-lock.json
       - run: npm ci
       - run: npm run lint
+      # Vitest (unit): money/formatting rules that need no browser — see src/lib/persian.test.ts.
+      - run: npm run test
       # `tsc -b && vite build` — type errors and a failing bundle both fail the job.
       - run: npm run build
+
+  # Browser smoke tests. Playwright starts the stack itself: playwright.config.ts's webServer runs
+  # scripts/e2e-api.sh (seed AqsatUI, then serve the API) and the Vite dev server, so this job needs
+  # no separately managed servers — only SQL Server, the .NET SDK, Node and a Chromium build.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Ci-Sa-Password-9!"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # The demo database is created and seeded by scripts/e2e-api.sh (DemoSeed migrates it).
+      E2E_CONNECTION: "Server=localhost;Database=AqsatUI;User Id=sa;Password=Ci-Sa-Password-9!;TrustServerCertificate=True;MultipleActiveResultSets=true"
+      E2E_CHANNEL: "chromium"
+    defaults:
+      run:
+        working-directory: src/aqsat-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: src/aqsat-web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      # A failed run is only debuggable offline through its trace.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: src/aqsat-web/test-results
+          retention-days: 7
 
   gitleaks:
     runs-on: ubuntu-latest
