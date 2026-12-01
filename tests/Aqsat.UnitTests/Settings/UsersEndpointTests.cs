@@ -15,7 +15,7 @@ namespace Aqsat.UnitTests.Settings;
 /// <summary>کاربران و دسترسی‌ها — add a membership to this agency, list it, then remove access
 /// without touching the underlying AppUser (it may hold memberships in other agencies too).</summary>
 [Collection(TestCollections.Api1)]
-public class UsersEndpointTests : IClassFixture<Api1Factory>
+public class UsersEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

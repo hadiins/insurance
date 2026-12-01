@@ -17,7 +17,7 @@ namespace Aqsat.UnitTests.Reports;
 /// the same window must both show up, split correctly by MethodType and cheque status.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class ReceiptsReportEndpointTests : IClassFixture<Api1Factory>
+public class ReceiptsReportEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

@@ -15,7 +15,7 @@ namespace Aqsat.UnitTests.Imports;
 /// already writes (ImportBatch/ImportRow); seeded directly here rather than through a real xlsx
 /// commit, since only the read side is under test.</summary>
 [Collection(TestCollections.Api3)]
-public class ImportHistoryEndpointTests : IClassFixture<Api3Factory>
+public class ImportHistoryEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

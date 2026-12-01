@@ -17,7 +17,7 @@ namespace Aqsat.UnitTests.Reports;
 /// P&amp;L net profit as a real third expense line (never a discount, never derived).
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class ExpensesEndpointTests : IClassFixture<Api1Factory>
+public class ExpensesEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

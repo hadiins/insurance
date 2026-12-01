@@ -17,7 +17,7 @@ namespace Aqsat.UnitTests.Installments;
 /// installment's due date re-lays the remaining installments on the same Jalali monthly cadence,
 /// anchored to the new date. Settled installments are history and never move (CLAUDE.md).</summary>
 [Collection(TestCollections.Api2)]
-public class EditInstallmentShiftFollowingTests : IClassFixture<Api2Factory>
+public class EditInstallmentShiftFollowingTests
 {
     private readonly WebApplicationFactory<Program> _factory;
     private readonly DevSeeder.SeededAuthFixture _fixture;

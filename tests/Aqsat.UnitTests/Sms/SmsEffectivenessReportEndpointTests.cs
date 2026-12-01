@@ -25,7 +25,7 @@ namespace Aqsat.UnitTests.Sms;
 /// between tests, so a shared window would make exact counts depend on execution order.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class SmsEffectivenessReportEndpointTests : IClassFixture<Api3Factory>
+public class SmsEffectivenessReportEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

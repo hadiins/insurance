@@ -17,7 +17,7 @@ namespace Aqsat.UnitTests.Reports;
 /// from the pending list once remitted, and a second attempt to remit the same installment is
 /// rejected (the settlement-deadline discipline this whole feature exists for).</summary>
 [Collection(TestCollections.Api1)]
-public class InsurerRemittanceEndpointTests : IClassFixture<Api1Factory>
+public class InsurerRemittanceEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

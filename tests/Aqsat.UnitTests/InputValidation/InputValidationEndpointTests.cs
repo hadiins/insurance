@@ -24,7 +24,7 @@ namespace Aqsat.UnitTests.InputValidation;
 /// payment date, a Persian keyboard on the login form, an empty login body.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class InputValidationEndpointTests : IClassFixture<Api3Factory>
+public class InputValidationEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

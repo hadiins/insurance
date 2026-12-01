@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Platform;
 /// (IsActive=false), login stays closed until the platform owner activates the agency, and every
 /// request is gated by the owner's PlatformSignupSettings switch (absent row = closed).</summary>
 [Collection(TestCollections.Api1)]
-public class AgencySignupEndpointTests : IClassFixture<Api1Factory>
+public class AgencySignupEndpointTests
 {
     private readonly RecordingSmsSender _smsSender = new();
     private readonly WebApplicationFactory<Program> _factory;

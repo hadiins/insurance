@@ -13,7 +13,7 @@ namespace Aqsat.UnitTests.Installments;
 
 /// <summary>اقساط معوق / تسویه‌های جزئی — no date window, unlike /api/countdown.</summary>
 [Collection(TestCollections.Api2)]
-public class InstallmentsWorklistEndpointTests : IClassFixture<Api2Factory>
+public class InstallmentsWorklistEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

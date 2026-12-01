@@ -14,7 +14,7 @@ namespace Aqsat.UnitTests.Customers;
 /// or vehicle plate. The worklist search is covered in InstallmentsWorklistEndpointTests; this
 /// exercises the customers and policies lists, which the shell's main search pages call.</summary>
 [Collection(TestCollections.Api2)]
-public class CrossFieldSearchEndpointTests : IClassFixture<Api2Factory>
+public class CrossFieldSearchEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

@@ -24,7 +24,7 @@ namespace Aqsat.UnitTests.Platform;
 /// so global totals are only ever asserted as non-zero.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class AgencyManagementEndpointTests : IClassFixture<Api1Factory>
+public class AgencyManagementEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

@@ -15,7 +15,7 @@ namespace Aqsat.UnitTests.Policies;
 /// <summary>docs/TASK-24-POLICY-NUMBER.md §2/§3/§6 — the issuance form's locked-segment display,
 /// serial suggestion, and the one blocking rule (duplicate number in the same agency).</summary>
 [Collection(TestCollections.Api2)]
-public class PolicyNumberEndpointTests : IClassFixture<Api2Factory>
+public class PolicyNumberEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

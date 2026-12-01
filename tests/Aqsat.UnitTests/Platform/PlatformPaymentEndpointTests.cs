@@ -22,7 +22,7 @@ namespace Aqsat.UnitTests.Platform;
 /// silently did nothing while still answering 200.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class PlatformPaymentEndpointTests : IClassFixture<Api1Factory>
+public class PlatformPaymentEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

@@ -25,7 +25,7 @@ namespace Aqsat.UnitTests.Risk;
 /// and the settings endpoint's Platform.Owner gate.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class NetworkRiskEndpointTests : IClassFixture<Api2Factory>
+public class NetworkRiskEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

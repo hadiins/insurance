@@ -22,7 +22,7 @@ namespace Aqsat.UnitTests.Concurrency;
 /// and the mandatory reason + audit trail are all exercised against the real LocalDB database.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class LockEndpointTests : IClassFixture<Api3Factory>
+public class LockEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

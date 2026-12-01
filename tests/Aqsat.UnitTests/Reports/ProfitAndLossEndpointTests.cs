@@ -22,7 +22,7 @@ namespace Aqsat.UnitTests.Reports;
 /// (pending until settled).
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class ProfitAndLossEndpointTests : IClassFixture<Api1Factory>
+public class ProfitAndLossEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

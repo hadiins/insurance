@@ -14,7 +14,7 @@ namespace Aqsat.UnitTests.Reports;
 /// <summary>Task 18's collections report: server-side paging and a summary that tells on-time
 /// settlement apart from late settlement and still-open installments.</summary>
 [Collection(TestCollections.Api1)]
-public class CollectionsReportEndpointTests : IClassFixture<Api1Factory>
+public class CollectionsReportEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

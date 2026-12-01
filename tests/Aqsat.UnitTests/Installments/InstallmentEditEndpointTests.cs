@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Installments;
 /// that installment; editing its due date reapplies the holiday-shift rule to its deadline.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class InstallmentEditEndpointTests : IClassFixture<Api2Factory>
+public class InstallmentEditEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

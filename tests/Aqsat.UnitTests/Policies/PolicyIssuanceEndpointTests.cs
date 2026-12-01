@@ -22,7 +22,7 @@ namespace Aqsat.UnitTests.Policies;
 /// RequiresProperty is enforced at the service layer, not just the frontend form.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class PolicyIssuanceEndpointTests : IClassFixture<Api2Factory>
+public class PolicyIssuanceEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

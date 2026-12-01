@@ -31,7 +31,7 @@ namespace Aqsat.UnitTests.Verification;
 /// ApiIrClientTests (the established pattern for api.ir-backed actions).
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class PolicyVerificationEndpointTests : IClassFixture<Api3Factory>
+public class PolicyVerificationEndpointTests
 {
     private const decimal Fee = 40_000m;
 

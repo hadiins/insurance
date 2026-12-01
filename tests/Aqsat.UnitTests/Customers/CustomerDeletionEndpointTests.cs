@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Aqsat.UnitTests.Customers;
 
 [Collection(TestCollections.Api2)]
-public class CustomerDeletionEndpointTests : IClassFixture<Api2Factory>
+public class CustomerDeletionEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
     public CustomerDeletionEndpointTests(Api2Factory factory) =>

@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Payments;
 /// must be recordable with neither, while still settling the installment.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class PosDirectPaymentEndpointTests : IClassFixture<Api1Factory>
+public class PosDirectPaymentEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

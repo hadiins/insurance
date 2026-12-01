@@ -15,7 +15,7 @@ namespace Aqsat.UnitTests.Concurrency;
 /// disconnect.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class PresenceHubTests : IClassFixture<Api3Factory>
+public class PresenceHubTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

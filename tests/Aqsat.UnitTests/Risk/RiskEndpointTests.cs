@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Risk;
 /// is a 404, never a silent empty result — rule 17).
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class RiskEndpointTests : IClassFixture<Api2Factory>
+public class RiskEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

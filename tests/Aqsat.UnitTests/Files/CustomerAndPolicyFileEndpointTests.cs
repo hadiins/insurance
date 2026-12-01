@@ -16,7 +16,7 @@ namespace Aqsat.UnitTests.Files;
 /// AuditEntry.PolicyId, rendered as "actor — when — what".
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class CustomerAndPolicyFileEndpointTests : IClassFixture<Api3Factory>
+public class CustomerAndPolicyFileEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

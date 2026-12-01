@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Today;
 /// foreign key (rule 11).
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class CollectionContactsEndpointTests : IClassFixture<Api2Factory>
+public class CollectionContactsEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

@@ -24,7 +24,7 @@ namespace Aqsat.UnitTests.Verification;
 /// stamp, so no IApiIrClient stub is needed.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class VerificationStartDateGateTests : IClassFixture<Api3Factory>
+public class VerificationStartDateGateTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

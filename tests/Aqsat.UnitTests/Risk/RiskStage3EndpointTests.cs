@@ -21,7 +21,7 @@ namespace Aqsat.UnitTests.Risk;
 /// decision, no double-decide), and the warnings feed.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class RiskStage3EndpointTests : IClassFixture<Api2Factory>
+public class RiskStage3EndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

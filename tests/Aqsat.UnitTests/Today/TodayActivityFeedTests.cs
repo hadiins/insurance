@@ -21,7 +21,7 @@ namespace Aqsat.UnitTests.Today;
 /// pins the agency boundary that dropping the filter must not breach.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class TodayActivityFeedTests : IClassFixture<Api2Factory>
+public class TodayActivityFeedTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

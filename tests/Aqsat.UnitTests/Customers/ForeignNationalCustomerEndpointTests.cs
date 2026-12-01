@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Customers;
 /// inquiries never run for the passport-only kind (PolicyVerificationService checks Kind).
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class ForeignNationalCustomerEndpointTests : IClassFixture<Api2Factory>
+public class ForeignNationalCustomerEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

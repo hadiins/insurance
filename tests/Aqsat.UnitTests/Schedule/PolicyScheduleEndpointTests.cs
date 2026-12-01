@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Schedule;
 /// permission, not just that the calculators themselves are correct in isolation.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class PolicyScheduleEndpointTests : IClassFixture<Api3Factory>
+public class PolicyScheduleEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

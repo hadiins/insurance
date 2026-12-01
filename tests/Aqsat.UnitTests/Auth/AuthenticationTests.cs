@@ -16,7 +16,7 @@ namespace Aqsat.UnitTests.Auth;
 /// Proves Task 4's own check: org switching and 403-not-500 on a missing permission.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class AuthenticationTests : IClassFixture<Api3Factory>
+public class AuthenticationTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

@@ -13,7 +13,7 @@ namespace Aqsat.UnitTests.Countdown;
 /// <summary>GET /api/countdown/summary — the header bell's three counters in one call: overdue
 /// installments, renewal watches due for a reminder, and incomplete customer profiles.</summary>
 [Collection(TestCollections.Api3)]
-public class TodaySummaryEndpointTests : IClassFixture<Api3Factory>
+public class TodaySummaryEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

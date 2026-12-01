@@ -13,7 +13,7 @@ namespace Aqsat.UnitTests.Customers;
 /// <summary>مشتریان پرریسک — risk is read off existing data: a currently-overdue installment and a
 /// bounced cheque, no separate score to maintain.</summary>
 [Collection(TestCollections.Api2)]
-public class HighRiskCustomersEndpointTests : IClassFixture<Api2Factory>
+public class HighRiskCustomersEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

@@ -14,7 +14,7 @@ namespace Aqsat.UnitTests.Reports;
 /// <summary>docs/TASK-24-POLICY-NUMBER.md §3 — a free Fanavaran reconciliation tool: every serial
 /// gap in the agency's sequence for a given year.</summary>
 [Collection(TestCollections.Api1)]
-public class MissingSerialsReportEndpointTests : IClassFixture<Api1Factory>
+public class MissingSerialsReportEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

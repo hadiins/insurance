@@ -14,7 +14,7 @@ namespace Aqsat.UnitTests.Policies;
 
 /// <summary>فهرست بیمه‌نامه‌ها / بیمه‌نامه‌های اقساطی / باطل‌شده‌ها — one endpoint, filtered.</summary>
 [Collection(TestCollections.Api2)]
-public class PoliciesListEndpointTests : IClassFixture<Api2Factory>
+public class PoliciesListEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

@@ -14,7 +14,7 @@ namespace Aqsat.UnitTests.Settings;
 /// GET must mirror those same defaults, and PUT must create the row on first write, not require it
 /// to already exist.</summary>
 [Collection(TestCollections.Api1)]
-public class AgencySettingsEndpointTests : IClassFixture<Api1Factory>
+public class AgencySettingsEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

@@ -18,7 +18,7 @@ namespace Aqsat.UnitTests.Reports;
 /// audit-log filters/export, agency data export, and the per-insurer next due date (which must
 /// follow the agency's InsurerRemittanceDays setting).</summary>
 [Collection(TestCollections.Api1)]
-public class NewReportsEndpointTests : IClassFixture<Api1Factory>
+public class NewReportsEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

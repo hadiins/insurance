@@ -6,24 +6,32 @@ using Microsoft.Extensions.Configuration;
 namespace Aqsat.UnitTests;
 
 /// <summary>
-/// Hosts the API for one test collection, pointed at that collection's own database through
-/// configuration instead of the process environment. Because the connection travels with the factory
-/// instance, collections do not have to take turns: three hosts can run at once, each writing to its
-/// own database.
+/// The API host for one test collection. It is a COLLECTION fixture (see
+/// WebApplicationFactoryCollection.cs), so xUnit builds it once for the collection and injects it
+/// into every test class in it — three hosts for the whole suite, not one per class.
 ///
-/// The connection is supplied with <c>ConfigureAppConfiguration</c>, which WebApplicationFactory
-/// applies while the host is built. Program.cs therefore never reads a connection from the
-/// environment, and AddDbContext resolves the connection from configuration when the context is
-/// created.
+/// The constructor also prepares that collection's database (create/migrate/empty), which therefore
+/// always happens before any test class is constructed, including the classes that seed from their
+/// own constructor.
+///
+/// The connection travels with the host through configuration rather than the process environment:
+/// collections run in parallel, and nothing here mutates global state.
 /// </summary>
-public class TestApiFactory(string collection) : WebApplicationFactory<Program>
+public abstract class TestApiFactory : WebApplicationFactory<Program>
 {
-    private readonly string _connectionString = TestDatabases.ConnectionFor(collection);
+    private readonly string _connectionString;
+
+    protected TestApiFactory(string collection)
+    {
+        TestDatabases.Prepare(collection);
+        _connectionString = TestDatabases.ConnectionFor(collection);
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // Every API test wants Development (Swagger/CORS on, no production guards); classes that
         // need more call WithWebHostBuilder themselves.
+        builder.UseEnvironment("Development");
         builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -32,7 +40,7 @@ public class TestApiFactory(string collection) : WebApplicationFactory<Program>
     }
 }
 
-// One concrete type per collection: xUnit resolves class fixtures by exact type, so a shared
+// One concrete type per collection: xUnit resolves collection fixtures by exact type, so a shared
 // "current collection" static is neither needed nor safe once collections run in parallel.
 public sealed class Api1Factory() : TestApiFactory(TestCollections.Api1);
 

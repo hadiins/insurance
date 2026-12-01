@@ -18,7 +18,7 @@ namespace Aqsat.UnitTests.Customers;
 /// enforced (now shared through CustomerCreationService), plus a national-ID duplicate guard.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class CreateCustomerEndpointTests : IClassFixture<Api2Factory>
+public class CreateCustomerEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

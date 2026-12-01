@@ -16,7 +16,7 @@ namespace Aqsat.UnitTests.Customers;
 /// and per-row save, including the format rules §2 states apply the same way here as on manual
 /// entry.</summary>
 [Collection(TestCollections.Api2)]
-public class CustomerCompletionEndpointTests : IClassFixture<Api2Factory>
+public class CustomerCompletionEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

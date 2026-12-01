@@ -49,10 +49,13 @@ Consequences:
   process would contend for the handle.
 
 If a new test class boots the API, put it in one of the three collections
-(`[Collection(TestCollections.ApiN)]`), declare `IClassFixture<ApiNFactory>`, and take that type as
-the constructor parameter — xUnit resolves fixtures by exact type. Adding a fourth area? Add a
-constant, a collection definition, a fixture and an `ApiNFactory` rather than sharing a database with
-an unrelated area.
+(`[Collection(TestCollections.ApiN)]`) and take `ApiNFactory` as a constructor parameter. The factory
+is the collection fixture, so xUnit builds **one host per collection** (three for the suite) and
+injects it into every class in that collection — do not add `IClassFixture<ApiNFactory>`, which would
+build another host per class. A class that needs extra host configuration calls
+`factory.WithWebHostBuilder(...)` and pays for its own derived host. Adding a fourth area? Add a
+constant, a collection definition and an `ApiNFactory` rather than sharing a database with an
+unrelated area.
 
 ## Frontend unit tests (Vitest)
 

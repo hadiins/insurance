@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Accounting;
 /// by days past due with the remaining Balance, never the original Amount.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class AccountingReportsEndpointTests : IClassFixture<Api3Factory>
+public class AccountingReportsEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

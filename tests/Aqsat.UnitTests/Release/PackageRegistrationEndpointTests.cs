@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Release;
 /// it still needs a real row to point at").
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class PackageRegistrationEndpointTests : IClassFixture<Api3Factory>
+public class PackageRegistrationEndpointTests
 {
     private readonly RSA _signingKey = RSA.Create(2048);
     private readonly WebApplicationFactory<Program> _factory;

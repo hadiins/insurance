@@ -17,7 +17,7 @@ namespace Aqsat.UnitTests.Platform;
 /// organization, never any agency — and this endpoint is a true one-time bootstrap: a second call
 /// after an owner already exists must be refused, not create a second owner.</summary>
 [Collection(TestCollections.Api1)]
-public class OwnerBootstrapEndpointTests : IClassFixture<Api1Factory>
+public class OwnerBootstrapEndpointTests
 {
     private const string TestSecret = "test-owner-secret";
     private const string OwnerRoleName = "مالک نرم‌افزار";

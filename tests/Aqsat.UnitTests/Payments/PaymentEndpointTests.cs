@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Payments;
 /// reversal undoes the allocation with its own audit trail.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class PaymentEndpointTests : IClassFixture<Api1Factory>
+public class PaymentEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

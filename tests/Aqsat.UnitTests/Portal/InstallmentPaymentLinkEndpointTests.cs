@@ -29,7 +29,7 @@ namespace Aqsat.UnitTests.Portal;
 /// a silent empty result.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class InstallmentPaymentLinkEndpointTests : IClassFixture<Api3Factory>
+public class InstallmentPaymentLinkEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

@@ -17,7 +17,7 @@ namespace Aqsat.UnitTests.Marketers;
 /// profile into a working panel login (seeded "بازاریاب" role + Marketer.AppUserId link), plus the
 /// issuance-side MarketerId wiring that locks the commission rate at policy creation.</summary>
 [Collection(TestCollections.Api3)]
-public class MarketerPanelAccessEndpointTests : IClassFixture<Api3Factory>
+public class MarketerPanelAccessEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
     private readonly DevSeeder.SeededAuthFixture _fixture;

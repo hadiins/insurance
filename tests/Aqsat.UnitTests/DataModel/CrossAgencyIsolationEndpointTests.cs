@@ -18,7 +18,7 @@ namespace Aqsat.UnitTests.DataModel;
 /// agency A must not count as a duplicate for agency B.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class CrossAgencyIsolationEndpointTests : IClassFixture<Api3Factory>
+public class CrossAgencyIsolationEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

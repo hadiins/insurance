@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Platform;
 /// tracked, or a save onto an already-existing row silently did nothing while still answering 200.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class ApiIrSettingsEndpointTests : IClassFixture<Api1Factory>
+public class ApiIrSettingsEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

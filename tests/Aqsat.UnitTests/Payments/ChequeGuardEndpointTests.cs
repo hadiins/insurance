@@ -21,7 +21,7 @@ namespace Aqsat.UnitTests.Payments;
 /// is reversed, no status edit can show a healthy cheque on top of a reversed ledger.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class ChequeGuardEndpointTests : IClassFixture<Api1Factory>
+public class ChequeGuardEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

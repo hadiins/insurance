@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Cheques;
 /// both so nothing hides from «چک‌های پیشِ رو» / «چک‌های برگشتی». Status updates stay on the
 /// per-source endpoints — PaymentCheque's bounce-driven reversal is the single unwind path.</summary>
 [Collection(TestCollections.Api3)]
-public class UnifiedChequesEndpointTests : IClassFixture<Api3Factory>
+public class UnifiedChequesEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Countdown;
 /// system clock forward one day and confirm everything re-sorts (windows shift, urgency relabels).
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class CountdownEndpointTests : IClassFixture<Api3Factory>
+public class CountdownEndpointTests
 {
     private static readonly DateOnly Today = new(2026, 3, 10);
     private readonly MutableTimeProvider _timeProvider = new(new DateTimeOffset(Today.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));

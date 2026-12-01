@@ -15,7 +15,7 @@ namespace Aqsat.UnitTests.Payments;
 /// still owe (Unpaid/Partial), never a settled installment, oldest due date first — so the agent
 /// can pick the right one without going through the countdown dashboard first.</summary>
 [Collection(TestCollections.Api1)]
-public class OpenInstallmentsEndpointTests : IClassFixture<Api1Factory>
+public class OpenInstallmentsEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

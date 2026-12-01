@@ -14,7 +14,7 @@ namespace Aqsat.UnitTests.Renewals;
 /// <summary>Task 16's own check, HTTP surface: walk-in prospect registration and the
 /// convert/lost lifecycle. Conversion links the watch to the new policy, closing the loop.</summary>
 [Collection(TestCollections.Api3)]
-public class RenewalWatchEndpointTests : IClassFixture<Api3Factory>
+public class RenewalWatchEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

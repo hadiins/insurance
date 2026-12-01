@@ -29,7 +29,7 @@ namespace Aqsat.UnitTests.Portal;
 /// silent empty result.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class PortalInvitationEndpointTests : IClassFixture<Api3Factory>
+public class PortalInvitationEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
     private readonly StubApiIrClient _apiIr = new();

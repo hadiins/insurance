@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Aqsat.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,8 @@ namespace Aqsat.UnitTests.Testing;
 /// </summary>
 public static class TestDatabases
 {
+    private static readonly ConcurrentDictionary<string, byte> Prepared = new(StringComparer.OrdinalIgnoreCase);
+
     public static string BaseConnection { get; } =
         Environment.GetEnvironmentVariable("AQSAT_TEST_CONNECTION")
         ?? throw new InvalidOperationException(
@@ -39,6 +42,16 @@ public static class TestDatabases
     /// </summary>
     public static void Prepare(string collection)
     {
+        // A second prepare wipes a database that the first collection's tests are still using — the
+        // exact damage a duplicated `IClassFixture<ApiNFactory>` would do. Fail loudly instead.
+        if (!Prepared.TryAdd(collection, 0))
+        {
+            throw new InvalidOperationException(
+                $"Collection '{collection}' was already prepared in this run. The factory is a " +
+                "collection fixture (WebApplicationFactoryCollection.cs): do not also declare " +
+                "IClassFixture<ApiNFactory> — a second factory would wipe the database mid-run.");
+        }
+
         using var context = CreateDbContext(ConnectionFor(collection));
         context.Database.Migrate(); // creates the database on first use
         Wipe(context);

@@ -22,7 +22,7 @@ namespace Aqsat.UnitTests.Commission;
 /// surface marketer B's customer.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class MarketerPanelIsolationTests : IClassFixture<Api2Factory>
+public class MarketerPanelIsolationTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

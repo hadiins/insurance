@@ -15,7 +15,7 @@ namespace Aqsat.UnitTests.Policies;
 /// <summary>در انتظار تأیید مشتری — mark-pending-confirmation / confirm is a two-state internal
 /// worklist flag, not a customer-facing flow.</summary>
 [Collection(TestCollections.Api2)]
-public class PolicyConfirmationEndpointTests : IClassFixture<Api2Factory>
+public class PolicyConfirmationEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

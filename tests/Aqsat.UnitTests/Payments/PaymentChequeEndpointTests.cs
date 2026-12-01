@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Payments;
 /// the same unwind a manual reversal does — installment reopens, commission slice goes back Pending.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class PaymentChequeEndpointTests : IClassFixture<Api1Factory>
+public class PaymentChequeEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

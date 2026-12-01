@@ -16,7 +16,7 @@ namespace Aqsat.UnitTests.Platform;
 /// Platform.Owner session may create/edit/delete one — an agency's own SettingsWrite manager can
 /// only ASSIGN an existing role via /api/settings/users, never redefine what it grants.</summary>
 [Collection(TestCollections.Api1)]
-public class RoleManagementEndpointTests : IClassFixture<Api1Factory>
+public class RoleManagementEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

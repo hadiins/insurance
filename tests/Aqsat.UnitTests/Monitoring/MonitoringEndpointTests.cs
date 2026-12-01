@@ -22,7 +22,7 @@ namespace Aqsat.UnitTests.Monitoring;
 /// password writes, and the alert-rule CRUD + ack/resolve lifecycle.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class MonitoringEndpointTests : IClassFixture<Api3Factory>
+public class MonitoringEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

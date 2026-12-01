@@ -26,7 +26,7 @@ namespace Aqsat.UnitTests.Platform;
 /// exercised end-to-end by configuring that window down to milliseconds for the test.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class PlatformUpdatesEndpointTests : IClassFixture<Api1Factory>
+public class PlatformUpdatesEndpointTests
 {
     private readonly RecordingSmsSender _smsSender = new();
     private readonly WebApplicationFactory<Program> _factory;

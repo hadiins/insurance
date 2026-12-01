@@ -19,7 +19,7 @@ namespace Aqsat.UnitTests.Settings;
 /// behind typing the agency's own Code back AND a 6-digit SMS code sent to the agency-manager
 /// mobile configured in settings (never the logged-in user's own number).</summary>
 [Collection(TestCollections.Api1)]
-public class ClearAgencyDataEndpointTests : IClassFixture<Api1Factory>
+public class ClearAgencyDataEndpointTests
 {
     private readonly RecordingSmsSender _smsSender = new();
     private readonly WebApplicationFactory<Program> _factory;

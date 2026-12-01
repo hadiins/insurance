@@ -17,7 +17,7 @@ namespace Aqsat.UnitTests.Commission;
 /// and a later rate change never touching entries already generated.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class MarketerCommissionEndpointTests : IClassFixture<Api2Factory>
+public class MarketerCommissionEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

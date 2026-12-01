@@ -16,7 +16,7 @@ namespace Aqsat.UnitTests.Collateral;
 /// through the real IApiIrClient, which no HTTP-pipeline test calls — the established pattern for
 /// every api.ir-backed action in this codebase).</summary>
 [Collection(TestCollections.Api3)]
-public class CollateralEndpointTests : IClassFixture<Api3Factory>
+public class CollateralEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

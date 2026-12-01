@@ -21,7 +21,7 @@ namespace Aqsat.UnitTests.Payments;
 /// the spill that happens without allocations, and the exact allocation that prevents it.
 /// </summary>
 [Collection(TestCollections.Api1)]
-public class ExplicitAllocationTests : IClassFixture<Api1Factory>
+public class ExplicitAllocationTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

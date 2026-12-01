@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Accounting;
 /// of a box while the P&amp;L shows the paid amount without double-counting the expense.
 /// </summary>
 [Collection(TestCollections.Api3)]
-public class CashFlowEndpointTests : IClassFixture<Api3Factory>
+public class CashFlowEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

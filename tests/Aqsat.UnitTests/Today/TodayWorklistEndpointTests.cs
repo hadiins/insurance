@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Today;
 /// chips, their server-side counters, the xlsx export, and the sidebar badges.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class TodayWorklistEndpointTests : IClassFixture<Api2Factory>
+public class TodayWorklistEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 

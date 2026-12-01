@@ -20,7 +20,7 @@ namespace Aqsat.UnitTests.Commission;
 /// record-full-payment endpoint for non-installment policies.
 /// </summary>
 [Collection(TestCollections.Api2)]
-public class AgencyCommissionEndpointTests : IClassFixture<Api2Factory>
+public class AgencyCommissionEndpointTests
 {
     private readonly WebApplicationFactory<Program> _factory;
 
