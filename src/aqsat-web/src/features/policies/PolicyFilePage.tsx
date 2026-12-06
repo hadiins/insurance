@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useTabsStore } from "../../app/store/tabsStore";
+import { useAuthStore } from "../../app/store/authStore";
 import { useTabKey } from "../shell/TabContext";
 import { PresenceLockBar } from "../concurrency/PresenceLockBar";
 import { useLiveReload } from "../shell/useLiveReload";
@@ -14,6 +15,7 @@ import { EditInstallmentDialog, type EditInstallmentTarget } from "../installmen
 import { RecordPaymentDialog } from "../today/RecordPaymentDialog";
 import { SlideOver } from "../../components/SlideOver";
 import { CalendarBlankIcon, ClockIcon, CoinsIcon, PaperclipIcon, PencilSimpleIcon, ProhibitIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface PolicyFilePayload {
   policyId: string;
@@ -65,12 +67,15 @@ interface PolicyFileDto {
   insuranceLineNameFa: string;
   status: string;
   netPremium: number;
+  levies: number;
+  vatAmount: number;
   serviceFee: number;
   totalReceivable: number;
   downPayment: number;
   downPaymentDueDate: string | null;
   downPaymentReceived: boolean;
   marketerFullName: string | null;
+  marketerId: string | null;
   installments: PolicyInstallmentDto[];
   endorsements: PolicyEndorsementDto[];
   commissions: PolicyCommissionRowDto[];
@@ -97,12 +102,20 @@ const STATUS_TONE: Record<string, "mint" | "moss" | "amber" | "ember"> = {
   PendingConfirmation: "amber",
 };
 
+interface MarketerOptionDto {
+  id: string;
+  fullName: string;
+  ratePercent: number | null;
+}
+
 const timeLabel = toJalaliDateTimeDisplay;
 
 export function PolicyFilePage() {
   const tabKey = useTabKey();
   const tab = useTabsStore((s) => s.tabs.find((t) => t.key === tabKey));
   const openTab = useTabsStore((s) => s.openTab);
+  const permissions = useAuthStore((s) => s.user?.permissions) ?? [];
+  const canWrite = permissions.includes("Policy.Write");
   const payload = tab?.payload as PolicyFilePayload | undefined;
 
   const [file, setFile] = useState<PolicyFileDto | null>(null);
@@ -119,6 +132,11 @@ export function PolicyFilePage() {
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [settleOpen, setSettleOpen] = useState(false);
   const [settlePaying, setSettlePaying] = useState(false);
+  const [marketerOpen, setMarketerOpen] = useState(false);
+  const [marketerOptions, setMarketerOptions] = useState<MarketerOptionDto[] | null>(null);
+  const [marketerSelection, setMarketerSelection] = useState("");
+  const [marketerError, setMarketerError] = useState<string | null>(null);
+  const [savingMarketer, setSavingMarketer] = useState(false);
 
   const load = useCallback(() => {
     if (!payload?.policyId) return;
@@ -194,6 +212,38 @@ export function PolicyFilePage() {
     }
   }
 
+  function openMarketerDialog() {
+    if (!payload?.policyId || !file) return;
+    setMarketerSelection(file.marketerId ?? "");
+    setMarketerError(null);
+    setMarketerOptions(null);
+    setMarketerOpen(true);
+    api
+      .get<MarketerOptionDto[]>(`/policies/marketer-options?policyId=${payload.policyId}`)
+      .then(setMarketerOptions)
+      .catch((err) => {
+        setMarketerOptions([]);
+        setMarketerError(err instanceof ApiError ? err.message : "خطا در بارگذاری بازاریاب‌ها");
+      });
+  }
+
+  async function saveMarketer() {
+    if (!payload?.policyId) return;
+    setSavingMarketer(true);
+    setMarketerError(null);
+    try {
+      await api.put(`/policies/${payload.policyId}/marketer`, {
+        marketerId: marketerSelection || null,
+      });
+      setMarketerOpen(false);
+      load();
+    } catch (err) {
+      setMarketerError(err instanceof ApiError ? err.message : "تخصیص بازاریاب ناموفق بود.");
+    } finally {
+      setSavingMarketer(false);
+    }
+  }
+
   async function cancelPolicy() {
     if (!payload?.policyId) return;
     setCancelling(true);
@@ -211,11 +261,7 @@ export function PolicyFilePage() {
 
   return (
     <div>
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {!error && file === null && <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>}
 
@@ -292,12 +338,28 @@ export function PolicyFilePage() {
             <button type="button" onClick={openCustomer} className="text-(--mint) underline underline-offset-2">
               {file.customerFullName}
             </button>
-            {file.marketerFullName && <> — بازاریاب: {file.marketerFullName}</>}
+            {" — بازاریاب: "}
+            {file.marketerFullName ? (
+              <span>{file.marketerFullName}</span>
+            ) : (
+              <span className="text-(--amber)">تخصیص‌نیافته</span>
+            )}
+            {canWrite && (
+              <button
+                type="button"
+                onClick={openMarketerDialog}
+                className="ms-1.5 text-(--mint) underline underline-offset-2"
+              >
+                {file.marketerFullName ? "تغییر بازاریاب" : "تخصیص بازاریاب"}
+              </button>
+            )}
           </div>
 
-          <div className="mb-4.5 grid grid-cols-4 gap-3">
+          <div className="mb-4.5 grid grid-cols-6 gap-3">
             <Fig label="حق‌بیمهٔ خالص" value={money(file.netPremium)} />
+            <Fig label="عوارض قانونی" value={money(file.levies)} caption="در پورسانت بازاریاب نیست" />
             <Fig label="کارمزد خدمات" value={money(file.serviceFee)} />
+            <Fig label="مالیات بر ارزش افزوده" value={money(file.vatAmount)} />
             <Fig label="جمع دریافتی" value={money(file.totalReceivable)} />
             <Fig label="پیش‌پرداخت" value={money(file.downPayment)} caption={downPaymentStatusCaption(file)} />
           </div>
@@ -502,9 +564,7 @@ export function PolicyFilePage() {
                 placeholder="شمارهٔ بیمه‌نامه"
                 className="mt-3.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
               />
-              {numberError && (
-                <div className="mt-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12px] text-(--ember)">{numberError}</div>
-              )}
+              <ErrorBanner message={numberError} className="mt-3 text-[12px]" />
               <div className="mt-5 flex justify-end gap-2">
                 <button type="button" onClick={() => setEditNumberOpen(false)} disabled={savingNumber} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
                 <button
@@ -514,6 +574,69 @@ export function PolicyFilePage() {
                   className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {savingNumber ? "در حال ذخیره…" : "ذخیره"}
+                </button>
+              </div>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root open={marketerOpen} onOpenChange={(open) => !open && !savingMarketer && setMarketerOpen(false)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
+          <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
+            <div className="w-full max-w-[430px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+              <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">تخصیص بازاریاب</Dialog.Title>
+              <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
+                بازاریابِ این بیمه‌نامه را انتخاب کنید. سهم‌های پورسانتِ پرداخت‌نشده با نرخ فعالِ
+                بازاریاب جدید بازمحاسبه می‌شوند؛ پس از پرداخت پورسانت، تغییر تخصیص ممکن نیست.
+              </Dialog.Description>
+              <select
+                value={marketerSelection}
+                onChange={(e) => setMarketerSelection(e.target.value)}
+                disabled={marketerOptions === null || savingMarketer}
+                className="mt-3.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) disabled:opacity-60"
+              >
+                <option value="">بدون بازاریاب</option>
+                {marketerOptions?.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.fullName}
+                    {m.ratePercent === null ? " — بدون نرخ برای این رشته" : ` — ${fa(m.ratePercent)}٪`}
+                  </option>
+                ))}
+              </select>
+              {marketerOptions === null && !marketerError && (
+                <div className="mt-2 text-[11.5px] text-(--ice-3)">در حال بارگذاری…</div>
+              )}
+              {marketerSelection !== "" &&
+                marketerOptions?.find((m) => m.id === marketerSelection)?.ratePercent === null && (
+                  <p className="mt-2 text-[11.5px] text-(--amber)">
+                    برای این بازاریاب در این رشته نرخ پورسانت تعریف نشده است؛ ابتدا نرخ را در
+                    «بازاریاب‌ها و پورسانت» ثبت کنید.
+                  </p>
+                )}
+              <ErrorBanner message={marketerError} className="mt-3 text-[12px]" />
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMarketerOpen(false)}
+                  disabled={savingMarketer}
+                  className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50"
+                >
+                  انصراف
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void saveMarketer()}
+                  disabled={
+                    savingMarketer ||
+                    marketerOptions === null ||
+                    (marketerSelection !== "" &&
+                      marketerOptions.find((m) => m.id === marketerSelection)?.ratePercent === null)
+                  }
+                  className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {savingMarketer ? "در حال ذخیره…" : "ذخیره"}
                 </button>
               </div>
             </div>
@@ -605,9 +728,7 @@ export function PolicyFilePage() {
               <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
                 آیا از لغو بیمه‌نامهٔ «{file ? fa(file.policyNumber) : ""}» مطمئن هستید؟ لغو فقط تا پیش از ثبت هر پرداختی مجاز است؛ پس از لغو، این بیمه‌نامه از همهٔ فهرست‌های کاری حذف می‌شود و وضعیت آن «باطل‌شده» می‌ماند.
               </Dialog.Description>
-              {cancelError && (
-                <div className="mt-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12px] text-(--ember)">{cancelError}</div>
-              )}
+              <ErrorBanner message={cancelError} className="mt-3 text-[12px]" />
               <div className="mt-5 flex justify-end gap-2">
                 <button type="button" onClick={() => setCancelOpen(false)} disabled={cancelling} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
                 <button

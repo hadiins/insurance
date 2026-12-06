@@ -9,6 +9,14 @@ public sealed record PolicyFileDto(
     string Status,
     decimal NetPremium,
     decimal ServiceFee,
+    /// <summary>عوارض قانونی — shown separately from the premium so the file explains why the
+    /// marketer commission is smaller than premium × rate (Policy.Levies). Included in
+    /// TotalReceivable; never in the commission base.</summary>
+    decimal Levies,
+    /// <summary>مالیات بر ارزش افزوده — locked at issuance from the dated VatRate effective on
+    /// IssueDate. Included in TotalReceivable and in the installments; never income for the agency,
+    /// never part of the marketer commission base.</summary>
+    decimal VatAmount,
     decimal TotalReceivable,
     decimal DownPayment,
     /// <summary>The promised deferred-down-payment date (owner decision 2026-11-02) — previously
@@ -18,6 +26,9 @@ public sealed record PolicyFileDto(
     /// a Payment row with InstallmentIdHint == policy.Id, Method = پیش‌پرداخت, not deleted.</summary>
     bool DownPaymentReceived,
     string? MarketerFullName,
+    /// <summary>The assigned marketer's id — the file's «تغییر بازاریاب» picker preselects it.
+    /// Null when no marketer is assigned.</summary>
+    Guid? MarketerId,
     IReadOnlyList<PolicyInstallmentDto> Installments,
     IReadOnlyList<PolicyEndorsementDto> Endorsements,
     IReadOnlyList<PolicyCommissionRowDto> Commissions,

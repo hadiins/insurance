@@ -96,16 +96,23 @@ public sealed record CreatePolicyRequest(
     /// <summary>نام ضامن تاییدیه مشتری جدید — فقط هنگام ثبت مشتری جدید در گام ۱ emissions; انتخابی.</summary>
     [MaxLength(120)] string? CustomerGuarantorName = null,
     /// <summary>شماره همراه ضامن تاییدیه مشتری جدید — همراه با CustomerGuarantorName ثبت می‌شود.</summary>
-    [MaxLength(15)] string? CustomerGuarantorMobile = null);
+    [MaxLength(15)] string? CustomerGuarantorMobile = null,
+    /// <summary>عوارض قانونی حق بیمه — اختیاری. وقتی منبع، عوارض را جدا از حق بیمه می‌دهد، این
+    /// مبلغ وارد می‌شود تا از پایهٔ پورسانت بازاریاب خارج بماند (Policy.Levies)؛ مبلغ قابل
+    /// پرداخت مشتری (TotalReceivable) همچنان شامل آن است. صفر یعنی منبع عوارض جدا ندارد.</summary>
+    decimal Levies = 0);
 
 public sealed record CreatePolicyResultDto(Guid PolicyId, string PolicyNumber, Guid CustomerId);
 
 /// <summary>docs/TASK-24-POLICY-NUMBER.md §2/§3 — everything the issuance form needs to render the
-/// locked segments and a live composed preview, without generating the official number itself.</summary>
+/// locked segments and a live composed preview, without generating the official number itself.
+/// LineCodes lists every active code of the chosen line (default first) so the form can let the
+/// agency pick the right coverage type when a line has more than one.</summary>
 public sealed record PolicyNumberSuggestionDto(
     string InsurerName,
     string Separator,
     string? LineCode,
+    IReadOnlyList<PolicyNumberLineCodeDto> LineCodes,
     string? AgencyCode,
     string YearDisplay,
     int SerialLength,
@@ -115,6 +122,19 @@ public sealed record PolicyNumberSuggestionDto(
     string? ComposedPreview,
     bool CanCompose);
 
+public sealed record PolicyNumberLineCodeDto(string Code, string? Title, bool IsDefault);
+
 /// <summary>docs/TASK-24-POLICY-NUMBER.md §6 — always non-blocking; an empty list means either no
 /// mismatch or the number couldn't be parsed at all (nothing to compare).</summary>
 public sealed record PolicyNumberWarningsDto(IReadOnlyList<string> Warnings);
+
+/// <summary>Assigns (or clears, with MarketerId = null) the marketer of an existing policy. The
+/// rate is never sent by the client: the server locks the marketer's active rate for the policy's
+/// line, exactly like issuance does.</summary>
+public sealed record SetPolicyMarketerRequest(Guid? MarketerId);
+
+/// <summary>One selectable marketer for the issuance form / policy file. RatePercent is the
+/// marketer's rate for the relevant insurance line on the relevant date, or null when no active
+/// rate is configured — the form surfaces that instead of letting the assignment silently produce
+/// no commission.</summary>
+public sealed record MarketerOptionDto(Guid Id, string FullName, decimal? RatePercent);

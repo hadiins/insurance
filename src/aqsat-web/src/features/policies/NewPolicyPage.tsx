@@ -18,6 +18,7 @@ import { PolicyNumberField, type PolicyNumberSuggestionDto } from "./PolicyNumbe
 import { IdentityKindPicker } from "../../components/IdentityKindPicker";
 import { PlateField, EMPTY_PLATE, isPlateFilled, type PlateParts } from "./PlateField";
 import { JalaliDateField } from "../../components/JalaliDateField";
+import { CollapsibleSection } from "../../components/CollapsibleSection";
 import { addDaysIsoLocal, addOneJalaliYear, toJalaliDateTimeDisplay, toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { MoneyInput } from "../../components/MoneyInput";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS } from "../../components/form";
@@ -27,6 +28,7 @@ import type { CreditReportDto } from "../../components/CreditReportCard";
 import { useNetworkRiskLookup } from "../risk/riskApi";
 import { NetworkRiskWizardSummary } from "../risk/NetworkRiskResultCard";
 import { CustomerRiskWizardSummary } from "../risk/CustomerRiskWizardSummary";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface InsuranceLineDto {
   id: string;
@@ -42,6 +44,12 @@ interface CreatePolicyResultDto {
   policyId: string;
   policyNumber: string;
   customerId: string;
+}
+
+interface MarketerOptionDto {
+  id: string;
+  fullName: string;
+  ratePercent: number | null;
 }
 
 
@@ -118,6 +126,7 @@ interface WizardDraft {
   manualEntry: boolean;
   manualNumberInput: string;
   paymentType: PaymentType;
+  marketerId: string;
 }
 
 const TODAY = todayIsoLocal();
@@ -155,6 +164,9 @@ interface FormState {
   propertyAddress: string;
   propertyPostalCode: string;
   netPremium: string;
+  /** عوارض قانونی — اختیاری. از مبلغ حق بیمه جدا است و در «مبلغ کل دریافتی» جمع می‌شود،
+   * ولی هرگز پایهٔ پورسانت بازاریاب نیست (Policy.Levies در بک‌اند). */
+  levies: string;
   serviceFee: string;
   issueDate: string;
   startDate: string;
@@ -184,6 +196,7 @@ const EMPTY: FormState = {
   propertyAddress: "",
   propertyPostalCode: "",
   netPremium: "",
+  levies: "",
   serviceFee: "",
   issueDate: TODAY,
   startDate: TODAY,
@@ -254,6 +267,9 @@ export function NewPolicyPage() {
   // editable serial, unless the "ورود دستی شمارهٔ کامل" escape hatch is on.
   const [suggestion, setSuggestion] = useState<PolicyNumberSuggestionDto | null>(null);
   const [suggestionLoading, setSuggestionLoading] = useState(false);
+  // A line can have several codes (coverage types); the settings page marks one as default and the
+  // agency may pick another here — the composed number uses whichever is selected.
+  const [lineCode, setLineCode] = useState<string | null>(null);
   const [serialInput, setSerialInput] = useState("");
   const [manualEntry, setManualEntry] = useState(false);
   const [manualNumberInput, setManualNumberInput] = useState("");
@@ -331,6 +347,14 @@ export function NewPolicyPage() {
   const [paymentType, setPaymentType] = useState<PaymentType>("installment");
   const [verificationRejected, setVerificationRejected] = useState(false);
 
+  // بازاریاب معرف — optional at issuance (a policy may be issued before a marketer is known).
+  // Options carry the rate for the selected line so the operator sees whether commission will
+  // actually accrue; the server locks the rate itself, never trusting this list. Wiped when the
+  // line changes, because rates are per insurance line.
+  const [marketerId, setMarketerId] = useState("");
+  const [marketerOptions, setMarketerOptions] = useState<MarketerOptionDto[] | null>(null);
+  const [marketerOptionsError, setMarketerOptionsError] = useState<string | null>(null);
+
   // Draft survival across refresh — only steps 1-2 are safe to restore: from step 3 on the policy
   // row already exists server-side (`created`), and re-running the wizard would duplicate it.
   const [draft, setDraft, clearDraft] = useDraftState<WizardDraft | null>("wizard", null);
@@ -357,6 +381,7 @@ export function NewPolicyPage() {
       setManualEntry(draft.manualEntry);
       setManualNumberInput(draft.manualNumberInput);
       setPaymentType(draft.paymentType);
+      setMarketerId(draft.marketerId ?? "");
       setStep(draft.step);
     }
     setDraftRestored(true);
@@ -380,9 +405,10 @@ export function NewPolicyPage() {
       manualEntry,
       manualNumberInput,
       paymentType,
+      marketerId,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftRestored, step, form, plate, nationalIdInput, serialInput, manualEntry, manualNumberInput, paymentType]);
+  }, [draftRestored, step, form, plate, nationalIdInput, serialInput, manualEntry, manualNumberInput, paymentType, marketerId]);
 
   useEffect(() => {
     api
@@ -391,9 +417,35 @@ export function NewPolicyPage() {
       .catch((err) => setError(err instanceof ApiError ? err.message : "خطا در بارگذاری رشتههای بیمه"));
   }, []);
 
+  useEffect(() => {
+    if (!form.insuranceLineId || !form.issueDate) {
+      setMarketerOptions(null);
+      setMarketerOptionsError(null);
+      return;
+    }
 
+    let alive = true;
+    setMarketerOptionsError(null);
+    api
+      .get<MarketerOptionDto[]>(
+        `/policies/marketer-options?insuranceLineId=${form.insuranceLineId}&onDate=${form.issueDate}`,
+      )
+      .then((list) => {
+        if (alive) setMarketerOptions(list);
+      })
+      .catch((err) => {
+        if (!alive) return;
+        setMarketerOptions([]);
+        setMarketerOptionsError(err instanceof ApiError ? err.message : "خطا در بارگذاری بازاریاب‌ها");
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [form.insuranceLineId, form.issueDate]);
 
   const selectedLine = lines?.find((l) => l.id === form.insuranceLineId) ?? null;
+  const selectedMarketer = marketerOptions?.find((m) => m.id === marketerId) ?? null;
 
   useEffect(() => {
     if (manualEntry || !form.insuranceLineId || !form.issueDate) {
@@ -406,6 +458,7 @@ export function NewPolicyPage() {
       )
       .then((s) => {
         setSuggestion(s);
+        setLineCode(s.lineCodes.find((o) => o.isDefault)?.code ?? s.lineCode);
         setSerialInput((prev) => (prev.trim() ? prev : s.suggestedSerial));
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : "خطا در دریافت پیشنهاد شمارهٔ بیمه‌نامه"))
@@ -417,8 +470,10 @@ export function NewPolicyPage() {
       return null;
     }
     const padded = serialInput.trim().padStart(suggestion.serialLength, "0");
-    return [suggestion.lineCode, suggestion.agencyCode, suggestion.yearDisplay, padded].join(suggestion.separator);
-  }, [suggestion, serialInput]);
+    return [lineCode ?? suggestion.lineCode, suggestion.agencyCode, suggestion.yearDisplay, padded].join(
+      suggestion.separator,
+    );
+  }, [suggestion, serialInput, lineCode]);
 
   // §3 — a gap between the suggested next serial and what the user actually typed usually means a
   // policy was issued in Fanavaran but never entered here.
@@ -784,12 +839,14 @@ export function NewPolicyPage() {
         startDate: form.startDate,
         endDate,
         netPremium: Number(form.netPremium) || 0,
+        levies: Number(form.levies) || 0,
         serviceFee: Number(form.serviceFee) || 0,
         customerGuarantorName: form.guarantorName.trim() || null,
         customerGuarantorMobile: form.guarantorMobile.trim() || null,
         previousInsurer: null,
         isRenewal: Boolean(renewal?.renewalWatchId),
         paymentType,
+        marketerId: marketerId || null,
         insurerName: form.insurerName.trim() || null,
       });
       setCreated(createdResult);
@@ -883,7 +940,7 @@ export function NewPolicyPage() {
   // the same method/cash-box/cheque form the down-payment receipt uses.
   async function recordFullPayment() {
     if (!created) return;
-    const total = (Number(form.netPremium) || 0) + (Number(form.serviceFee) || 0);
+    const total = (Number(form.netPremium) || 0) + (Number(form.levies) || 0) + (Number(form.serviceFee) || 0);
     if (total <= 0) {
       setError("مبلغ کل باید مثبت باشد.");
       return;
@@ -983,6 +1040,7 @@ export function NewPolicyPage() {
     clearDraft();
     setStep(1);
     setForm(EMPTY);
+    setMarketerId("");
     setError(null);
     setSaving(false);
     setNationalIdInput("");
@@ -1055,11 +1113,7 @@ export function NewPolicyPage() {
         ))}
       </div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {step === 1 && (
         <div className="rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
@@ -1252,12 +1306,23 @@ export function NewPolicyPage() {
                   />
                 )}
                 <Field label="شمارهٔ همراه" value={form.customerMobile} onChange={(v) => update("customerMobile", v)} placeholder="۰۹۱۲۳۴۵۶۷۸۹" />
-                <Field label="شمارهٔ همراه اضطراری" value={form.customerEmergencyMobile} onChange={(v) => update("customerEmergencyMobile", v)} placeholder="اختیاری" />
-                <Field label="کد پستی" value={form.customerPostalCode} onChange={(v) => update("customerPostalCode", v)} placeholder="۱۲۳۴۵۶۷۸۹۰" />
-                <div className="col-span-2">
-                  <Field label="آدرس" value={form.customerAddress} onChange={(v) => update("customerAddress", v)} />
-                </div>
               </div>
+              {/* AGENTS.md §1.2 — optional identity details stay folded away; the wizard still
+                  validates them exactly as before when the agent does fill them in. */}
+              <CollapsibleSection
+                className="mt-3.5"
+                title="اطلاعات تکمیلی مشتری (اختیاری)"
+                description="همراه اضطراری، کد پستی و آدرس — برای پرونده و پیگیری تماس، نه برای صدور بیمه‌نامه."
+                defaultOpen={Boolean(form.customerEmergencyMobile || form.customerPostalCode || form.customerAddress)}
+              >
+                <div className="grid grid-cols-2 gap-3.5">
+                  <Field label="شمارهٔ همراه اضطراری" value={form.customerEmergencyMobile} onChange={(v) => update("customerEmergencyMobile", v)} placeholder="اختیاری" />
+                  <Field label="کد پستی" value={form.customerPostalCode} onChange={(v) => update("customerPostalCode", v)} placeholder="۱۲۳۴۵۶۷۸۹۰" />
+                  <div className="col-span-2">
+                    <Field label="آدرس" value={form.customerAddress} onChange={(v) => update("customerAddress", v)} />
+                  </div>
+                </div>
+              </CollapsibleSection>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={goFromCustomerToPolicy} className={BTN_PRIMARY}>
                   ادامه
@@ -1291,7 +1356,15 @@ export function NewPolicyPage() {
           <div className="grid grid-cols-2 gap-3.5">
             <div>
               <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">نوع بیمه‌نامه</label>
-              <select value={form.insuranceLineId} onChange={(e) => update("insuranceLineId", e.target.value)} className={INPUT_CLASS}>
+              <select
+                value={form.insuranceLineId}
+                onChange={(e) => {
+                  // Rate is per line — a marketer picked for another line must be re-picked.
+                  setMarketerId("");
+                  update("insuranceLineId", e.target.value);
+                }}
+                className={INPUT_CLASS}
+              >
                 <option value="">انتخاب کنید...</option>
                 {lines?.map((l) => (
                   <option key={l.id} value={l.id}>
@@ -1304,6 +1377,11 @@ export function NewPolicyPage() {
               disabled={!form.insuranceLineId || !form.issueDate}
               loading={suggestionLoading}
               suggestion={suggestion}
+              lineCode={lineCode}
+              onLineCodeChange={(v) => {
+                setLineCode(v);
+                setDirty(tabKey, true);
+              }}
               serialInput={serialInput}
               onSerialChange={(v) => {
                 setSerialInput(toLatinDigits(v).replace(/\D/g, ""));
@@ -1323,8 +1401,14 @@ export function NewPolicyPage() {
             />
 
             <div>
-              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">حق بیمه (تومان)</label>
-              <MoneyInput value={form.netPremium} onChange={(v) => update("netPremium", v)} placeholder="۹٬۰۰۰٬۰۰۰" />
+              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">حق بیمهٔ خالص (تومان)</label>
+              <MoneyInput value={form.netPremium} onChange={(v) => update("netPremium", v)} placeholder="۸٬۱۰۰٬۰۰۰" />
+              <p className="mt-1 text-[11px] text-(--ice-3)">بدون عوارض قانونی — عوارض را در فیلد بعدی وارد کنید. پایهٔ پورسانت بازاریاب همین مبلغ است.</p>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">عوارض قانونی (تومان، اختیاری)</label>
+              <MoneyInput value={form.levies} onChange={(v) => update("levies", v)} placeholder="۹۰۰٬۰۰۰" />
+              <p className="mt-1 text-[11px] text-(--ice-3)">در مبلغ کل دریافتی و پرداخت به بیمه‌گر هست، ولی در پورسانت بازاریاب نه.</p>
             </div>
             <div>
               <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">کارمزد خدمات (تومان)</label>
@@ -1376,6 +1460,42 @@ export function NewPolicyPage() {
 
 
 
+            <div className="col-span-full">
+              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">
+                بازاریاب معرف (اختیاری)
+              </label>
+              <select
+                value={marketerId}
+                onChange={(e) => {
+                  setMarketerId(e.target.value);
+                  setDirty(tabKey, true);
+                }}
+                disabled={marketerOptions === null}
+                className={INPUT_CLASS}
+              >
+                <option value="">بدون بازاریاب</option>
+                {marketerOptions?.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.fullName}
+                    {m.ratePercent === null ? " — بدون نرخ برای این رشته" : ` — ${fa(m.ratePercent)}٪`}
+                  </option>
+                ))}
+              </select>
+              <ErrorBanner message={marketerOptionsError} className="mt-1.5 text-[11.5px]" />
+              {!marketerOptionsError && !marketerId && (
+                <p className="mt-1 text-[11px] text-(--ice-3)">
+                  برای محاسبهٔ خودکار پورسانت، بازاریابِ معرف را انتخاب کنید؛ بدون بازاریاب هیچ سهم
+                  پورسانتی ساخته نمی‌شود.
+                </p>
+              )}
+              {marketerId && selectedMarketer?.ratePercent === null && (
+                <p className="mt-1 text-[11px] text-(--amber)">
+                  برای این بازاریاب در این رشته نرخ پورسانت تعریف نشده است؛ تا ثبت نرخ، سهم پورسانتی
+                  محاسبه نمی‌شود.
+                </p>
+              )}
+            </div>
+
             <DateField label="تاریخ صدور" value={form.issueDate} onChange={(v) => update("issueDate", v)} />
             <DateField label="تاریخ شروع" value={form.startDate} onChange={(v) => update("startDate", v)} />
             <DateField label="تاریخ پایان" value={form.endDate} onChange={(v) => update("endDate", v)} />
@@ -1396,10 +1516,21 @@ export function NewPolicyPage() {
                   onChange={(v) => update("manufactureYear", toLatinDigits(v).replace(/\D/g, "").slice(0, 4))}
                   placeholder="مثلاً ۱۴۰۴ یا ۲۰۲۵"
                 />
-                <Field label="شماره شاسی" value={form.chassis} onChange={(v) => update("chassis", v)} />
-                <Field label="شماره موتور" value={form.engineNumber} onChange={(v) => update("engineNumber", v)} />
-                <Field label="شماره VIN" value={form.vin} onChange={(v) => update("vin", v)} />
               </>
+            )}
+            {selectedLine?.requiresVehicle && (
+              <CollapsibleSection
+                className="mt-3.5"
+                title="شناسه‌های تکمیلی خودرو (اختیاری)"
+                description="شمارهٔ شاسی، موتور و VIN — معمولاً از برگهٔ بیمه‌نامه یا کارت خودرو؛ برای صدور اجباری نیستند."
+                defaultOpen={Boolean(form.chassis || form.engineNumber || form.vin)}
+              >
+                <div className="grid grid-cols-2 gap-3.5">
+                  <Field label="شماره شاسی" value={form.chassis} onChange={(v) => update("chassis", v)} />
+                  <Field label="شماره موتور" value={form.engineNumber} onChange={(v) => update("engineNumber", v)} />
+                  <Field label="شماره VIN" value={form.vin} onChange={(v) => update("vin", v)} />
+                </div>
+              </CollapsibleSection>
             )}
             {selectedLine?.requiresProperty && (
               <>
@@ -1426,7 +1557,7 @@ export function NewPolicyPage() {
             بیمه‌نامهٔ <span className="tabular-nums">{created.policyNumber}</span> ثبت شد — پیشپرداخت و اقساط
           </div>
           <div className="mb-3.5 text-[12.5px] leading-relaxed text-(--ice-3)">
-            مبلغ کل دریافتی: <b className="tabular-nums text-(--ice)">{money((Number(form.netPremium) || 0) + (Number(form.serviceFee) || 0))}</b> تومان —
+            مبلغ کل دریافتی: <b className="tabular-nums text-(--ice)">{money((Number(form.netPremium) || 0) + (Number(form.levies) || 0) + (Number(form.serviceFee) || 0))}</b> تومان —
             تعداد اقساط و پیشپرداخت را مشخص کنید (پیشپرداخت ۰ یعنی فقط اقساط).
           </div>
 
@@ -1581,7 +1712,7 @@ export function NewPolicyPage() {
             </div>
             <div>نوع: <b className="text-(--ice)">{selectedLine?.nameFa}</b></div>
             <div>
-              مبلغ کل: <b className="tabular-nums text-(--ice)">{money((Number(form.netPremium) || 0) + (Number(form.serviceFee) || 0))}</b> تومان
+              مبلغ کل: <b className="tabular-nums text-(--ice)">{money((Number(form.netPremium) || 0) + (Number(form.levies) || 0) + (Number(form.serviceFee) || 0))}</b> تومان
             </div>
             {paymentType === "cash" ? (
               <div className="col-span-2">نوع پرداخت: <b className="text-(--ice)">نقدی — پرداخت کامل در یک مرحله</b></div>
@@ -1625,7 +1756,7 @@ export function NewPolicyPage() {
                 <>
                   <div className="mb-2 text-[12.5px] font-semibold text-(--ice)">
                     {paymentType === "cash"
-                      ? `ثبت پرداخت کامل — ${money((Number(form.netPremium) || 0) + (Number(form.serviceFee) || 0))} تومان`
+                      ? `ثبت پرداخت کامل — ${money((Number(form.netPremium) || 0) + (Number(form.levies) || 0) + (Number(form.serviceFee) || 0))} تومان`
                       : `دریافت پیشپرداخت — ${money(scheduledDownPayment)} تومان`}
                   </div>
                   <div className="mb-2 grid grid-cols-2 gap-2">

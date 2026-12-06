@@ -204,8 +204,8 @@ public sealed partial class PoliciesController
 
         return Ok(new PolicyFileDto(
             policy.Id, policy.PolicyNumber, policy.CustomerId, policy.Customer.FullName, policy.InsuranceLine.NameFa, policy.Status.ToString(),
-            policy.NetPremium, policy.ServiceFee, policy.TotalReceivable, policy.DownPayment,
-            policy.DownPaymentDueDate, downPaymentReceived, policy.Marketer?.FullName,
+            policy.NetPremium, policy.ServiceFee, policy.Levies, policy.VatAmount, policy.TotalReceivable, policy.DownPayment,
+            policy.DownPaymentDueDate, downPaymentReceived, policy.Marketer?.FullName, policy.MarketerId,
             installments, endorsements, commissions, timeline));
     }
 }
