@@ -82,11 +82,13 @@ public class RowLevelSecurityTests
         AgencyContext.Current = agencyA.AgencyId;
 
         var paidOn = IranClock.Today();
+        var clientRequestId = Guid.NewGuid();
         var payment = new Payment
         {
             AgencyId = agencyA.AgencyId,
             CustomerId = agencyA.CustomerId,
             InstallmentIdHint = agencyA.InstallmentId,
+            ClientRequestId = clientRequestId,
             Amount = 2_000_000,
             PaidOn = paidOn,
             Method = "Cash",
@@ -95,35 +97,57 @@ public class RowLevelSecurityTests
         context.Payments.Add(payment);
         await context.SaveChangesAsync();
 
-        // Same (AgencyId, InstallmentIdHint, PaidOn, Amount) — the dedupe index must reject this
-        // at the database, and the caller treats that as success rather than an error.
-        await using var duplicateContext = TestDbContextFactory.Create();
-        AgencyContext.Current = agencyA.AgencyId;
-        duplicateContext.Payments.Add(new Payment
+        // Same submission id — the idempotency index must reject this at the database, and the
+        // caller treats that as success rather than an error.
+        await using (var duplicateContext = TestDbContextFactory.Create())
         {
-            AgencyId = agencyA.AgencyId,
-            CustomerId = agencyA.CustomerId,
-            InstallmentIdHint = agencyA.InstallmentId,
-            Amount = 2_000_000,
-            PaidOn = paidOn,
-            Method = "Cash",
-            RecordedByUserId = Guid.NewGuid(),
-        });
+            AgencyContext.Current = agencyA.AgencyId;
+            duplicateContext.Payments.Add(new Payment
+            {
+                AgencyId = agencyA.AgencyId,
+                CustomerId = agencyA.CustomerId,
+                InstallmentIdHint = agencyA.InstallmentId,
+                ClientRequestId = clientRequestId,
+                Amount = 2_000_000,
+                PaidOn = paidOn,
+                Method = "Cash",
+                RecordedByUserId = Guid.NewGuid(),
+            });
 
-        var duplicateWasRejected = false;
-        try
-        {
-            await duplicateContext.SaveChangesAsync();
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
-        {
-            duplicateWasRejected = true; // treated as success by the caller — no re-throw
+            var duplicateWasRejected = false;
+            try
+            {
+                await duplicateContext.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+            {
+                duplicateWasRejected = true; // treated as success by the caller — no re-throw
+            }
+
+            Assert.True(duplicateWasRejected, "duplicate payment insert should violate the unique idempotency index");
         }
 
-        Assert.True(duplicateWasRejected, "duplicate payment insert should violate the unique dedupe index");
+        // A DIFFERENT submission for the same installment, same day, same amount is legitimate
+        // (two cash receipts) and must NOT be swallowed by a dedupe index.
+        await using (var secondContext = TestDbContextFactory.Create())
+        {
+            AgencyContext.Current = agencyA.AgencyId;
+            secondContext.Payments.Add(new Payment
+            {
+                AgencyId = agencyA.AgencyId,
+                CustomerId = agencyA.CustomerId,
+                InstallmentIdHint = agencyA.InstallmentId,
+                ClientRequestId = Guid.NewGuid(),
+                Amount = 2_000_000,
+                PaidOn = paidOn,
+                Method = "Cash",
+                RecordedByUserId = Guid.NewGuid(),
+            });
+            await secondContext.SaveChangesAsync();
+        }
 
         var paymentCount = await context.Payments.AsNoTracking()
             .CountAsync(p => p.InstallmentIdHint == agencyA.InstallmentId);
-        Assert.Equal(1, paymentCount);
+        Assert.Equal(2, paymentCount);
     }
 }

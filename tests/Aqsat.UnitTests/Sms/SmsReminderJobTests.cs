@@ -9,6 +9,7 @@ using Aqsat.Infrastructure.Seed;
 using Aqsat.UnitTests.DataModel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Aqsat.UnitTests.Sms;
@@ -22,18 +23,33 @@ namespace Aqsat.UnitTests.Sms;
 public class SmsReminderJobTests
 {
     private static SmsReminderJob CreateJob(
-        AppDbContext context, ISmsSender sender, TimeProvider timeProvider)
+        ISmsSender sender, TimeProvider timeProvider)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Portal:PublicBaseUrl"] = "https://portal.example.com",
+            // Deterministic in tests: the job now runs agencies in parallel on real deployments,
+            // and the recording sender below is not thread-safe.
+            ["Sms:ReminderMaxParallelAgencies"] = "1",
         }).Build();
-        return new(context, sender, timeProvider,
-            new InstallmentPaymentLinkService(context,
-                new GatewayPaymentCoordinator(context,
-                    [new MockPaymentGateway(NullLogger<MockPaymentGateway>.Instance)],
-                    config),
-                config),
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(config);
+        services.AddSingleton(sender);
+        services.AddScoped(_ => TestDbContextFactory.Create());
+        services.AddScoped(sp => new GatewayPaymentCoordinator(
+            sp.GetRequiredService<AppDbContext>(),
+            [new MockPaymentGateway(NullLogger<MockPaymentGateway>.Instance)],
+            config));
+        services.AddScoped(sp => new InstallmentPaymentLinkService(
+            sp.GetRequiredService<AppDbContext>(),
+            sp.GetRequiredService<GatewayPaymentCoordinator>(),
+            config));
+
+        var provider = services.BuildServiceProvider();
+        return new SmsReminderJob(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            timeProvider,
             config,
             NullLogger<SmsReminderJob>.Instance);
     }
@@ -93,7 +109,7 @@ public class SmsReminderJobTests
 
         var sender = new RecordingSmsSender();
         var timeProvider = new MutableTimeProvider(new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
-        var job = CreateJob(context, sender, timeProvider);
+        var job = CreateJob(sender, timeProvider);
 
         // Day 0: due date is 7 days out — the first ("7") offset fires for all 100.
         await job.RunAsync();
@@ -146,7 +162,7 @@ public class SmsReminderJobTests
         var (customerId, installmentId, policyNumber) = await SeedOneDueInstallmentAsync(context, fixture.AgencyAId, today);
 
         var sender = new RecordingSmsSender();
-        var job = CreateJob(context, sender, new MutableTimeProvider(AtMidnightUtc(today)));
+        var job = CreateJob(sender, new MutableTimeProvider(AtMidnightUtc(today)));
         await job.RunAsync();
 
         // One SMS carrying the /pay/{token} link, and the link row behind it. Scoped to this
@@ -167,7 +183,7 @@ public class SmsReminderJobTests
         // never a second token.
         sender.SentTexts.Clear();
         AgencyContext.Current = fixture.AgencyAId;
-        var job2 = CreateJob(context, sender, new MutableTimeProvider(AtMidnightUtc(today.AddDays(4))));
+        var job2 = CreateJob(sender, new MutableTimeProvider(AtMidnightUtc(today.AddDays(4))));
         await job2.RunAsync();
         Assert.Contains($"/pay/{link.Token}", Assert.Single(sender.SentTexts.Where(t => t.Contains(PersianDigits(policyNumber)))));
         var linksAfter = await context.CustomerPaymentLinks.AsNoTracking()
@@ -193,7 +209,7 @@ public class SmsReminderJobTests
         var (customerId, _, policyNumber) = await SeedOneDueInstallmentAsync(context, fixture.AgencyAId, today);
 
         var sender = new RecordingSmsSender();
-        var job = CreateJob(context, sender, new MutableTimeProvider(AtMidnightUtc(today)));
+        var job = CreateJob(sender, new MutableTimeProvider(AtMidnightUtc(today)));
         await job.RunAsync();
 
         var text = Assert.Single(sender.SentTexts.Where(t => t.Contains(PersianDigits(policyNumber))));

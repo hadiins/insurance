@@ -20,5 +20,13 @@ public sealed class InstallmentConfiguration : AqsatEntityConfiguration<Installm
         // Backs the settlement countdown query (docs/PHASE-1-SPEC.md §3.3) — Task 9's job to use it,
         // Task 3's job to make sure it exists once the schema is expensive to change.
         builder.HasIndex(i => new { i.AgencyId, i.Status, i.SettlementDeadline });
+
+        // The reminder job seeks by due date (not by settlement deadline), and the dashboard sums
+        // the same rows. Without the include, every candidate row costs a key lookup into the
+        // clustered index — 200M of them per nightly run at platform scale.
+        builder.HasIndex(i => new { i.AgencyId, i.Status, i.DueDate })
+            .IncludeProperties(i => new { i.Amount, i.PaidAmount, i.PolicyId });
     }
+
+    protected override bool IncludeAgencyIdIndex => false;
 }

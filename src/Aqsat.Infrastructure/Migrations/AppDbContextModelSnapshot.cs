@@ -325,6 +325,60 @@ namespace Aqsat.Infrastructure.Migrations
                     b.ToTable("AgencyStatsDaily");
                 });
 
+            modelBuilder.Entity("Aqsat.Domain.AllowanceTier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+                    b.Property<Guid>("AgencyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("BizId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("BizId"));
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MinDaysOverdue")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Percent")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id"), false);
+
+                    b.HasIndex("AgencyId");
+
+                    b.HasIndex("BizId")
+                        .IsUnique();
+
+                    SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("BizId"));
+
+                    b.HasIndex("AgencyId", "EffectiveFrom", "MinDaysOverdue");
+
+                    b.ToTable("AllowanceTiers");
+                });
+
             modelBuilder.Entity("Aqsat.Domain.ApiIrCallLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -504,6 +558,9 @@ namespace Aqsat.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<byte>("Action")
                         .HasColumnType("tinyint");
 
@@ -530,9 +587,6 @@ namespace Aqsat.Infrastructure.Migrations
                         .HasMaxLength(45)
                         .HasColumnType("nvarchar(45)");
 
-                    b.Property<DateTimeOffset>("OccurredAt")
-                        .HasColumnType("datetimeoffset");
-
                     b.Property<Guid>("PolicyId")
                         .HasColumnType("uniqueidentifier");
 
@@ -544,7 +598,17 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.HasKey("Id");
+                    b.HasKey("Id", "OccurredAt");
+
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id", "OccurredAt"), false);
+
+                    b.HasIndex("AgencyId", "OccurredAt")
+                        .IsDescending(false, true);
+
+                    b.HasIndex("OccurredAt", "Id")
+                        .IsUnique();
+
+                    SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("OccurredAt", "Id"));
 
                     b.HasIndex("AgencyId", "PolicyId", "OccurredAt")
                         .IsDescending(false, false, true);
@@ -956,8 +1020,6 @@ namespace Aqsat.Infrastructure.Migrations
 
                     SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id"), false);
 
-                    b.HasIndex("AgencyId");
-
                     b.HasIndex("BizId")
                         .IsUnique();
 
@@ -974,6 +1036,8 @@ namespace Aqsat.Infrastructure.Migrations
                     b.HasIndex("AgencyId", "PolicyId");
 
                     b.HasIndex("AgencyId", "MarketerId", "Status");
+
+                    b.HasIndex("AgencyId", "Status", "EligibleAt");
 
                     b.ToTable("CommissionEntries");
                 });
@@ -2231,8 +2295,6 @@ namespace Aqsat.Infrastructure.Migrations
 
                     SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id"), false);
 
-                    b.HasIndex("AgencyId");
-
                     b.HasIndex("BizId")
                         .IsUnique();
 
@@ -2242,6 +2304,10 @@ namespace Aqsat.Infrastructure.Migrations
 
                     b.HasIndex("AgencyId", "PolicyId", "SeqNo")
                         .IsUnique();
+
+                    b.HasIndex("AgencyId", "Status", "DueDate");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("AgencyId", "Status", "DueDate"), new[] { "Amount", "PaidAmount", "PolicyId" });
 
                     b.HasIndex("AgencyId", "Status", "SettlementDeadline");
 
@@ -2350,6 +2416,9 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -2358,6 +2427,10 @@ namespace Aqsat.Infrastructure.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
 
                     b.HasKey("Id");
 
@@ -2378,7 +2451,7 @@ namespace Aqsat.Infrastructure.Migrations
 
                     b.HasIndex("AgencyId", "InsurerName", "InsuranceLineId")
                         .IsUnique()
-                        .HasFilter("[IsDeleted] = 0");
+                        .HasFilter("[IsDeleted] = 0 AND [IsDefault] = 1");
 
                     b.ToTable("InsuranceLineCodes");
                 });
@@ -3413,6 +3486,9 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<Guid?>("CashBoxId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("ClientRequestId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uniqueidentifier");
 
@@ -3457,8 +3533,6 @@ namespace Aqsat.Infrastructure.Migrations
 
                     SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id"), false);
 
-                    b.HasIndex("AgencyId");
-
                     b.HasIndex("BankAccountId");
 
                     b.HasIndex("BizId")
@@ -3474,11 +3548,15 @@ namespace Aqsat.Infrastructure.Migrations
 
                     b.HasIndex("AgencyId", "CashBoxId");
 
+                    b.HasIndex("AgencyId", "ClientRequestId")
+                        .IsUnique()
+                        .HasFilter("[ClientRequestId] IS NOT NULL AND [IsDeleted] = 0");
+
                     b.HasIndex("AgencyId", "CustomerId");
 
-                    b.HasIndex("AgencyId", "InstallmentIdHint", "PaidOn", "Amount")
-                        .IsUnique()
-                        .HasFilter("[IsDeleted] = 0");
+                    b.HasIndex("AgencyId", "PaidOn");
+
+                    b.HasIndex("AgencyId", "InstallmentIdHint", "PaidOn");
 
                     b.ToTable("Payments");
                 });
@@ -3524,8 +3602,6 @@ namespace Aqsat.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id"), false);
-
-                    b.HasIndex("AgencyId");
 
                     b.HasIndex("BizId")
                         .IsUnique();
@@ -3849,6 +3925,10 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<DateOnly>("IssueDate")
                         .HasColumnType("date");
 
+                    b.Property<decimal>("Levies")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<Guid?>("MarketerId")
                         .HasColumnType("uniqueidentifier");
 
@@ -3915,6 +3995,10 @@ namespace Aqsat.Infrastructure.Migrations
 
                     b.Property<byte>("Status")
                         .HasColumnType("tinyint");
+
+                    b.Property<decimal>("VatAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<Guid?>("VehicleId")
                         .HasColumnType("uniqueidentifier");
@@ -4251,6 +4335,9 @@ namespace Aqsat.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasDefaultValueSql("NEWSEQUENTIALID()");
 
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<Guid>("AgencyId")
                         .HasColumnType("uniqueidentifier");
 
@@ -4299,9 +4386,6 @@ namespace Aqsat.Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
-                    b.Property<DateTimeOffset>("SentAt")
-                        .HasColumnType("datetimeoffset");
-
                     b.Property<byte>("Status")
                         .HasColumnType("tinyint");
 
@@ -4310,22 +4394,27 @@ namespace Aqsat.Infrastructure.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
 
-                    b.HasKey("Id");
+                    b.HasKey("Id", "SentAt");
 
-                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id"), false);
-
-                    b.HasIndex("AgencyId");
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id", "SentAt"), false);
 
                     b.HasIndex("BizId")
                         .IsUnique();
 
-                    SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("BizId"));
+                    SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("BizId"), false);
 
                     b.HasIndex("InstallmentId");
 
                     b.HasIndex("PolicyId");
 
                     b.HasIndex("RenewalWatchId");
+
+                    b.HasIndex("AgencyId", "SentAt");
+
+                    b.HasIndex("SentAt", "BizId")
+                        .IsUnique();
+
+                    SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("SentAt", "BizId"));
 
                     b.HasIndex("AgencyId", "InstallmentId", "OffsetDays", "RecipientType")
                         .IsUnique()
@@ -5212,6 +5301,60 @@ namespace Aqsat.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("UserOrgRoles");
+                });
+
+            modelBuilder.Entity("Aqsat.Domain.VatRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+                    b.Property<Guid>("AgencyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("BizId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("BizId"));
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("RatePercent")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id"), false);
+
+                    b.HasIndex("AgencyId");
+
+                    b.HasIndex("BizId")
+                        .IsUnique();
+
+                    SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("BizId"));
+
+                    b.HasIndex("AgencyId", "EffectiveFrom");
+
+                    b.ToTable("VatRates");
                 });
 
             modelBuilder.Entity("Aqsat.Domain.Vehicle", b =>

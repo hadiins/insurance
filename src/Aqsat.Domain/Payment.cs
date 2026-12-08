@@ -5,8 +5,13 @@ namespace Aqsat.Domain;
 
 /// <summary>
 /// A payment is its own entity, never a field on an installment — one payment may span several
-/// installments, one installment may take several payments (allocations). Idempotent: the unique
-/// index on (InstallmentIdHint, PaidOn, Amount) treats a duplicate submission as success.
+/// installments, one installment may take several payments (allocations). Idempotent: a client
+/// supplies <see cref="ClientRequestId"/> per submission and a unique index on
+/// (AgencyId, ClientRequestId) treats a resubmission as success.
+///
+/// The dedupe key deliberately does NOT include Amount: two legitimate cash payments of the same
+/// sum on the same day for the same installment are a normal occurrence, and a unique index on
+/// (InstallmentIdHint, PaidOn, Amount) silently discarded the second one.
 /// </summary>
 public class Payment : AgencyOwnedEntity
 {
@@ -16,6 +21,10 @@ public class Payment : AgencyOwnedEntity
     /// <summary>The installment the agent intended this payment for — used only for the dedupe
     /// index; actual distribution lives in PaymentAllocation.</summary>
     public Guid InstallmentIdHint { get; set; }
+
+    /// <summary>Client-supplied idempotency key for this submission. Retries and double-clicks
+    /// reuse it; one submission that happens to match an earlier payment does not.</summary>
+    public Guid? ClientRequestId { get; set; }
 
     public decimal Amount { get; set; }
     public DateOnly PaidOn { get; set; }

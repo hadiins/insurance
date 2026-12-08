@@ -176,6 +176,7 @@ public sealed class PaymentsController(AppDbContext dbContext, ICurrentUserConte
             AgencyId = hint.AgencyId,
             CustomerId = customerId,
             InstallmentIdHint = request.InstallmentIdHint,
+            ClientRequestId = request.ClientRequestId,
             Amount = request.Amount,
             PaidOn = request.PaidOn,
             Method = request.Method,
@@ -307,9 +308,16 @@ public sealed class PaymentsController(AppDbContext dbContext, ICurrentUserConte
 
     private async Task<PaymentResultDto?> FindExistingPaymentResultAsync(RecordPaymentRequest request, CancellationToken ct)
     {
-        var existing = await dbContext.Payments
+        var query = dbContext.Payments
             .Include(p => p.Allocations).ThenInclude(a => a.Installment).ThenInclude(i => i.Policy)
-            .FirstOrDefaultAsync(
+            .AsQueryable();
+
+        // The idempotency key is the authoritative check. Without one, fall back to the same
+        // tuple the client used to send, but only as a pre-check: it is no longer unique, so a
+        // legitimate repeat payment is never swallowed.
+        var existing = request.ClientRequestId is { } clientRequestId
+            ? await query.FirstOrDefaultAsync(p => p.ClientRequestId == clientRequestId, ct)
+            : await query.FirstOrDefaultAsync(
                 p => p.InstallmentIdHint == request.InstallmentIdHint && p.PaidOn == request.PaidOn && p.Amount == request.Amount,
                 ct);
         if (existing is null)

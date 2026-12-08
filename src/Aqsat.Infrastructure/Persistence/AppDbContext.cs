@@ -66,6 +66,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<MarketerRate> MarketerRates => Set<MarketerRate>();
     public DbSet<CommissionEntry> CommissionEntries => Set<CommissionEntry>();
     public DbSet<AgencyCommissionRate> AgencyCommissionRates => Set<AgencyCommissionRate>();
+    public DbSet<VatRate> VatRates => Set<VatRate>();
+    public DbSet<AllowanceTier> AllowanceTiers => Set<AllowanceTier>();
     public DbSet<AgencyCommissionEntry> AgencyCommissionEntries => Set<AgencyCommissionEntry>();
     public DbSet<RenewalWatch> RenewalWatches => Set<RenewalWatch>();
 

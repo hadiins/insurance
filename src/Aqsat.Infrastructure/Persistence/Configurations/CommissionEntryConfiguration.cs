@@ -21,5 +21,11 @@ public sealed class CommissionEntryConfiguration : AqsatEntityConfiguration<Comm
         builder.HasIndex(c => new { c.AgencyId, c.MarketerId, c.Status });
         builder.HasIndex(c => new { c.AgencyId, c.PolicyId });
         builder.HasIndex(c => new { c.AgencyId, c.InstallmentId });
+
+        // The P&L expense side filters payable/paid entries by EligibleAt. Without this index a
+        // 200M-row commission table is scanned per report.
+        builder.HasIndex(c => new { c.AgencyId, c.Status, c.EligibleAt });
     }
+
+    protected override bool IncludeAgencyIdIndex => false;
 }

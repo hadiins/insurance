@@ -29,7 +29,10 @@ public sealed record RecordPaymentRequest(
     ChequeDetailsRequest? Cheque = null,
     // Describes the payment or the action taken on it, never the person paying (CLAUDE.md rule 8).
     // Cap mirrors the column (nvarchar(300)).
-    [MaxLength(300)] string? Note = null);
+    [MaxLength(300)] string? Note = null,
+    // Retries and double-clicks resend the same id; a new submission gets a new one. Optional so
+    // older clients keep working (with the weaker legacy pre-check).
+    Guid? ClientRequestId = null);
 
 public sealed record AllocationLineDto(Guid InstallmentId, int SeqNo, string PolicyNumber, decimal Amount);
 

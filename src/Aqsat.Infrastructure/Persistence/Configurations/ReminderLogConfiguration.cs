@@ -10,6 +10,13 @@ public sealed class ReminderLogConfiguration : AqsatEntityConfiguration<Reminder
     {
         base.Configure(builder);
 
+        // This table grows by tens of millions of rows a month at platform scale (60k agencies x
+        // ~960 installments due/month x up to 3 offsets). Its key includes SentAt so the table can
+        // be partitioned by month later without an offline PK/clustered rebuild.
+        builder.HasKey(r => new { r.Id, r.SentAt }).IsClustered(false);
+        builder.HasIndex(r => r.BizId).IsUnique().IsClustered(false);
+        builder.HasIndex(r => new { r.SentAt, r.BizId }).IsUnique().IsClustered();
+
         builder.Property(r => r.Mobile).HasMaxLength(15).IsRequired();
         builder.Property(r => r.TemplateKey).HasMaxLength(60).IsRequired();
         builder.Property(r => r.ProviderMessageId).HasMaxLength(100);
@@ -30,5 +37,10 @@ public sealed class ReminderLogConfiguration : AqsatEntityConfiguration<Reminder
         builder.HasIndex(r => new { r.AgencyId, r.PolicyId, r.OffsetDays, r.RecipientType })
             .IsUnique()
             .HasFilter("[PolicyId] IS NOT NULL AND [InstallmentId] IS NULL AND [IsDeleted] = 0");
+
+        // Today's SMS counters and per-day cost reports read by SentAt.
+        builder.HasIndex(r => new { r.AgencyId, r.SentAt });
     }
+
+    protected override bool IncludeAgencyIdIndex => false;
 }

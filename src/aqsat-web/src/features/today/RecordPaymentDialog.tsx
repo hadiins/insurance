@@ -1,11 +1,12 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { todayIsoLocal } from "../../lib/jalali";
 import { MoneyInput } from "../../components/MoneyInput";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS } from "../../components/form";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface CashBoxDto {
   id: string;
@@ -143,6 +144,9 @@ function PaymentForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PaymentResultDto | null>(null);
+  // Stability across a retry is the whole point: a failed/timed-out submit must reuse the same
+  // key, while the next payment gets a new one.
+  const clientRequestId = useRef(crypto.randomUUID());
 
   const [referenceNo, setReferenceNo] = useState("");
   const [note, setNote] = useState("");
@@ -150,6 +154,10 @@ function PaymentForm({
   const [chequeBankName, setChequeBankName] = useState("");
   const [chequeDueDate, setChequeDueDate] = useState(todayIsoLocal());
   const [chequePresenterName, setChequePresenterName] = useState("");
+
+  useEffect(() => {
+    clientRequestId.current = crypto.randomUUID();
+  }, [installmentId]);
 
   useEffect(() => {
     api
@@ -225,7 +233,9 @@ function PaymentForm({
             : null,
         // Describes the payment or the action taken on it, never the person paying (rule 8).
         note: note.trim() || null,
+        clientRequestId: clientRequestId.current,
       });
+      clientRequestId.current = crypto.randomUUID();
       setResult(recorded);
       onRecorded();
     } catch (err) {
@@ -267,11 +277,7 @@ function PaymentForm({
 
   return (
     <>
-      {error && (
-        <div className="mb-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-3 text-[12.5px]" />
 
       <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">مبلغ (تومان)</label>
       {lockedAllocations ? (

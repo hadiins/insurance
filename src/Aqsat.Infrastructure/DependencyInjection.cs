@@ -205,11 +205,21 @@ public static class DependencyInjection
             pdModelPath,
             pdNormalizationPath));
         services.AddScoped<Aqsat.Infrastructure.Risk.Ml.PdTrainingDataExtractor>();
+        // Hangfire's polling, locks and job history belong in their own database: on the OLTP
+        // database they contend with payments/imports and their high-churn tables bloat every
+        // backup and restore. Falls back to Default when ConnectionStrings:Hangfire is unset, so
+        // existing single-database deployments keep working until the operator splits them.
+        var hangfireConnection = configuration.GetConnectionString("Hangfire");
+        if (string.IsNullOrWhiteSpace(hangfireConnection))
+        {
+            hangfireConnection = configuration.GetConnectionString("Default");
+        }
+
         services.AddHangfire(config => config
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
-            .UseSqlServerStorage(configuration.GetConnectionString("Default")));
+            .UseSqlServerStorage(hangfireConnection));
 
         // The worker that actually executes jobs. Skipped under the test host â€” recurring jobs
         // iterate every agency on a real timer and would write to the same shared LocalDB that test

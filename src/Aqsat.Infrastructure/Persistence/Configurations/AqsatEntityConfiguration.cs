@@ -30,9 +30,16 @@ public abstract class AqsatEntityConfiguration<TEntity> : IEntityTypeConfigurati
             builder.Property<byte[]>(nameof(SoftDeletableEntity.RowVersion)).IsRowVersion();
         }
 
-        if (typeof(AgencyOwnedEntity).IsAssignableFrom(typeof(TEntity)))
+        if (typeof(AgencyOwnedEntity).IsAssignableFrom(typeof(TEntity)) && IncludeAgencyIdIndex)
         {
             builder.HasIndex(nameof(AgencyOwnedEntity.AgencyId));
         }
     }
+
+    /// <summary>
+    /// High-volume tables override this to false when every one of their tenant-scoped indexes
+    /// already leads with AgencyId: the standalone index then duplicates those prefixes and taxes
+    /// every insert. Small tables keep it, where it is the only AgencyId index.
+    /// </summary>
+    protected virtual bool IncludeAgencyIdIndex => true;
 }

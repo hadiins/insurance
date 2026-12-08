@@ -24,11 +24,20 @@ public sealed class PaymentConfiguration : AqsatEntityConfiguration<Payment>
         builder.HasIndex(p => new { p.AgencyId, p.CashBoxId });
         builder.HasIndex(p => new { p.AgencyId, p.BankAccountId });
 
-        // Idempotency (docs/CONCURRENCY.md): a duplicate submission is caught by this unique index
-        // and treated as success, never as an error. AgencyId leads per CLAUDE.md rule 3 — this
-        // scopes the dedupe key per tenant, which is the correct boundary anyway.
-        builder.HasIndex(p => new { p.AgencyId, p.InstallmentIdHint, p.PaidOn, p.Amount })
+        // Reports and receipts filter by PaidOn within an agency (P&L, cash flow).
+        builder.HasIndex(p => new { p.AgencyId, p.PaidOn });
+
+        // Idempotency (CLAUDE.md rule 24) is keyed on the client's submission id, not on the
+        // amount. A unique index on (InstallmentIdHint, PaidOn, Amount) made two legitimate
+        // 500,000-toman cash receipts on the same day collide, and the duplicate-key handler
+        // treated the second as a success and discarded it.
+        builder.HasIndex(p => new { p.AgencyId, p.ClientRequestId })
             .IsUnique()
-            .HasFilter("[IsDeleted] = 0");
+            .HasFilter("[ClientRequestId] IS NOT NULL AND [IsDeleted] = 0");
+
+        // Supports the legacy fallback lookup when a client sends no idempotency key.
+        builder.HasIndex(p => new { p.AgencyId, p.InstallmentIdHint, p.PaidOn });
     }
+
+    protected override bool IncludeAgencyIdIndex => false;
 }

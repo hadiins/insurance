@@ -12,8 +12,12 @@ public sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntr
 {
     public void Configure(EntityTypeBuilder<AuditEntry> builder)
     {
-        builder.HasKey(a => a.Id);
+        // The key and clustered index include OccurredAt so this table is partition-ready by
+        // month. SQL Server requires the partitioning column in every unique index; adding it
+        // later on a billion-row audit table is an offline rebuild, so it is decided here.
+        builder.HasKey(a => new { a.Id, a.OccurredAt }).IsClustered(false);
         builder.Property(a => a.Id).UseIdentityColumn();
+        builder.HasIndex(a => new { a.OccurredAt, a.Id }).IsUnique().IsClustered();
 
         builder.Property(a => a.UserDisplayName).HasMaxLength(120).IsRequired();
         builder.Property(a => a.EntityType).HasMaxLength(60).IsRequired();
@@ -24,5 +28,9 @@ public sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntr
         // (PolicyId, OccurredAt DESC) — see plan notes.
         builder.HasIndex(a => new { a.AgencyId, a.PolicyId, a.OccurredAt })
             .IsDescending(false, false, true);
+
+        // The agency-wide activity feed (no policy filter) had no index of its own.
+        builder.HasIndex(a => new { a.AgencyId, a.OccurredAt })
+            .IsDescending(false, true);
     }
 }

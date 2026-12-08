@@ -69,9 +69,28 @@ public class Policy : AgencyOwnedEntity, IAuditableEntity
     /// marketer commission base.</summary>
     public decimal ServiceFee { get; set; }
 
-    /// <summary>= NetPremium + ServiceFee. What the customer owes; installments divide this.</summary>
+    /// <summary>عوارض قانونی حق بیمه — the statutory levies the premium carries (the funds the
+    /// insurer collects on the government's behalf, e.g. صندوق خسارت‌های بدنی). Part of what the
+    /// customer owes and part of what the agency remits to the insurer, but NEVER the commission
+    /// base: that money is not the agency's to earn a percentage on, and paying marketer commission
+    /// on it overpays every marketer on every imported policy whose source file only prints
+    /// «حق بیمه با عوارض». Kept as its own column instead of folding it into NetPremium so the
+    /// two questions (how much does the customer owe / what may commission accrue on) get separate
+    /// answers. Zero when the source does not state the levies separately — the additive default
+    /// leaves every existing row's numbers untouched.</summary>
+    public decimal Levies { get; set; }
+
+    /// <summary>مالیات بر ارزش افزوده on ServiceFee — locked at issuance from the dated VatRate
+    /// effective on IssueDate. Collected from the customer and remitted to the state through
+    /// سامانه مؤدیان; never income, never levy, never commission base. Zero when the agency has
+    /// not configured a rate, so nothing changes for existing policies.</summary>
+    public decimal VatAmount { get; set; }
+
+    /// <summary>= NetPremium + Levies + ServiceFee + VatAmount. What the customer owes;
+    /// installments divide this. Levies and VAT belong on the customer's bill even though neither
+    /// reaches the commission base.</summary>
     [NotMapped]
-    public decimal TotalReceivable => NetPremium + ServiceFee;
+    public decimal TotalReceivable => NetPremium + Levies + ServiceFee + VatAmount;
 
     /// <summary>A free amount the agent picks, not a percentage — never enforce a ratio.</summary>
     public decimal DownPayment { get; set; }

@@ -14,6 +14,10 @@ public sealed class PolicyConfiguration : AqsatEntityConfiguration<Policy>
         builder.Property(p => p.ContractName).HasMaxLength(200).IsRequired();
         builder.Property(p => p.NetPremium).HasPrecision(18, 0);
         builder.Property(p => p.ServiceFee).HasPrecision(18, 0);
+        // Same whole-toman precision as the premium it is carved out of: a levy entered in rials
+        // and divided by ten must never leave a fractional toman in a column every report sums.
+        builder.Property(p => p.Levies).HasPrecision(18, 0);
+        builder.Property(p => p.VatAmount).HasPrecision(18, 0);
         builder.Property(p => p.DownPayment).HasPrecision(18, 0);
         builder.Property(p => p.AgencyCommissionPercent).HasPrecision(9, 4);
         builder.Property(p => p.AgencyCommissionAmount).HasPrecision(18, 0);

@@ -50,7 +50,9 @@ public sealed partial class PoliciesController(
             currentUser.ActiveOrganizationId, insuranceLineId, issueDate, ct);
 
         return Ok(new PolicyNumberSuggestionDto(
-            suggestion.InsurerName, suggestion.Separator, suggestion.LineCode, suggestion.AgencyCode,
+            suggestion.InsurerName, suggestion.Separator, suggestion.LineCode,
+            suggestion.LineCodes.Select(o => new PolicyNumberLineCodeDto(o.Code, o.Title, o.IsDefault)).ToList(),
+            suggestion.AgencyCode,
             suggestion.YearDisplay, suggestion.SerialLength, suggestion.SuggestedSerial,
             suggestion.LastSerial, suggestion.LastIssueDate, suggestion.ComposedPreview, suggestion.CanCompose));
     }

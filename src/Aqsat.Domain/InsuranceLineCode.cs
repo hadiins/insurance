@@ -12,5 +12,15 @@ public class InsuranceLineCode : AgencyOwnedEntity
 
     public string InsurerName { get; set; } = default!;
     public string Code { get; set; } = default!;
+
+    /// <summary>A line can hold several codes (e.g. آتش‌سوزی — ساختمان vs موجودی), so each code can
+    /// carry a short title the agency uses to tell them apart. Optional: a line with one code needs none.</summary>
+    public string? Title { get; set; }
+
+    /// <summary>The code the issuance form preselects for this line. At most one per
+    /// (agency, insurer, line) — enforced by a filtered unique index. When the default row is
+    /// removed the next active code takes over.</summary>
+    public bool IsDefault { get; set; }
+
     public bool IsActive { get; set; } = true;
 }

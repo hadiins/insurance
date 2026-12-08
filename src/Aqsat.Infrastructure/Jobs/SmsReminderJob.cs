@@ -6,6 +6,7 @@ using Aqsat.Infrastructure.Persistence;
 using Aqsat.Infrastructure.Portal;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Aqsat.Infrastructure.Jobs;
@@ -19,37 +20,78 @@ namespace Aqsat.Infrastructure.Jobs;
 /// instead of ~1300).
 /// </summary>
 public sealed class SmsReminderJob(
-    AppDbContext dbContext,
-    ISmsSender smsSender,
+    IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
-    InstallmentPaymentLinkService paymentLinkService,
     IConfiguration configuration,
     ILogger<SmsReminderJob> logger)
 {
     public async Task RunAsync(CancellationToken ct = default)
     {
-        var agencyIds = await dbContext.Organizations
-            .AsNoTracking()
-            .Where(o => o.Level == OrganizationLevel.Agency)
-            .Select(o => o.Id)
-            .ToListAsync(ct);
+        List<Guid> agencyIds;
+        using (var scope = scopeFactory.CreateScope())
+        {
+            var catalog = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            agencyIds = await catalog.Organizations
+                .AsNoTracking()
+                .Where(o => o.Level == OrganizationLevel.Agency)
+                .Select(o => o.Id)
+                .ToListAsync(ct);
+        }
 
         var today = IranClock.Today(timeProvider);
 
-        foreach (var agencyId in agencyIds)
-        {
-            // Scoped, restored after each agency: this loop reuses ONE DbContext whose pooled
-            // connection may be held open across iterations — the interceptor re-stamps the
-            // session context when the ambient agency changes, and the scope guarantees a
-            // later iteration (or whatever runs after RunAsync) never inherits a stale agency.
-            using var agencyScope = AgencyContext.BeginScope(agencyId);
+        // One scope (and one DbContext/connection) per agency, run in parallel. A single sequential
+        // loop over every agency is the wall-clock and memory failure mode at 60k tenants: one slow
+        // agency, one oversized result set, or one provider timeout held up every other agency.
+        // Failures are isolated per agency and the rest of the run continues.
+        var maxParallel = Math.Clamp(
+            configuration.GetValue("Sms:ReminderMaxParallelAgencies", 4), 1, 32);
 
+        await Parallel.ForEachAsync(
+            agencyIds,
+            new ParallelOptions { MaxDegreeOfParallelism = maxParallel, CancellationToken = ct },
+            async (agencyId, token) =>
+            {
+                try
+                {
+                    using var scope = scopeFactory.CreateScope();
+                    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                    var smsSender = scope.ServiceProvider.GetRequiredService<ISmsSender>();
+                    var paymentLinkService = scope.ServiceProvider.GetRequiredService<InstallmentPaymentLinkService>();
+
+                    // Scoped, restored for this agency: the interceptor re-stamps the session
+                    // context when the ambient agency changes, and disposal guarantees a later
+                    // iteration never inherits a stale agency.
+                    using var agencyScope = AgencyContext.BeginScope(agencyId);
+
+                    await RunForAgencyAsync(agencyId, today, dbContext, smsSender, paymentLinkService, token);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex,
+                        "Reminder run failed for agency {AgencyId}; remaining agencies continue.", agencyId);
+                }
+            });
+    }
+
+    private async Task RunForAgencyAsync(
+        Guid agencyId,
+        DateOnly today,
+        AppDbContext dbContext,
+        ISmsSender smsSender,
+        InstallmentPaymentLinkService paymentLinkService,
+        CancellationToken ct)
+    {
             var orgSettings = await dbContext.OrgSettings.AsNoTracking()
                 .FirstOrDefaultAsync(s => s.OrganizationId == agencyId, ct);
             var offsets = ParseOffsets(orgSettings?.ReminderDaysBefore ?? "7,3,0");
             if (offsets.Count == 0)
             {
-                continue;
+                return;
             }
 
             var customBody = await dbContext.SmsTemplates.AsNoTracking()
@@ -66,14 +108,23 @@ public sealed class SmsReminderJob(
 
             // DayNumber is not translatable for DateOnly on SQL Server, and the bound is more useful
             // as real dates anyway: a range on the column itself is sargable, so SQL Server can seek
-            // an index on DueDate instead of scanning every unsettled installment in the agency.
-            // The upper bound is "the last day an offset can still be ahead of us".
+            // the (AgencyId, Status, DueDate) index instead of scanning every unsettled installment
+            // the agency has ever had. The old query stopped only at the UPPER bound, so every
+            // overdue installment since day one was materialized on every nightly run.
             var latestRelevantDue = today.AddDays(maxOffset);
+
+            // Catch-up is for a host that was down or a failed send, not for resurrecting
+            // year-old arrears. Bounded by config so the per-agency result set stays proportional
+            // to a month of installments, not to the agency's whole history.
+            var catchUpDays = Math.Clamp(
+                configuration.GetValue("Sms:ReminderCatchUpDays", 30), 0, 120);
+            var earliestRelevantDue = today.AddDays(-catchUpDays);
 
             var candidates = await dbContext.Installments
                 .AsNoTracking()
                 .Where(i => i.Status != InstallmentStatus.Settled
                             && i.Policy.Status != PolicyStatus.Cancelled
+                            && i.DueDate >= earliestRelevantDue
                             && i.DueDate <= latestRelevantDue)
                 .Select(i => new
                 {
@@ -96,7 +147,10 @@ public sealed class SmsReminderJob(
             // Server's 2100-parameter limit for a large agency.
             // SentAt is a DateTimeOffset, so the recency floor is the START of that Iranian day in
             // UTC — inclusive, so a log written at 00:05 Tehran time is never excluded by rounding.
-            var lookbackDays = Math.Max(offsets.DefaultIfEmpty(0).Max(), 14) + 2;
+            // The lookback must cover every offset that can suppress a send for an installment
+            // inside the catch-up window, otherwise a reminder sent 20 days ago is invisible and the
+            // same catch-up SMS is paid for again.
+            var lookbackDays = Math.Max(Math.Max(offsets.DefaultIfEmpty(0).Max(), 14), catchUpDays) + 2;
             var oldestRelevantUtc = new DateTimeOffset(
                 today.AddDays(-lookbackDays).ToDateTime(TimeOnly.MinValue), IranClock.Offset);
             var existingInstallmentLogs = await dbContext.ReminderLogs.AsNoTracking()
@@ -244,6 +298,7 @@ public sealed class SmsReminderJob(
                     && p.Status == PolicyStatus.Active
                     && p.DownPaymentDueDate != null
                     && p.DownPayment > 0
+                    && p.DownPaymentDueDate >= earliestRelevantDue
                     && p.DownPaymentDueDate <= latestRelevantDue)
                 .Select(p => new
                 {
@@ -366,7 +421,6 @@ public sealed class SmsReminderJob(
             // No trailing batch save: every reminder above committed its own log inside the loop.
             // This final Clear just drops the read-only projections' tracker entries.
             dbContext.ChangeTracker.Clear();
-        }
     }
 
     private static HashSet<int> ParseOffsets(string reminderDaysBefore) =>

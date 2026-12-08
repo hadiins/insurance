@@ -18,4 +18,6 @@ public sealed class PaymentAllocationConfiguration : AqsatEntityConfiguration<Pa
         builder.HasIndex(a => new { a.AgencyId, a.PaymentId });
         builder.HasIndex(a => new { a.AgencyId, a.InstallmentId });
     }
+
+    protected override bool IncludeAgencyIdIndex => false;
 }

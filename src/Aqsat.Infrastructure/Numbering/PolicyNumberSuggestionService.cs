@@ -9,10 +9,15 @@ namespace Aqsat.Infrastructure.Numbering;
 /// <summary>docs/TASK-24-POLICY-NUMBER.md §2/§3 — everything the issuance form needs to render the
 /// locked line/agency/year segments plus a suggested serial, without the form ever generating the
 /// official number itself (that stays the insurer's).</summary>
+/// <summary>One selectable code for the chosen line; <paramref name="IsDefault"/> marks the code
+/// configured in «تنظیمات ← کدهای بیمه‌نامه» as the preselection.</summary>
+public sealed record PolicyNumberLineCodeOption(string Code, string? Title, bool IsDefault);
+
 public sealed record PolicyNumberSuggestion(
     string InsurerName,
     string Separator,
     string? LineCode,
+    IReadOnlyList<PolicyNumberLineCodeOption> LineCodes,
     string? AgencyCode,
     int Year,
     string YearDisplay,
@@ -41,12 +46,17 @@ public sealed class PolicyNumberSuggestionService(AppDbContext dbContext)
         var year = Persian.GetYear(issueDate.ToDateTime(TimeOnly.MinValue));
         var yearDisplay = format is { YearDigits: 3 } ? (year % 1000).ToString("D3") : year.ToString("D4");
 
-        var lineCode = format is null
-            ? null
+        // A line can hold several codes; the default one is the fallback (and what the form
+        // preselects), the rest stay pickable — e.g. آتش‌سوزی for a building vs for inventory.
+        List<PolicyNumberLineCodeOption> lineCodes = format is null
+            ? []
             : await dbContext.InsuranceLineCodes.AsNoTracking()
                 .Where(c => c.InsuranceLineId == insuranceLineId && c.IsActive && c.InsurerName == format.InsurerName)
-                .Select(c => c.Code)
-                .FirstOrDefaultAsync(ct);
+                .OrderByDescending(c => c.IsDefault)
+                .ThenBy(c => c.Code)
+                .Select(c => new PolicyNumberLineCodeOption(c.Code, c.Title, c.IsDefault))
+                .ToListAsync(ct);
+        var lineCode = lineCodes.FirstOrDefault()?.Code;
 
         var serialLength = format?.SerialLength ?? 6;
 
@@ -88,6 +98,7 @@ public sealed class PolicyNumberSuggestionService(AppDbContext dbContext)
             format?.InsurerName ?? PolicyNumberDefaultsSeeder.ParsianInsurer,
             format?.Separator ?? "/",
             lineCode,
+            lineCodes,
             organization.AgencyCode,
             year,
             yearDisplay,
@@ -123,15 +134,19 @@ public sealed class PolicyNumberSuggestionService(AppDbContext dbContext)
 
         if (parts.LineCode is not null)
         {
-            var codeOwner = await dbContext.InsuranceLineCodes.AsNoTracking()
+            // A line may own several codes, so the code is accepted when it belongs to any of them.
+            var ownerLineIds = await dbContext.InsuranceLineCodes.AsNoTracking()
                 .Where(c => c.Code == parts.LineCode && c.InsurerName == format.InsurerName && c.IsActive)
-                .Include(c => c.InsuranceLine)
-                .FirstOrDefaultAsync(ct);
-            if (codeOwner is not null && codeOwner.InsuranceLineId != insuranceLineId)
+                .Select(c => c.InsuranceLineId)
+                .Distinct()
+                .ToListAsync(ct);
+            if (ownerLineIds.Count > 0 && !ownerLineIds.Contains(insuranceLineId))
             {
+                var ownerName = await dbContext.InsuranceLines.AsNoTracking()
+                    .Where(l => l.Id == ownerLineIds[0]).Select(l => l.NameFa).FirstOrDefaultAsync(ct);
                 var selectedLineName = await dbContext.InsuranceLines.AsNoTracking()
                     .Where(l => l.Id == insuranceLineId).Select(l => l.NameFa).FirstOrDefaultAsync(ct);
-                warnings.Add($"کد {parts.LineCode} متعلق به {codeOwner.InsuranceLine.NameFa} است ولی رشتهٔ انتخابی {selectedLineName} است.");
+                warnings.Add($"کد {parts.LineCode} متعلق به {ownerName} است ولی رشتهٔ انتخابی {selectedLineName} است.");
             }
         }
 
