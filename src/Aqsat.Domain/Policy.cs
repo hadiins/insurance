@@ -148,12 +148,20 @@ public class Policy : AgencyOwnedEntity, IAuditableEntity
     /// locked line/agency/year parts — logged, per §2.</summary>
     public bool PnManualEntry { get; set; }
 
+    /// <summary>Set only by the policy-number correction path, for the one save that carries it;
+    /// it rides into the audit description so the reason survives without a column nobody reads.
+    /// Never persisted — the audit row is the record.</summary>
+    [NotMapped]
+    public string? CorrectionReason { get; set; }
+
     Guid IAuditableEntity.PolicyId => Id;
 
     string IAuditableEntity.DescribeChange(AuditAction action) => action switch
     {
         AuditAction.Created => $"ثبت بیمه‌نامهٔ {PolicyNumber}",
-        AuditAction.Updated => $"ویرایش بیمه‌نامهٔ {PolicyNumber}",
+        AuditAction.Updated => CorrectionReason is { Length: > 0 } reason
+            ? $"اصلاح شماره بیمه‌نامه {PolicyNumber} — دلیل: {reason}"
+            : $"ویرایش بیمه‌نامه {PolicyNumber}",
         _ => $"تغییر بیمه‌نامهٔ {PolicyNumber}",
     };
 }

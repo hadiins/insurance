@@ -1,7 +1,10 @@
 namespace Aqsat.Api.Contracts;
 
 public sealed record CustomerListItemDto(
-    Guid Id, string FullName, string? Mobile, int PolicyCount, bool CanDelete = false);
+    Guid Id, string FullName, string? Mobile, int PolicyCount, bool CanDelete = false,
+    /// <summary>The editable halves of <see cref="FullName"/>, so the list's name dialog prefills
+    /// the real parts instead of guessing a split.</summary>
+    string? FirstName = null, string? LastName = null);
 
 public sealed record CustomerFileDto(
     Guid CustomerId,
@@ -25,7 +28,11 @@ public sealed record CustomerFileDto(
     /// the payment-history screen builds a real ledger (قسط due on a date / پرداخت on a date) from
     /// this plus <c>Payments</c>. Before this the screen could only show when money came in, never
     /// when it was due, so an agent could not tell an early payment from a missed one.</summary>
-    IReadOnlyList<CustomerInstallmentDto>? Installments = null);
+    IReadOnlyList<CustomerInstallmentDto>? Installments = null,
+    /// <summary>The editable halves of <see cref="FullName"/> — the name dialog prefills from
+    /// these instead of guessing a split.</summary>
+    string? FirstName = null,
+    string? LastName = null);
 
 public sealed record CustomerPolicySummaryDto(
     Guid PolicyId, string PolicyNumber, string InsuranceLineNameFa, string Status, decimal TotalReceivable, decimal Balance);

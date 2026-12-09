@@ -166,6 +166,39 @@ public class CustomerCompletionEndpointTests
         Assert.Equal(!expectedComplete, byPostalFilter!.Any(r => r.Id == customerId));
     }
 
+    /// <summary>Owner request 2026-12-08: a customer's name is correctable after the fact. FullName
+    /// is the stored copy every list, statement and SMS reads, so it must be recomposed here — the
+    /// old completion path wrote only the parts and left it stale.</summary>
+    [Fact]
+    public async Task Renaming_recomposes_full_name_and_shows_up_in_the_file()
+    {
+        var (client, customerId) = await SeedIncompleteCustomerAsync();
+
+        var response = await client.PutAsJsonAsync($"/api/customers/{customerId}/name",
+            new UpdateCustomerNameRequest("علی", "رضایی"));
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<CustomerNameDto>();
+
+        Assert.Equal("علی رضایی", result!.FullName);
+
+        var file = await client.GetFromJsonAsync<CustomerFileDto>($"/api/customers/{customerId}/file");
+        Assert.NotNull(file);
+        Assert.Equal("علی رضایی", file!.FullName);
+        Assert.Equal("علی", file.FirstName);
+        Assert.Equal("رضایی", file.LastName);
+    }
+
+    [Fact]
+    public async Task Renaming_requires_both_name_parts()
+    {
+        var (client, customerId) = await SeedIncompleteCustomerAsync();
+
+        var response = await client.PutAsJsonAsync($"/api/customers/{customerId}/name",
+            new UpdateCustomerNameRequest("علی", ""));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     private async Task<(HttpClient Client, Guid CustomerId)> SeedIncompleteCustomerAsync(Action<Customer>? configure = null)
     {
         await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);

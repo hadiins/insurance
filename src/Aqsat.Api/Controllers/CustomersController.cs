@@ -342,11 +342,58 @@ public sealed class CustomersController(
             customer.LastName = request.LastName.Trim();
         }
 
+        // FullName is a stored copy, not a computed column: writing only the parts left every
+        // list, statement and SMS showing the old name. Recomposed only when a name was actually
+        // submitted, so merely filling in a mobile number never rewrites it.
+        if ((request.FirstName is not null || request.LastName is not null)
+            && customer.FirstName is not null && customer.LastName is not null)
+        {
+            customer.FullName = PersonName.Compose(customer.FirstName, customer.LastName);
+        }
+
         await dbContext.SaveChangesAsync(ct);
 
         return Ok(new CustomerIncompleteRowDto(
             customer.Id, customer.FullName, customer.FirstName, customer.LastName, customer.NationalId != null,
             customer.Mobile, customer.EmergencyMobile, customer.Address, customer.PostalCode, customer.IsProfileComplete));
+    }
+
+    /// <summary>
+    /// Corrects a customer's name after the fact (owner request). Same validators as profile
+    /// completion, and FullName is recomposed so the list, statement and SMS placeholders follow
+    /// along. Unlike Policy/Installment, Customer is not IAuditableEntity (it has no PolicyId), so
+    /// this update is not written to the audit table — same as the completion screen.
+    /// </summary>
+    [HttpPut("{id:guid}/name")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
+    public async Task<ActionResult<CustomerNameDto>> UpdateName(
+        Guid id, UpdateCustomerNameRequest request, CancellationToken ct)
+    {
+        var customer = await dbContext.Customers.FirstOrDefaultAsync(c => c.Id == id, ct);
+        if (customer is null)
+        {
+            return NotFound();
+        }
+
+        var firstName = request.FirstName?.Trim();
+        var lastName = request.LastName?.Trim();
+        if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName))
+        {
+            return ValidationProblem("نام و نام خانوادگی مشتری الزامی است.");
+        }
+
+        if (PersonNameValidator.IsDigitsOnly(firstName) || PersonNameValidator.IsDigitsOnly(lastName))
+        {
+            return ValidationProblem("نام و نام خانوادگی نمی‌تواند فقط عدد باشد.");
+        }
+
+        customer.FirstName = firstName;
+        customer.LastName = lastName;
+        customer.FullName = PersonName.Compose(firstName, lastName);
+
+        await dbContext.SaveChangesAsync(ct);
+
+        return Ok(new CustomerNameDto(customer.Id, customer.FullName, customer.FirstName, customer.LastName));
     }
 
     /// <summary>مشتریان پرریسک — every customer with at least one currently-overdue installment or
@@ -423,7 +470,7 @@ public sealed class CustomersController(
             .Take(100)
             .Select(c => new
             {
-                c.Id, c.FullName, c.Mobile,
+                c.Id, c.FullName, c.Mobile, c.FirstName, c.LastName,
                 PolicyCount = dbContext.Policies.Count(p => p.CustomerId == c.Id)
             })
             .ToListAsync(ct);
@@ -431,7 +478,8 @@ public sealed class CustomersController(
         var deletableIds = await FindCustomerIdsWithoutHistoryAsync(rows.Select(r => r.Id).ToArray(), ct);
         var customers = rows
             .Select(r => new CustomerListItemDto(
-                r.Id, r.FullName, r.Mobile, r.PolicyCount, deletableIds.Contains(r.Id)))
+                r.Id, r.FullName, r.Mobile, r.PolicyCount, deletableIds.Contains(r.Id),
+                r.FirstName, r.LastName))
             .ToList();
 
         return Ok(customers);
@@ -725,7 +773,8 @@ public sealed class CustomersController(
             policySummaries.Sum(p => p.Balance),
             policySummaries, paymentDtos, collateral, timeline,
             customer.Kind, customer.PassportNumber,
-            customer.GuarantorName, customer.GuarantorMobile, installments));
+            customer.GuarantorName, customer.GuarantorMobile, installments,
+            customer.FirstName, customer.LastName));
     }
 
     [HttpGet("{id:guid}/open-installments")]

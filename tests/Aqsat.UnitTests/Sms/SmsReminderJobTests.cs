@@ -245,6 +245,32 @@ public class SmsReminderJobTests
         Assert.Equal("قسط ۲: ۱,۵۰۰,۰۰۰ — https://x.example/pay/TOK", custom);
     }
 
+    /// <summary>Owner request 2026-12-08: {CustomerName}/{VehicleType} are shared by every reminder
+    /// template. Missing values become an empty string — a customer must never receive braces.</summary>
+    [Fact]
+    public void Customer_name_and_vehicle_placeholders_are_shared_and_never_left_as_braces()
+    {
+        var body = "{CustomerName}|{VehicleType}";
+        var dueDate = new DateOnly(2026, 3, 17);
+
+        var installment = InstallmentReminderTemplate.Render(
+            "74B321", 2, 1_000m, dueDate, body, null, "علی رضایی", "سواری");
+        Assert.Equal("علی رضایی|سواری", installment);
+
+        var blank = InstallmentReminderTemplate.Render("74B321", 2, 1_000m, dueDate, body);
+        Assert.Equal("|", blank);
+        Assert.DoesNotContain("{CustomerName}", blank);
+        Assert.DoesNotContain("{VehicleType}", blank);
+
+        var downPayment = DownPaymentReminderTemplate.Render(
+            "74B321", 1_000m, dueDate, body, null, "علی رضایی", "سواری");
+        Assert.Equal("علی رضایی|سواری", downPayment);
+
+        var renewal = RenewalReminderTemplate.Render(
+            ReminderRecipientType.Customer, "شخص ثالث", dueDate, body, "علی رضایی", "سواری");
+        Assert.Equal("علی رضایی|سواری", renewal);
+    }
+
     private static DateTimeOffset AtMidnightUtc(DateOnly date) =>
         new(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 

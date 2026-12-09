@@ -10,7 +10,8 @@ import { Table, Td, Th, Tr } from "../../components/Table";
 import { StatusBadge } from "../../components/StatusBadge";
 import { CreditReportCard, type CreditReportDto } from "../../components/CreditReportCard";
 import { CustomerRiskPanel } from "../risk/CustomerRiskPanel";
-import { CreditCardIcon, FileTextIcon, LinkIcon, LockIcon, ReceiptIcon } from "@phosphor-icons/react";
+import { CustomerNameDialog, type CustomerNameDto } from "./CustomerNameDialog";
+import { CreditCardIcon, FileTextIcon, LinkIcon, LockIcon, PencilSimpleIcon, ReceiptIcon } from "@phosphor-icons/react";
 
 interface CustomerFilePayload {
   customerId: string;
@@ -101,6 +102,8 @@ interface CustomerFileDto {
   passportNumber: string | null;
   guarantorName: string | null;
   guarantorMobile: string | null;
+  firstName: string | null;
+  lastName: string | null;
 }
 
 const timeLabel = toJalaliDateTimeDisplay;
@@ -109,10 +112,19 @@ export function CustomerFilePage() {
   const tabKey = useTabKey();
   const tab = useTabsStore((s) => s.tabs.find((t) => t.key === tabKey));
   const openTab = useTabsStore((s) => s.openTab);
+  const setTitle = useTabsStore((s) => s.setTitle);
   const payload = tab?.payload as CustomerFilePayload | undefined;
 
   const [file, setFile] = useState<CustomerFileDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [nameDialogOpen, setNameDialogOpen] = useState(false);
+
+  function applyName(dto: CustomerNameDto) {
+    setFile((prev) =>
+      prev ? { ...prev, fullName: dto.fullName, firstName: dto.firstName, lastName: dto.lastName } : prev,
+    );
+    if (tabKey) setTitle(tabKey, dto.fullName);
+  }
 
   async function exportStatement(customerId: string) {
     const headers = new Headers();
@@ -296,8 +308,16 @@ export function CustomerFilePage() {
 
       {file && (
         <>
-          <h2 className="mb-1 text-xl font-extrabold tracking-tight text-(--ice)">
+          <h2 className="mb-1 flex items-center gap-1.5 text-xl font-extrabold tracking-tight text-(--ice)">
             پروندهٔ <em className="font-extralight not-italic text-(--ice-2)">{file.fullName}</em>
+            <button
+              type="button"
+              onClick={() => setNameDialogOpen(true)}
+              title="ویرایش نام مشتری"
+              className="grid h-6 w-6 place-items-center rounded-(--r) text-(--ice-3) transition-colors hover:bg-(--hov) hover:text-(--ice)"
+            >
+              <PencilSimpleIcon size={13} weight="bold" />
+            </button>
           </h2>
           <div className="mb-4.5 flex flex-wrap items-center gap-2 text-[12.5px] text-(--ice-3)">
             <button
@@ -708,6 +728,16 @@ export function CustomerFilePage() {
               )}
             </div>
           )}
+
+          <CustomerNameDialog
+            open={nameDialogOpen}
+            customerId={file.customerId}
+            fullName={file.fullName}
+            firstName={file.firstName}
+            lastName={file.lastName}
+            onOpenChange={setNameDialogOpen}
+            onSaved={applyName}
+          />
         </>
       )}
     </div>

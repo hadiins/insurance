@@ -22,9 +22,10 @@ public sealed class SmsTemplatesController(AppDbContext dbContext, ICurrentUserC
 {
     private static readonly (string Key, string Label, string Placeholders, string Default)[] Catalog =
     [
-        ("installment-reminder-v1", "یادآوری قسط (مشتری)", "{PolicyNumber} {SeqNo} {Balance} {DueDate}", InstallmentReminderTemplate.DefaultBody),
-        ("renewal-reminder-customer-v1", "یادآوری تمدید (مشتری)", "{LineName} {ExpiryDate}", RenewalReminderTemplate.CustomerDefaultBody),
-        ("renewal-reminder-marketer-v1", "یادآوری تمدید (بازاریاب)", "{LineName} {ExpiryDate}", RenewalReminderTemplate.MarketerDefaultBody),
+        ("installment-reminder-v1", "یادآوری قسط (مشتری)", "{PolicyNumber} {SeqNo} {Balance} {DueDate} {CustomerName} {VehicleType}", InstallmentReminderTemplate.DefaultBody),
+        ("down-payment-reminder-v1", "یادآوری بیعانه", "{PolicyNumber} {Amount} {DueDate} {CustomerName} {VehicleType}", DownPaymentReminderTemplate.DefaultBody),
+        ("renewal-reminder-customer-v1", "یادآوری تمدید (مشتری)", "{LineName} {ExpiryDate} {CustomerName} {VehicleType}", RenewalReminderTemplate.CustomerDefaultBody),
+        ("renewal-reminder-marketer-v1", "یادآوری تمدید (بازاریاب)", "{LineName} {ExpiryDate} {CustomerName} {VehicleType}", RenewalReminderTemplate.MarketerDefaultBody),
     ];
 
     [HttpGet]

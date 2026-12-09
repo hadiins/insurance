@@ -7,7 +7,8 @@ import { api, ApiError } from "../../lib/api";
 import { fa } from "../../lib/persian";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
-import { TrashSimpleIcon, UsersIcon } from "@phosphor-icons/react";
+import { CustomerNameDialog, type CustomerNameDto } from "./CustomerNameDialog";
+import { PencilSimpleIcon, TrashSimpleIcon, UsersIcon } from "@phosphor-icons/react";
 
 interface CustomerListItemDto {
   id: string;
@@ -15,6 +16,8 @@ interface CustomerListItemDto {
   mobile: string | null;
   policyCount: number;
   canDelete: boolean;
+  firstName: string | null;
+  lastName: string | null;
 }
 
 export function CustomersListPage() {
@@ -24,6 +27,33 @@ export function CustomersListPage() {
   const [error, setError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<CustomerListItemDto | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [nameTarget, setNameTarget] = useState<{
+    id: string;
+    fullName: string;
+    firstName: string | null;
+    lastName: string | null;
+  } | null>(null);
+
+  /** The list already carries the editable halves, so the dialog opens without another request. */
+  function openNameDialog(customer: CustomerListItemDto) {
+    setNameTarget({
+      id: customer.id,
+      fullName: customer.fullName,
+      firstName: customer.firstName,
+      lastName: customer.lastName,
+    });
+  }
+
+  function applyName(dto: CustomerNameDto) {
+    setCustomers((prev) =>
+      prev ? prev.map((c) => (c.id === dto.customerId ? { ...c, fullName: dto.fullName } : c)) : prev,
+    );
+    setNameTarget((prev) =>
+      prev && prev.id === dto.customerId
+        ? { ...prev, fullName: dto.fullName, firstName: dto.firstName, lastName: dto.lastName }
+        : prev,
+    );
+  }
 
   const reload = () => {
     const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
@@ -123,21 +153,34 @@ export function CustomersListPage() {
                     <Td className="py-2.75 text-(--ice-3)">{c.mobile ? fa(c.mobile) : "—"}</Td>
                     <Td className="py-2.75">{fa(c.policyCount)}</Td>
                     <Td className="py-2.75">
-                      {c.canDelete ? (
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          title="حذف فیزیکی؛ فقط برای مشتری کاملاً بدون سابقه"
+                          title="ویرایش نام مشتری"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setPendingDelete(c);
+                            openNameDialog(c);
                           }}
-                          className="inline-flex items-center gap-1 rounded-(--r) px-2 py-1 text-[11.5px] font-semibold text-(--ember) hover:bg-(--ember)/10"
+                          className="inline-flex items-center gap-1 rounded-(--r) px-2 py-1 text-[11.5px] font-semibold text-(--ice-2) hover:bg-(--hov)"
                         >
-                          <TrashSimpleIcon size={14} /> حذف
+                          <PencilSimpleIcon size={14} /> نام
                         </button>
-                      ) : (
-                        <span className="text-[11px] text-(--ice-3)">—</span>
-                      )}
+                        {c.canDelete ? (
+                          <button
+                            type="button"
+                            title="حذف فیزیکی؛ فقط برای مشتری کاملاً بدون سابقه"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPendingDelete(c);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-(--r) px-2 py-1 text-[11.5px] font-semibold text-(--ember) hover:bg-(--ember)/10"
+                          >
+                            <TrashSimpleIcon size={14} /> حذف
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-(--ice-3)">—</span>
+                        )}
+                      </div>
                     </Td>
                   </Tr>
                 ))}
@@ -145,6 +188,18 @@ export function CustomersListPage() {
             </Table>
           )}
         </>
+      )}
+
+      {nameTarget && (
+        <CustomerNameDialog
+          open
+          customerId={nameTarget.id}
+          fullName={nameTarget.fullName}
+          firstName={nameTarget.firstName}
+          lastName={nameTarget.lastName}
+          onOpenChange={(open) => !open && setNameTarget(null)}
+          onSaved={applyName}
+        />
       )}
 
       <Dialog.Root open={pendingDelete !== null} onOpenChange={(open) => !open && !deleting && setPendingDelete(null)}>

@@ -135,6 +135,12 @@ public sealed class SmsReminderJob(
                     PolicyNumber = i.Policy.PolicyNumber,
                     CustomerId = i.Policy.CustomerId,
                     Mobile = i.Policy.Customer.Mobile,
+                    CustomerFirstName = i.Policy.Customer.FirstName,
+                    CustomerLastName = i.Policy.Customer.LastName,
+                    CustomerFullName = i.Policy.Customer.FullName,
+                    VehicleType = i.Policy.Vehicle != null ? i.Policy.Vehicle.VehicleType : null,
+                    VehicleMake = i.Policy.Vehicle != null ? i.Policy.Vehicle.Make : null,
+                    VehicleModel = i.Policy.Vehicle != null ? i.Policy.Vehicle.Model : null,
                 })
                 .ToListAsync(ct);
 
@@ -224,7 +230,10 @@ public sealed class SmsReminderJob(
 
                 var text = InstallmentReminderTemplate.Render(
                     installment.PolicyNumber, installment.SeqNo, installment.Balance,
-                    installment.DueDate, customBody, paymentLink);
+                    installment.DueDate, customBody, paymentLink,
+                    PersonName.Display(installment.CustomerFirstName, installment.CustomerLastName, installment.CustomerFullName),
+                    SmsTemplatePlaceholders.VehicleTypeOrModel(
+                        installment.VehicleType, installment.VehicleMake, installment.VehicleModel));
                 var sent = await smsSender.SendAsync(mobile, text, agencyId, ct);
 
                 var existingFailed = failedInstallmentOffsets.Contains((installment.Id, offset.Value))
@@ -308,6 +317,12 @@ public sealed class SmsReminderJob(
                     Amount = p.DownPayment,
                     DueDate = p.DownPaymentDueDate!.Value,
                     Mobile = p.Customer.Mobile,
+                    CustomerFirstName = p.Customer.FirstName,
+                    CustomerLastName = p.Customer.LastName,
+                    CustomerFullName = p.Customer.FullName,
+                    VehicleType = p.Vehicle != null ? p.Vehicle.VehicleType : null,
+                    VehicleMake = p.Vehicle != null ? p.Vehicle.Make : null,
+                    VehicleModel = p.Vehicle != null ? p.Vehicle.Model : null,
                 })
                 .ToListAsync(ct);
 
@@ -374,7 +389,9 @@ public sealed class SmsReminderJob(
                 }
 
                 var text = DownPaymentReminderTemplate.Render(
-                    dp.PolicyNumber, dp.Amount, dp.DueDate, dpCustomBody, paymentLink);
+                    dp.PolicyNumber, dp.Amount, dp.DueDate, dpCustomBody, paymentLink,
+                    PersonName.Display(dp.CustomerFirstName, dp.CustomerLastName, dp.CustomerFullName),
+                    SmsTemplatePlaceholders.VehicleTypeOrModel(dp.VehicleType, dp.VehicleMake, dp.VehicleModel));
                 var sent = await smsSender.SendAsync(mobile, text, agencyId, ct);
 
                 var existingFailedDp = dpFailedOffsets.Contains((dp.Id, offset.Value))
@@ -446,15 +463,18 @@ public static class InstallmentReminderTemplate
 
     public static string Render(
         string policyNumber, int seqNo, decimal balance, DateOnly dueDate,
-        string? customBody = null, string? paymentLink = null)
+        string? customBody = null, string? paymentLink = null,
+        string? customerName = null, string? vehicleType = null)
     {
-        var body = (customBody ?? DefaultBody)
+        var rendered = (customBody ?? DefaultBody)
             .Replace("{PolicyNumber}", PersianText.ToPersianDigits(policyNumber))
             .Replace("{SeqNo}", PersianText.ToPersianDigits(seqNo.ToString()))
             .Replace("{Balance}", PersianText.ToPersianDigits(balance.ToString("N0")))
             // Jalali + Persian digits, NOT the old invariant "yyyy-MM-dd": the customer was being
             // texted a Gregorian date with Latin digits, which no other surface of this product shows.
             .Replace("{DueDate}", PersianText.JalaliDate(dueDate));
+
+        var body = SmsTemplatePlaceholders.Apply(rendered, customerName, vehicleType);
 
         if (paymentLink is null)
         {
@@ -483,12 +503,15 @@ public static class DownPaymentReminderTemplate
 
     public static string Render(
         string policyNumber, decimal amount, DateOnly dueDate,
-        string? customBody = null, string? paymentLink = null)
+        string? customBody = null, string? paymentLink = null,
+        string? customerName = null, string? vehicleType = null)
     {
-        var body = (customBody ?? DefaultBody)
+        var rendered = (customBody ?? DefaultBody)
             .Replace("{PolicyNumber}", PersianText.ToPersianDigits(policyNumber))
             .Replace("{Amount}", PersianText.ToPersianDigits(amount.ToString("N0")))
             .Replace("{DueDate}", PersianText.JalaliDate(dueDate));
+
+        var body = SmsTemplatePlaceholders.Apply(rendered, customerName, vehicleType);
 
         if (paymentLink is null)
         {

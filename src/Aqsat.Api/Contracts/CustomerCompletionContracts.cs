@@ -23,6 +23,16 @@ public sealed record CompleteCustomerProfileRequest(
     string? Mobile, string? EmergencyMobile, string? Address, string? PostalCode,
     string? PassportNumber = null, DateOnly? PassportExpiry = null);
 
+/// <summary>PUT /api/customers/{id}/name — the name correction path (owner request). Both parts are
+/// required: FullName is recomposed from them so every list, statement and SMS follows along.
+/// Caps mirror the columns (nvarchar(60)/nvarchar(80)).</summary>
+public sealed record UpdateCustomerNameRequest(
+    [System.ComponentModel.DataAnnotations.MaxLength(60)] string FirstName,
+    [System.ComponentModel.DataAnnotations.MaxLength(80)] string LastName);
+
+/// <summary>The small result the name dialog needs — no reason to refetch the whole file.</summary>
+public sealed record CustomerNameDto(Guid CustomerId, string FullName, string? FirstName, string? LastName);
+
 /// <summary>One profile row for the issuance wizard's step-1 lookup (GET /api/customers/lookup).
 /// The national ID travels in FULL: CLAUDE.md rule 12 was rewritten by owner decision 2026-08-28 —
 /// it is plaintext at rest and shown unmasked everywhere, because it is the wizard's entry key, not

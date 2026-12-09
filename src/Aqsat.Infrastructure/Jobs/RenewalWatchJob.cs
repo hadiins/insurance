@@ -56,6 +56,8 @@ public sealed class RenewalWatchJob(AppDbContext dbContext, ISmsSender smsSender
             .Include(w => w.Customer)
             .Include(w => w.Marketer)
             .Include(w => w.InsuranceLine)
+            .Include(w => w.Policy)
+                .ThenInclude(p => p!.Vehicle)
             .ToListAsync(ct);
 
         foreach (var watch in candidates)
@@ -104,7 +106,13 @@ public sealed class RenewalWatchJob(AppDbContext dbContext, ISmsSender smsSender
             return;
         }
 
-        var text = RenewalReminderTemplate.Render(recipientType, watch.InsuranceLine?.NameFa, watch.CurrentExpiryDate, customBody);
+        var customerName = watch.Customer is { } customer
+            ? PersonName.Display(customer.FirstName, customer.LastName, customer.FullName)
+            : watch.ProspectName;
+        var vehicle = watch.Policy?.Vehicle;
+        var text = RenewalReminderTemplate.Render(
+            recipientType, watch.InsuranceLine?.NameFa, watch.CurrentExpiryDate, customBody,
+            customerName, SmsTemplatePlaceholders.VehicleTypeOrModel(vehicle?.VehicleType, vehicle?.Make, vehicle?.Model));
         var sent = await smsSender.SendAsync(mobile, text, agencyId, ct);
 
         dbContext.ReminderLogs.Add(new ReminderLog
@@ -164,13 +172,17 @@ public static class RenewalReminderTemplate
     public const string CustomerDefaultBody = "بیمه‌گذار گرامی، بیمهٔ {LineName} شما تا تاریخ {ExpiryDate} سررسید تمدید دارد.";
     public const string MarketerDefaultBody = "بازاریاب گرامی، بیمهٔ {LineName} یکی از مشتریان معرفی‌شدهٔ شما تا تاریخ {ExpiryDate} سررسید تمدید دارد.";
 
-    public static string Render(ReminderRecipientType recipientType, string? lineNameFa, DateOnly expiryDate, string? customBody = null)
+    public static string Render(
+        ReminderRecipientType recipientType, string? lineNameFa, DateOnly expiryDate,
+        string? customBody = null, string? customerName = null, string? vehicleType = null)
     {
         var body = customBody ?? (recipientType == ReminderRecipientType.Marketer ? MarketerDefaultBody : CustomerDefaultBody);
-        return body
+        var rendered = body
             .Replace("{LineName}", lineNameFa)
             // Jalali + Persian digits, matching InstallmentReminderTemplate and every other
             // customer-facing surface — a Gregorian date on a Persian-locale phone is meaningless.
             .Replace("{ExpiryDate}", PersianText.JalaliDate(expiryDate));
+
+        return SmsTemplatePlaceholders.Apply(rendered, customerName, vehicleType);
     }
 }

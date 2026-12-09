@@ -125,6 +125,7 @@ export function PolicyFilePage() {
   const [tabSection, setTabSection] = useState<"installments" | "endorsements" | "commissions" | "timeline">("installments");
   const [editNumberOpen, setEditNumberOpen] = useState(false);
   const [numberInput, setNumberInput] = useState("");
+  const [numberReason, setNumberReason] = useState("");
   const [savingNumber, setSavingNumber] = useState(false);
   const [numberError, setNumberError] = useState<string | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -193,16 +194,22 @@ export function PolicyFilePage() {
   function openEditNumber() {
     if (!file) return;
     setNumberInput(file.policyNumber);
+    setNumberReason("");
     setNumberError(null);
     setEditNumberOpen(true);
   }
 
   async function saveNumber() {
     if (!payload?.policyId) return;
+    const reason = numberReason.trim();
+    if (!reason) {
+      setNumberError("دلیل اصلاح شماره را وارد کنید.");
+      return;
+    }
     setSavingNumber(true);
     setNumberError(null);
     try {
-      await api.put(`/policies/${payload.policyId}/number`, { policyNumber: numberInput.trim() });
+      await api.put(`/policies/${payload.policyId}/number`, { policyNumber: numberInput.trim(), reason });
       setEditNumberOpen(false);
       load();
     } catch (err) {
@@ -271,11 +278,11 @@ export function PolicyFilePage() {
           <div className="mb-4.5 flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-xl font-extrabold tracking-tight text-(--ice)">
               پروندهٔ <em className="font-extralight not-italic text-(--ice-2)">{fa(file.policyNumber)}</em>
-              {file.status !== "Active" && (
+              {file.status !== "Cancelled" && (
                 <button
                   type="button"
                   onClick={openEditNumber}
-                  title="ویرایش شمارهٔ بیمه‌نامه — تا پیش از نهایی‌شدن پرونده"
+                  title="ویرایش شمارهٔ بیمه‌نامه"
                   className="grid h-6 w-6 place-items-center rounded-(--r) text-(--ice-3) transition-colors hover:bg-(--hov) hover:text-(--ice)"
                 >
                   <PencilSimpleIcon size={13} weight="bold" />
@@ -556,7 +563,8 @@ export function PolicyFilePage() {
             <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
               <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ویرایش شمارهٔ بیمه‌نامه</Dialog.Title>
               <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
-                شمارهٔ جدید را وارد کنید. ویرایش فقط تا پیش از نهایی‌شدن پرونده ممکن است و شمارهٔ تکراری پذیرفته نمی‌شود.
+                شمارهٔ جدید و دلیل اصلاح را وارد کنید. اسناد صادرشده با شمارهٔ قبلی می‌مانند؛ تغییر با دلیل در
+                تاریخچهٔ پرونده ثبت می‌شود و شمارهٔ تکراری پذیرفته نمی‌شود.
               </Dialog.Description>
               <input
                 value={numberInput}
@@ -564,13 +572,21 @@ export function PolicyFilePage() {
                 placeholder="شمارهٔ بیمه‌نامه"
                 className="mt-3.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
               />
+              <textarea
+                value={numberReason}
+                onChange={(e) => setNumberReason(e.target.value)}
+                rows={2}
+                maxLength={200}
+                placeholder="دلیل اصلاح (الزامی) — مثلاً: اشتباه تایپی در صدور"
+                className="mt-2.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+              />
               <ErrorBanner message={numberError} className="mt-3 text-[12px]" />
               <div className="mt-5 flex justify-end gap-2">
                 <button type="button" onClick={() => setEditNumberOpen(false)} disabled={savingNumber} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
                 <button
                   type="button"
                   onClick={() => void saveNumber()}
-                  disabled={savingNumber || !numberInput.trim()}
+                  disabled={savingNumber || !numberInput.trim() || !numberReason.trim()}
                   className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {savingNumber ? "در حال ذخیره…" : "ذخیره"}

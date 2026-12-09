@@ -37,7 +37,9 @@ public sealed partial class PoliciesController(
     /// against any specific installment).</summary>
     public const string DownPaymentMethod = WellKnownPaymentMethods.DownPayment;
 
-    public sealed record UpdatePolicyNumberRequest(string PolicyNumber);
+    /// <summary>Reason is mandatory on a correction (owner decision): the number is already printed
+    /// on documents the customer holds, so "why it changed" must be answerable later.</summary>
+    public sealed record UpdatePolicyNumberRequest(string PolicyNumber, string? Reason = null);
 
     /// <summary>docs/POLICY-NUMBER.md §2/§3 — backs the issuance form's locked
     /// line/agency/year display and its serial suggestion.</summary>
@@ -633,11 +635,16 @@ public sealed partial class PoliciesController(
     }
 
     /// <summary>
-    /// Edits the policy number. Allowed only while the policy has not been finalized
-    /// (status != Active). Once Active, the policy is locked — installments and documents
-    /// have been issued with that number and it must not change.
-    /// The same-number check is case-insensitive and scoped to the caller's agency (RLS), so
-    /// a duplicate across agencies is not detected (they can't see each other's policies).
+    /// <summary>
+    /// Corrects the policy number. It used to be allowed only while status != Active, which made it
+    /// unreachable: issuance is exactly the moment a policy becomes Active. A correction after
+    /// documents were printed is allowed (owner request) but never silent: the reason is mandatory
+    /// and rides into the audit row, and the derived Pn* search/report columns are re-parsed so they
+    /// stop describing the old number. PolicyNumber itself is stored verbatim
+    /// (docs/TASK-24-POLICY-NUMBER.md §4.4 — it is never separator-normalized).
+    /// The duplicate check ignores the soft-delete filter: IX_Policies_AgencyId_PolicyNumber is not
+    /// filtered, so a deleted policy keeps its number and would otherwise surface as a raw 500 — the
+    /// same production incident the issuance path guards against (2026-10-12).
     /// </summary>
     [HttpPut("{id:guid}/number")]
     [Authorize(Policy = Permissions.PolicyWrite)]
@@ -649,31 +656,60 @@ public sealed partial class PoliciesController(
             return NotFound();
         }
 
-        if (policy.Status == PolicyStatus.Active)
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrWhiteSpace(reason))
         {
-            return ValidationProblem("شمارهٔ بیمه‌نامه پس از نهایی‌شدن قابل ویرایش نیست.");
+            return ValidationProblem("ثبت دلیل اصلاح شماره بیمه‌نامه الزامی است.");
+        }
+
+        // The audit description column is nvarchar(400) and the reason shares it with the number;
+        // cap it here instead of letting a pasted paragraph fail the save.
+        if (reason.Length > 200)
+        {
+            reason = reason[..200];
         }
 
         var trimmed = request.PolicyNumber.Trim();
         if (string.IsNullOrWhiteSpace(trimmed))
         {
-            return ValidationProblem("شمارهٔ بیمه‌نامه نمی‌تواند خالی باشد.");
+            return ValidationProblem("شماره بیمه‌نامه نمی‌تواند خالی باشد.");
+        }
+
+        var duplicate = await dbContext.Policies.AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(p => p.AgencyId == policy.AgencyId && p.Id != id && p.PolicyNumber == trimmed)
+            .Select(p => new { p.Id, p.IsDeleted })
+            .FirstOrDefaultAsync(ct);
+        if (duplicate is not null)
+        {
+            return ValidationProblem(DuplicateNumberMessage(duplicate.Id, duplicate.IsDeleted));
         }
 
         if (policy.PolicyNumber.Equals(trimmed, StringComparison.OrdinalIgnoreCase))
         {
-            return NoContent(); // no-op, already correct
+            return NoContent(); // no-op, already correct — nothing to re-parse or audit
         }
 
-        var duplicate = await dbContext.Policies.AsNoTracking()
-            .AnyAsync(p => p.PolicyNumber == trimmed && !p.IsDeleted, ct);
-        if (duplicate)
-        {
-            return ValidationProblem(DuplicateNumberMessage(Guid.Empty, false));
-        }
+        await PolicyNumberDefaultsSeeder.EnsureAgencyDefaultsAsync(dbContext, policy.AgencyId, ct);
+        var format = await dbContext.PolicyNumberFormats.AsNoTracking().FirstOrDefaultAsync(f => f.IsActive, ct);
+        var parts = format is not null
+            ? PolicyNumberParser.Parse(trimmed, format)
+            : new PolicyNumberParts(trimmed, null, null, null, null, false, "فرمت شماره بیمه‌نامه برای این سازمان تعریف نشده است.");
 
         policy.PolicyNumber = trimmed;
+        policy.PnLineCode = parts.LineCode;
+        policy.PnAgencyCode = parts.AgencyCode;
+        policy.PnYear = parts.Year;
+        policy.PnSerial = parts.Serial;
+        policy.PnIsParsed = parts.IsParsed;
+        policy.PnParseNote = parts.Note;
+
+        // Only for the audit description of THIS save; NotMapped, so never persisted.
+        policy.CorrectionReason = reason;
+
         await dbContext.SaveChangesAsync(ct);
+        policy.CorrectionReason = null;
+
         return NoContent();
     }
 

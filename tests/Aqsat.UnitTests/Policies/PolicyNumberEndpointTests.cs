@@ -245,6 +245,66 @@ public class PolicyNumberEndpointTests
         Assert.Equal("000247", suggestion.LastSerial);
     }
 
+    /// <summary>Owner request 2026-12-08: correcting a number after issuance (an Active policy) is
+    /// allowed, but only with a reason; the Pn* search/report columns must follow the new number and
+    /// the audit row must carry the reason.</summary>
+    [Fact]
+    public async Task Number_correction_is_allowed_on_an_active_policy_with_a_reason()
+    {
+        var (client, salisLineId, _) = await SeedAsync();
+        var serial = Random.Shared.Next(100_000, 999_999);
+        var number = $"1110/576210/405/{serial:000000}";
+
+        var create = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
+            number, salisLineId, null, "مشتری اصلاح شماره", null, null,
+            Vehicle: new VehicleInput("۳۳ج۳۳۳", null, null, null, null, null), Property: null,
+            new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 1), new DateOnly(2027, 4, 1),
+            9_000_000m, 500_000m, null, null, false));
+        create.EnsureSuccessStatusCode();
+        var created = await create.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
+
+        await using (var verify = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
+            var policy = await verify.Policies.SingleAsync(p => p.Id == created!.PolicyId);
+            policy.Status = Aqsat.Domain.Enums.PolicyStatus.Active;
+            await verify.SaveChangesAsync();
+        }
+
+        var correctedSerial = serial + 1;
+        var corrected = $"1110/576210/405/{correctedSerial:000000}";
+
+        // A silent correction of a number already printed on documents is exactly what this guard
+        // exists to prevent.
+        var noReason = await client.PutAsJsonAsync(
+            $"/api/policies/{created!.PolicyId}/number", new { policyNumber = corrected });
+        Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
+
+        var response = await client.PutAsJsonAsync(
+            $"/api/policies/{created.PolicyId}/number",
+            new { policyNumber = corrected, reason = "اشتباه تایپی در صدور" });
+        response.EnsureSuccessStatusCode();
+
+        await using (var verify = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            AgencyContext.Current = (await client.GetFromJsonAsync<MeResponse>("/api/auth/me"))!.ActiveOrganizationId;
+            var policy = await verify.Policies.SingleAsync(p => p.Id == created.PolicyId);
+
+            Assert.Equal(corrected, policy.PolicyNumber);
+            Assert.Equal("1110", policy.PnLineCode);
+            Assert.Equal("576210", policy.PnAgencyCode);
+            Assert.Equal(1405, policy.PnYear);
+            Assert.Equal($"{correctedSerial:000000}", policy.PnSerial);
+            Assert.True(policy.PnIsParsed);
+
+            var audit = await verify.AuditEntries
+                .Where(a => a.EntityId == created.PolicyId)
+                .OrderByDescending(a => a.Id)
+                .FirstAsync();
+            Assert.Contains("اشتباه تایپی در صدور", audit.Description);
+        }
+    }
+
     private async Task<(HttpClient Client, Guid SalisLineId, Guid AtashLineId)> SeedAsync()
     {
         await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
