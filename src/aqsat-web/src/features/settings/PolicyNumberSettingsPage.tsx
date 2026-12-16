@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, errorMessage } from "../../lib/api";
 import { StatusBadge } from "../../components/StatusBadge";
 import { EmptyState } from "../../components/EmptyState";
 import { HashIcon, PlusIcon, CheckCircleIcon } from "@phosphor-icons/react";
@@ -76,7 +76,7 @@ export function PolicyNumberSettingsPage() {
   }
 
   useEffect(() => {
-    api.get<InsuranceLineDto[]>("/insurance-lines").then(setLines).catch(() => {});
+    api.get<InsuranceLineDto[]>("/insurance-lines").then(setLines).catch((err) => setError(errorMessage(err, "بارگذاری رشته‌های بیمه ناموفق بود.")));
     reload();
   }, []);
 

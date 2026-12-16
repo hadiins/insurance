@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, errorMessage } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { INPUT_CLASS } from "../../components/form";
@@ -72,13 +72,13 @@ export function SmsReminderPage() {
   const [includePaymentLink, setIncludePaymentLink] = useState(false);
 
   useEffect(() => {
-    api.get<InsuranceLineDto[]>("/insurance-lines").then(setLines).catch(() => {});
-    api.get<MarketerDto[]>("/marketers").then(setMarketers).catch(() => {});
+    api.get<InsuranceLineDto[]>("/insurance-lines").then(setLines).catch((err) => setError(errorMessage(err, "بارگذاری رشته‌های بیمه ناموفق بود.")));
+    api.get<MarketerDto[]>("/marketers").then(setMarketers).catch((err) => setError(errorMessage(err, "بارگذاری فهرست بازاریاب‌ها ناموفق بود.")));
     reloadLog();
   }, []);
 
   function reloadLog() {
-    api.get<ReminderLogDto[]>("/sms/log?take=50").then(setLog).catch(() => {});
+    api.get<ReminderLogDto[]>("/sms/log?take=50").then(setLog).catch((err) => setError(errorMessage(err, "بارگذاری سابقهٔ ارسال پیامک ناموفق بود.")));
   }
 
   function buildRequest() {

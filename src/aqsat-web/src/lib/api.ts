@@ -63,6 +63,11 @@ export class ApiError extends Error {
 
 /** Fires when a 401 clears the session — App.tsx listens to fall back to the login screen
  * without a hard page reload (which would lose in-memory tab state elsewhere). */
+/** The server's Persian message for an ApiError, otherwise the caller's fallback. */
+export function errorMessage(err: unknown, fallback: string): string {
+  return err instanceof ApiError ? err.message : fallback;
+}
+
 export const AUTH_CLEARED_EVENT = "aqsat:auth-cleared";
 
 /** B12 — marks "the workspace currently on disk was left by an expired session"; read by

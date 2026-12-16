@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, errorMessage } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { toJalaliDateTimeDisplay } from "../../lib/jalali";
 import { useTabsStore } from "../../app/store/tabsStore";
@@ -237,7 +237,7 @@ export function AgenciesManagementPage() {
       setManagerMobile("");
       setManagerPassword("");
       loadList();
-      api.get<AgencyPlatformSummaryDto>("/platform/agencies/summary").then(setSummary).catch(() => {});
+      api.get<AgencyPlatformSummaryDto>("/platform/agencies/summary").then(setSummary).catch((err) => setError(errorMessage(err, "بارگذاری خلاصهٔ نمایندگی‌ها ناموفق بود.")));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "ساخت نمایندگی ناموفق بود.");
     } finally {

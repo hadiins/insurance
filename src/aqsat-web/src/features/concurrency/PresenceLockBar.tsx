@@ -83,7 +83,7 @@ export function PresenceLockBar({ entityType, entityId }: { entityType: string; 
       .catch(() => setConnected(false));
 
     const heartbeat = setInterval(() => {
-      connection.invoke("Heartbeat", agencyId, entityType, entityId).catch(() => {});
+      connection.invoke("Heartbeat", agencyId, entityType, entityId).catch(() => setConnected(false));
     }, HEARTBEAT_MS);
 
     refreshLockStatus();

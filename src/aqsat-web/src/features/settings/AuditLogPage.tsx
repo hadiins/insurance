@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLiveReload } from "../shell/useLiveReload";
-import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
+import { api, ApiError, getActiveOrgId, getToken, errorMessage } from "../../lib/api";
 import { fa } from "../../lib/persian";
 import { toJalaliDateTimeDisplay } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
@@ -67,7 +67,7 @@ export function AuditLogPage() {
   };
 
   useEffect(() => {
-    api.get<Facets>("/settings/audit-log/facets").then(setFacets).catch(() => {});
+    api.get<Facets>("/settings/audit-log/facets").then(setFacets).catch((err) => setError(errorMessage(err, "بارگذاری فیلترهای لاگ فعالیت ناموفق بود.")));
   }, []);
 
   useEffect(() => {

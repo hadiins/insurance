@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, errorMessage } from "../../lib/api";
 import { fa, money, toLatinDigits } from "../../lib/persian";
 import { toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { MoneyInput } from "../../components/MoneyInput";
@@ -86,11 +86,11 @@ export function SchedulePolicyPage() {
         const active = list.find((b) => b.isActive);
         if (active) setReceiveCashBoxId(active.id);
       })
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری فهرست صندوق‌ها ناموفق بود.")));
     api
       .get<BankAccountDto[]>("/settings/cash-and-bank/bank-accounts")
       .then(setBankAccounts)
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری فهرست حساب‌های بانکی ناموفق بود.")));
   }, []);
 
   function reload() {
@@ -125,7 +125,7 @@ export function SchedulePolicyPage() {
       api
         .get<number>(`/policies/${selected.policyId}/suggest-down-payment?installmentCount=${count}`)
         .then((suggested) => setDownPayment(String(suggested)))
-        .catch(() => {});
+        .catch((err) => setError(errorMessage(err, "پیشنهاد پیش‌پرداخت دریافت نشد؛ مبلغ را دستی وارد کنید.")));
     }, 300);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps

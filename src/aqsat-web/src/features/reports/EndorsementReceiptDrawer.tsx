@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, createRequestId } from "../../lib/api";
+import { api, ApiError, createRequestId, errorMessage } from "../../lib/api";
 import { money } from "../../lib/persian";
 import { todayIsoLocal } from "../../lib/jalali";
 import { MoneyInput } from "../../components/MoneyInput";
@@ -108,11 +108,11 @@ export function EndorsementReceiptDrawer({
         const active = list.filter((b) => b.isActive);
         if (active.length === 1) setCashBoxId(active[0].id);
       })
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری فهرست صندوق‌ها ناموفق بود.")));
     api
       .get<BankAccountDto[]>("/settings/cash-and-bank/bank-accounts")
       .then(setBankAccounts)
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری فهرست حساب‌های بانکی ناموفق بود.")));
   }, [target]);
 
   function pickEndorsement(id: string) {

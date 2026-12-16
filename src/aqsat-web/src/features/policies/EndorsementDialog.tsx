@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, errorMessage } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { todayIsoLocal, toJalaliDisplay } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
@@ -171,11 +171,11 @@ export function EndorsementDialog({
         const active = list.filter((b) => b.isActive);
         if (active.length === 1) setRefundCashBoxId(active[0].id);
       })
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری فهرست صندوق‌ها ناموفق بود.")));
     api
       .get<BankAccountDto[]>("/settings/cash-and-bank/bank-accounts")
       .then(setBankAccounts)
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری فهرست حساب‌های بانکی ناموفق بود.")));
   }, [isCancel]);
 
   function invalidate() {

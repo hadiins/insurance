@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, errorMessage } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
@@ -77,8 +77,8 @@ export function RecordReceiptPage() {
   const [bankAccounts, setBankAccounts] = useState<BankAccountDto[]>([]);
 
   useEffect(() => {
-    api.get<CashBoxDto[]>("/settings/cash-and-bank/cash-boxes").then(setCashBoxes).catch(() => {});
-    api.get<BankAccountDto[]>("/settings/cash-and-bank/bank-accounts").then(setBankAccounts).catch(() => {});
+    api.get<CashBoxDto[]>("/settings/cash-and-bank/cash-boxes").then(setCashBoxes).catch((err) => setError(errorMessage(err, "بارگذاری فهرست صندوق‌ها ناموفق بود.")));
+    api.get<BankAccountDto[]>("/settings/cash-and-bank/bank-accounts").then(setBankAccounts).catch((err) => setError(errorMessage(err, "بارگذاری فهرست حساب‌های بانکی ناموفق بود.")));
   }, []);
 
   async function runSearch() {

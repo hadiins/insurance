@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTabsStore } from "../../app/store/tabsStore";
 import { useTabKey } from "../shell/TabContext";
 import { useDraftState } from "../shell/useDraftState";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, errorMessage } from "../../lib/api";
 import {
   classifyIdentityDoc,
   fa,
@@ -569,7 +569,7 @@ export function NewPolicyPage() {
       api
         .get<number>(`/policies/schedule-suggest-down-payment?installmentCount=${count}&totalReceivable=${formTotalReceivable}`)
         .then((s) => setDownPayment(String(s)))
-        .catch(() => {});
+        .catch((err) => setError(errorMessage(err, "پیشنهاد پیش‌پرداخت دریافت نشد؛ مبلغ را دستی وارد کنید.")));
     }, 300);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps

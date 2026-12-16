@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError, createRequestId } from "../../lib/api";
+import { api, ApiError, createRequestId, errorMessage } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { todayIsoLocal } from "../../lib/jalali";
 import { MoneyInput } from "../../components/MoneyInput";
@@ -176,15 +176,15 @@ function PaymentForm({
         const active = list.find((b) => b.isActive);
         if (active) setCashBoxId(active.id);
       })
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری فهرست صندوق‌ها ناموفق بود.")));
     api
       .get<BankAccountDto[]>("/settings/cash-and-bank/bank-accounts")
       .then(setBankAccounts)
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری فهرست حساب‌های بانکی ناموفق بود.")));
     api
       .get<BankDto[]>("/settings/cash-and-bank/banks")
       .then(setBanks)
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری فهرست بانک‌ها ناموفق بود.")));
   }, []);
 
   const methodLabel: Record<MethodType, string> = {

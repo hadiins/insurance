@@ -1,6 +1,6 @@
 import { todayIsoLocal, isoLocalDaysAgo } from "../../lib/jalali";
 import { useState } from "react";
-import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
+import { api, ApiError, getActiveOrgId, getToken, errorMessage } from "../../lib/api";
 import { money } from "../../lib/persian";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { MetricCard } from "../../components/MetricCard";
@@ -70,7 +70,10 @@ export function PnlPage() {
         api.get<PnlResultDto>(`/reports/pnl?${buildQuery(basis === "Accrual" ? "Cash" : "Accrual")}`),
         api
           .get<PnlResultDto>(`/reports/pnl?${buildQuery(basis, prevFrom, prevTo)}`)
-          .catch(() => null),
+          .catch((err) => {
+            setError(errorMessage(err, "مقایسه با دورهٔ قبل بارگذاری نشد."));
+            return null;
+          }),
       ]);
       setResult(primary);
       setCompareBasis(other);

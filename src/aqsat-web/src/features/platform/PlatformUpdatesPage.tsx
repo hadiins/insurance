@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as signalR from "@microsoft/signalr";
-import { api, ApiError, getToken } from "../../lib/api";
+import { api, ApiError, getToken, errorMessage } from "../../lib/api";
 import { fa } from "../../lib/persian";
 import { toJalaliDateTimeDisplay } from "../../lib/jalali";
 import { EmptyState } from "../../components/EmptyState";
@@ -83,13 +83,13 @@ export function PlatformUpdatesPage() {
   const connectionRef = useRef<signalR.HubConnection | null>(null);
 
   function reload() {
-    api.get<PlatformStatusDto>("/platform/updates/status").then(setStatus).catch(() => {});
-    api.get<UpdatePackageDto[]>("/platform/updates/packages").then(setPackages).catch(() => {});
-    api.get<UpdateRunDto[]>("/platform/updates/history").then(setHistory).catch(() => {});
+    api.get<PlatformStatusDto>("/platform/updates/status").then(setStatus).catch((err) => setError(errorMessage(err, "بارگذاری وضعیت سامانه ناموفق بود.")));
+    api.get<UpdatePackageDto[]>("/platform/updates/packages").then(setPackages).catch((err) => setError(errorMessage(err, "بارگذاری بسته‌های به‌روزرسانی ناموفق بود.")));
+    api.get<UpdateRunDto[]>("/platform/updates/history").then(setHistory).catch((err) => setError(errorMessage(err, "بارگذاری سابقهٔ به‌روزرسانی‌ها ناموفق بود.")));
     api
       .get<UpdateRunDto | null>("/platform/updates/current")
       .then((run) => setActiveRun(run))
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری به‌روزرسانی در حال اجرا ناموفق بود.")));
   }
 
   useEffect(reload, []);
@@ -110,9 +110,9 @@ export function PlatformUpdatesPage() {
     });
     connection.on("MaintenanceModeChanged", () => reload());
 
-    connection.start().catch(() => {});
+    connection.start().catch((err) => setError(errorMessage(err, "اتصال زنده به پیشرفت به‌روزرسانی برقرار نشد؛ برای دیدن وضعیت، صفحه را بازخوانی کنید.")));
     return () => {
-      connection.stop().catch(() => {});
+      connection.stop().catch((err) => console.warn("PlatformUpdatesPage: hub stop failed", err));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -191,7 +191,7 @@ export function PlatformUpdatesPage() {
     ]
       .filter(Boolean)
       .join("\n");
-    navigator.clipboard.writeText(report).catch(() => {});
+    navigator.clipboard.writeText(report).catch((err) => setError(errorMessage(err, "کپی گزارش در حافظه ناموفق بود.")));
   }
 
   const displayedRun = activeRun;

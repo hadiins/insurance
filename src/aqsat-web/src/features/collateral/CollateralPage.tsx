@@ -3,7 +3,7 @@ import { useTabsStore } from "../../app/store/tabsStore";
 import { useTabKey } from "../shell/TabContext";
 import { useDraftState } from "../shell/useDraftState";
 import { useLiveReload } from "../shell/useLiveReload";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, errorMessage } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { toJalaliDisplay } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
@@ -113,7 +113,7 @@ export function CollateralPage() {
     api
       .get<BankDto[]>("/settings/cash-and-bank/banks")
       .then(setBanks)
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری فهرست بانک‌ها ناموفق بود.")));
   }, []);
 
   async function register() {

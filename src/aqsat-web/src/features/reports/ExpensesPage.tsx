@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useDraftState } from "../shell/useDraftState";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, errorMessage } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { toJalaliDisplay, todayIsoLocal, isoLocalDaysAgo } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
@@ -92,7 +92,7 @@ export function ExpensesPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.get<ExpenseCategoryDto[]>("/settings/expense-categories").then(setCategories).catch(() => {});
+    api.get<ExpenseCategoryDto[]>("/settings/expense-categories").then(setCategories).catch((err) => setError(errorMessage(err, "بارگذاری دسته‌بندی هزینه‌ها ناموفق بود.")));
     api
       .get<CashBoxDto[]>("/settings/cash-and-bank/cash-boxes")
       .then((list) => {
@@ -100,8 +100,8 @@ export function ExpensesPage() {
         const active = list.find((b) => b.isActive);
         if (active) setForm({ ...form, cashBoxId: active.id });
       })
-      .catch(() => {});
-    api.get<BankAccountDto[]>("/settings/cash-and-bank/bank-accounts").then(setBankAccounts).catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری فهرست صندوق‌ها ناموفق بود.")));
+    api.get<BankAccountDto[]>("/settings/cash-and-bank/bank-accounts").then(setBankAccounts).catch((err) => setError(errorMessage(err, "بارگذاری فهرست حساب‌های بانکی ناموفق بود.")));
     loadReport();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

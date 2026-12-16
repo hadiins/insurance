@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, errorMessage } from "../../lib/api";
 import { fa } from "../../lib/persian";
 import { isoToJalaliText, jalaliTextToIso, toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { EmptyState } from "../../components/EmptyState";
@@ -43,7 +43,7 @@ export function AgencyCommissionRateSettingsPage() {
   }
 
   useEffect(() => {
-    api.get<InsuranceLineDto[]>("/insurance-lines").then(setLines).catch(() => {});
+    api.get<InsuranceLineDto[]>("/insurance-lines").then(setLines).catch((err) => setError(errorMessage(err, "بارگذاری رشته‌های بیمه ناموفق بود.")));
     reload();
   }, []);
 

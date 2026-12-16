@@ -24,9 +24,9 @@ export function MaintenanceBanner() {
       if (!payload.active) setSecondsRemaining(null);
     });
 
-    connection.start().catch(() => {});
+    connection.start().catch((err) => console.warn("MaintenanceBanner: hub start failed", err));
     return () => {
-      connection.stop().catch(() => {});
+      connection.stop().catch((err) => console.warn("MaintenanceBanner: hub stop failed", err));
     };
   }, []);
 

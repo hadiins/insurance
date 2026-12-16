@@ -3,7 +3,7 @@ import { useTabsStore } from "../../app/store/tabsStore";
 import { useTabKey } from "../shell/TabContext";
 import { useDraftState } from "../shell/useDraftState";
 import { useLiveReload } from "../shell/useLiveReload";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, errorMessage } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
@@ -146,7 +146,7 @@ export function InstallmentsWorklistPage() {
     api
       .get<InstallmentCountsDto>("/installments/counts")
       .then(setCounts)
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری شمار اقساط ناموفق بود.")));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
 
@@ -557,7 +557,7 @@ function BulkReceiptDialog({
         const active = list.filter((c) => c.isActive);
         if (active.length === 1) setCashBoxId(active[0].id);
       })
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری فهرست صندوق‌ها ناموفق بود.")));
     api
       .get<BulkBankAccountDto[]>("/settings/cash-and-bank/bank-accounts")
       .then((list) => {
@@ -565,7 +565,7 @@ function BulkReceiptDialog({
         const active = list.filter((b) => b.isActive);
         if (active.length === 1) setBankAccountId(active[0].id);
       })
-      .catch(() => {});
+      .catch((err) => setError(errorMessage(err, "بارگذاری فهرست حساب‌های بانکی ناموفق بود.")));
   }, []);
 
   const total = rows.reduce((sum, r) => sum + r.balance, 0);
