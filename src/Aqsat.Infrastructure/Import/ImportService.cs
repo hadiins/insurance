@@ -331,6 +331,11 @@ public sealed class ImportService(AppDbContext dbContext, IWorkbookReader workbo
         CancellationToken ct)
     {
         var customer = await dbContext.Customers.FirstOrDefaultAsync(c => c.ExternalCode == row.CustomerExternalCode, ct);
+        if (customer is null && row.CustomerNationalId is not null)
+        {
+            customer = await dbContext.Customers.FirstOrDefaultAsync(c => c.NationalId == row.CustomerNationalId, ct);
+        }
+
         if (customer is null)
         {
             customer = new Customer

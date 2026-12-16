@@ -280,6 +280,11 @@ public sealed class CustomersController(
                     : "کد ملی نامعتبر است.");
             }
 
+            if (await dbContext.Customers.AnyAsync(c => c.Id != id && c.NationalId == normalizedNationalId, ct))
+            {
+                return ValidationProblem("مشتری دیگری با همین کد ملی ثبت شده است.");
+            }
+
             customer.NationalId = normalizedNationalId;
             customer.NationalIdHash = fieldEncryptor.Hash(normalizedNationalId);
         }
@@ -290,6 +295,11 @@ public sealed class CustomersController(
             if (!NationalIdValidator.IsPassport(normalizedPassport))
             {
                 return ValidationProblem("شمارهٔ پاسپورت نامعتبر است.");
+            }
+
+            if (await dbContext.Customers.AnyAsync(c => c.Id != id && c.PassportNumber == normalizedPassport, ct))
+            {
+                return ValidationProblem("مشتری دیگری با همین شمارهٔ پاسپورت ثبت شده است.");
             }
 
             customer.PassportNumber = normalizedPassport;
@@ -351,7 +361,14 @@ public sealed class CustomersController(
             customer.FullName = PersonName.Compose(customer.FirstName, customer.LastName);
         }
 
-        await dbContext.SaveChangesAsync(ct);
+        try
+        {
+            await dbContext.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (SqlExceptionHelper.IsDuplicateKey(ex))
+        {
+            return ValidationProblem("مشتری دیگری با همین کد ملی یا شمارهٔ پاسپورت ثبت شده است.");
+        }
 
         return Ok(new CustomerIncompleteRowDto(
             customer.Id, customer.FullName, customer.FirstName, customer.LastName, customer.NationalId != null,

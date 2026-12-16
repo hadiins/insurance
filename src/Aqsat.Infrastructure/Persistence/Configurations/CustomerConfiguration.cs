@@ -60,9 +60,14 @@ public sealed class CustomerConfiguration : AqsatEntityConfiguration<Customer>
         builder.HasIndex(c => new { c.AgencyId, c.NationalIdHash });
         // Passport dedupe/lookup leads with AgencyId like every other index (rule 3).
         builder.HasIndex(c => new { c.AgencyId, c.PassportNumberHash });
-        // The issuance wizard's step-1 lookup (GET /api/customers/lookup?nationalId=...) is an
-        // equality search on the plaintext national ID (rule 3: AgencyId leads every index).
-        builder.HasIndex(c => new { c.AgencyId, c.NationalId });
+        // Wizard lookup key and the real dedupe guard: two simultaneous registrations of one ID
+        // cannot both pass a read-then-insert check, so the database refuses the second.
+        builder.HasIndex(c => new { c.AgencyId, c.NationalId })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0 AND [NationalId] IS NOT NULL");
+        builder.HasIndex(c => new { c.AgencyId, c.PassportNumber })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0 AND [PassportNumber] IS NOT NULL");
         // SQL Server rejects a filtered index whose filter predicate references a computed column
         // (error 10609), even a persisted one — the filter can only reference IsDeleted. The index
         // itself still covers IsProfileComplete for the "who's incomplete" query.

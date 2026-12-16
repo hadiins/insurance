@@ -7,7 +7,7 @@ namespace Aqsat.Infrastructure.Persistence;
 /// Distinguishes SQL Server unique-constraint / unique-index collisions (2601, 2627) from real
 /// errors (FK violations, RLS rejections, NOT NULL errors) regardless of SQL Server's UI language.
 /// </summary>
-internal static class SqlExceptionHelper
+public static class SqlExceptionHelper
 {
     public static bool IsDuplicateKey(DbUpdateException ex)
     {

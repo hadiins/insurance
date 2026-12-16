@@ -1,12 +1,13 @@
+using Aqsat.Domain.Common;
+
 namespace Aqsat.Domain;
 
 /// <summary>
 /// Concurrency layer 3 (docs/CONCURRENCY.md) — exclusive write lock. Only one active lock per
 /// record (enforced by a filtered unique index, not application logic alone).
 /// </summary>
-public class RecordLock
+public class RecordLock : Entity
 {
-    public Guid Id { get; set; }
     public Guid AgencyId { get; set; }
 
     public string EntityType { get; set; } = default!;
@@ -22,4 +23,6 @@ public class RecordLock
     public Guid? ForceReleasedByUserId { get; set; }
     public DateTimeOffset? ForceReleasedAt { get; set; }
     public string? ForceReleaseReason { get; set; }
+
+    public byte[] RowVersion { get; set; } = default!;
 }

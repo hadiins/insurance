@@ -106,6 +106,24 @@ public class CreateCustomerEndpointTests
     }
 
     [Fact]
+    public async Task Two_simultaneous_registrations_of_one_national_id_create_one_customer()
+    {
+        var (client, fixture) = await LoginAsync();
+        var nationalId = UniqueNationalId();
+
+        var responses = await Task.WhenAll(
+            client.PostAsJsonAsync("/api/customers", ValidRequest(nationalId)),
+            client.PostAsJsonAsync("/api/customers", ValidRequest(nationalId)));
+
+        Assert.Single(responses, r => r.IsSuccessStatusCode);
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.BadRequest);
+
+        await using var verify = TestDbContextFactory.Create(TestCollections.Api2);
+        AgencyContext.Current = fixture.AgencyAId;
+        Assert.Equal(1, await verify.Customers.CountAsync(c => c.NationalId == nationalId));
+    }
+
+    [Fact]
     public async Task Invalid_input_is_refused()
     {
         var (client, _) = await LoginAsync();

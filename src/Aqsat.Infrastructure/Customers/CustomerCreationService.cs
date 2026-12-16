@@ -178,7 +178,17 @@ public sealed class CustomerCreationService(AppDbContext dbContext, IFieldEncryp
         }
 
         dbContext.Customers.Add(customer);
-        await dbContext.SaveChangesAsync(ct);
+        try
+        {
+            await dbContext.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (SqlExceptionHelper.IsDuplicateKey(ex))
+        {
+            dbContext.Entry(customer).State = EntityState.Detached;
+            throw new CustomerCreationException(
+                "مشتری با این کد ملی یا شمارهٔ پاسپورت قبلاً ثبت شده است — از جستجوی کد ملی در همان فرم استفاده کنید.");
+        }
+
         return customer;
     }
 

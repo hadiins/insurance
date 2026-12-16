@@ -1396,9 +1396,15 @@ namespace Aqsat.Infrastructure.Migrations
                     b.HasIndex("AgencyId", "IsProfileComplete")
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.HasIndex("AgencyId", "NationalId");
+                    b.HasIndex("AgencyId", "NationalId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0 AND [NationalId] IS NOT NULL");
 
                     b.HasIndex("AgencyId", "NationalIdHash");
+
+                    b.HasIndex("AgencyId", "PassportNumber")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0 AND [PassportNumber] IS NOT NULL");
 
                     b.HasIndex("AgencyId", "PassportNumberHash");
 
@@ -4338,13 +4344,20 @@ namespace Aqsat.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWSEQUENTIALID()");
 
                     b.Property<DateTimeOffset>("AcquiredAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<Guid>("AgencyId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("BizId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("BizId"));
 
                     b.Property<Guid>("EntityId")
                         .HasColumnType("uniqueidentifier");
@@ -4378,7 +4391,20 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<Guid>("LockedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.HasKey("Id");
+
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id"), false);
+
+                    b.HasIndex("BizId")
+                        .IsUnique();
+
+                    SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("BizId"));
 
                     b.HasIndex("AgencyId", "EntityType", "EntityId")
                         .IsUnique()

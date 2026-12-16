@@ -20,7 +20,6 @@ public sealed class RecordLockService(AppDbContext dbContext) : ILockService
         Guid agencyId, string entityType, Guid entityId, Guid userId, string displayName, TimeSpan duration, CancellationToken ct = default)
     {
         var minutes = (int)Math.Ceiling(duration.TotalMinutes);
-        var newId = Guid.NewGuid();
 
         const string sql = """
             MERGE dbo.RecordLocks WITH (HOLDLOCK) AS t
@@ -37,8 +36,8 @@ public sealed class RecordLockService(AppDbContext dbContext) : ILockService
                     ExpiresAt = DATEADD(MINUTE, @Minutes, SYSDATETIMEOFFSET()),
                     LastRenewedAt = SYSDATETIMEOFFSET()
             WHEN NOT MATCHED THEN
-                INSERT (Id, AgencyId, EntityType, EntityId, LockedByUserId, LockedByDisplayName, AcquiredAt, ExpiresAt, LastRenewedAt)
-                VALUES (@NewId, @AgencyId, @EntityType, @EntityId, @UserId, @DisplayName, SYSDATETIMEOFFSET(),
+                INSERT (AgencyId, EntityType, EntityId, LockedByUserId, LockedByDisplayName, AcquiredAt, ExpiresAt, LastRenewedAt)
+                VALUES (@AgencyId, @EntityType, @EntityId, @UserId, @DisplayName, SYSDATETIMEOFFSET(),
                         DATEADD(MINUTE, @Minutes, SYSDATETIMEOFFSET()), SYSDATETIMEOFFSET())
             OUTPUT inserted.Id, inserted.LockedByUserId, inserted.LockedByDisplayName, inserted.AcquiredAt, inserted.ExpiresAt;
             """;
@@ -56,7 +55,6 @@ public sealed class RecordLockService(AppDbContext dbContext) : ILockService
             AddParameter(command, "@UserId", userId);
             AddParameter(command, "@DisplayName", displayName);
             AddParameter(command, "@Minutes", minutes);
-            AddParameter(command, "@NewId", newId);
             AddParameter(command, "@AgencyId", agencyId);
 
             await using var reader = await command.ExecuteReaderAsync(ct);
@@ -119,22 +117,27 @@ public sealed class RecordLockService(AppDbContext dbContext) : ILockService
     public async Task<ForceReleaseResult?> ForceReleaseAsync(Guid lockId, Guid forcedByUserId, string reason, CancellationToken ct = default)
     {
         var recordLock = await dbContext.RecordLocks
+            .AsNoTracking()
             .FirstOrDefaultAsync(l => l.Id == lockId && l.ForceReleasedAt == null && l.ExpiresAt > DateTimeOffset.UtcNow, ct);
         if (recordLock is null)
         {
             return null;
         }
 
-        var previousHolderUserId = recordLock.LockedByUserId;
-        var previousHolderDisplayName = recordLock.LockedByDisplayName;
-
-        recordLock.ForceReleasedByUserId = forcedByUserId;
-        recordLock.ForceReleasedAt = DateTimeOffset.UtcNow;
-        recordLock.ForceReleaseReason = reason;
-        await dbContext.SaveChangesAsync(ct);
+        var releasedAt = DateTimeOffset.UtcNow;
+        var affected = await dbContext.RecordLocks
+            .Where(l => l.Id == lockId && l.ForceReleasedAt == null && l.LockedByUserId == recordLock.LockedByUserId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(l => l.ForceReleasedByUserId, (Guid?)forcedByUserId)
+                .SetProperty(l => l.ForceReleasedAt, (DateTimeOffset?)releasedAt)
+                .SetProperty(l => l.ForceReleaseReason, reason), ct);
+        if (affected == 0)
+        {
+            return null;
+        }
 
         return new ForceReleaseResult(
-            recordLock.Id, recordLock.AgencyId, recordLock.EntityType, recordLock.EntityId, previousHolderUserId, previousHolderDisplayName);
+            recordLock.Id, recordLock.AgencyId, recordLock.EntityType, recordLock.EntityId, recordLock.LockedByUserId, recordLock.LockedByDisplayName);
     }
 
     private static void AddParameter(SqlCommand command, string name, object value) =>

@@ -4,11 +4,12 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Aqsat.Infrastructure.Persistence.Configurations;
 
-public sealed class RecordLockConfiguration : IEntityTypeConfiguration<RecordLock>
+public sealed class RecordLockConfiguration : AqsatEntityConfiguration<RecordLock>
 {
-    public void Configure(EntityTypeBuilder<RecordLock> builder)
+    public override void Configure(EntityTypeBuilder<RecordLock> builder)
     {
-        builder.HasKey(l => l.Id);
+        base.Configure(builder);
+        builder.Property(l => l.RowVersion).IsRowVersion();
 
         builder.Property(l => l.EntityType).HasMaxLength(60).IsRequired();
         builder.Property(l => l.LockedByDisplayName).HasMaxLength(120).IsRequired();
