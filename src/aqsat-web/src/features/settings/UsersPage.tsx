@@ -5,6 +5,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { INPUT_INLINE_SM } from "../../components/form";
 import { UsersIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface OrgUserDto {
   membershipId: string;
@@ -81,32 +82,28 @@ export function UsersPage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">کاربرانی که به این نمایندگی دسترسی دارند</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">افزودن کاربر</div>
-        <div className="mb-3 grid grid-cols-4 gap-3">
+        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <input
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            placeholder="نام کامل"
+            placeholder="نام کامل *"
             className={INPUT_INLINE_SM}
           />
           <input
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
-            placeholder="شمارهٔ همراه"
+            placeholder="شمارهٔ همراه *"
             className={INPUT_INLINE_SM}
           />
           <input
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             type="password"
-            placeholder="رمز عبور"
+            placeholder="رمز عبور *"
             className={INPUT_INLINE_SM}
           />
           <select
@@ -114,6 +111,7 @@ export function UsersPage() {
             onChange={(e) => setRoleId(e.target.value)}
             className={INPUT_INLINE_SM}
           >
+            <option value="">نقش *</option>
             {roles?.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}

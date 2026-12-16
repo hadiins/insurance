@@ -33,7 +33,7 @@ export function SidebarGroup({
         type="button"
         onClick={onToggle}
         aria-expanded={isOpen}
-        className={`flex w-full items-center gap-2.5 rounded-(--r) px-2.5 py-2.5 text-right text-[12.5px] font-semibold transition-colors ${
+        className={`flex w-full items-center gap-2.5 rounded-(--r) px-2.5 py-3 text-right text-[12.5px] font-semibold transition-colors ${
           collapsed ? "justify-center" : ""
         } ${isOpen ? "text-(--ice)" : "text-(--ice-2)"} hover:bg-(--hov) hover:text-(--ice)`}
       >

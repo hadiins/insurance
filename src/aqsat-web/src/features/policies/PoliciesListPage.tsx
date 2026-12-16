@@ -14,6 +14,7 @@ import { SavedViewsBar } from "../../components/SavedViewsBar";
 import { useSavedViews } from "../../lib/savedViews";
 import { toJalaliDateTimeDisplay, toJalaliDisplay } from "../../lib/jalali";
 import { EyeIcon, FileTextIcon, ArrowSquareOutIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface PolicyListFilterPayload {
   status?: string;
@@ -52,6 +53,8 @@ interface PolicyQuickFileDto {
   insuranceLineNameFa: string;
   status: string;
   netPremium: number;
+  levies: number;
+  vatAmount: number;
   serviceFee: number;
   totalReceivable: number;
   downPayment: number;
@@ -251,11 +254,7 @@ export function PoliciesListPage() {
         onRemove={removeView}
       />
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {!error && items === null && <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>}
 
@@ -373,11 +372,7 @@ export function PoliciesListPage() {
           ) : undefined
         }
       >
-        {quickError && (
-          <div className="rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-            {quickError}
-          </div>
-        )}
+        <ErrorBanner message={quickError} className="text-[12.5px]" />
         {!quickError && !quickFile && (
           <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری جزئیات…</div>
         )}
@@ -389,6 +384,8 @@ export function PoliciesListPage() {
               </h3>
               <div className="rounded-(--r) border border-(--edge) bg-(--slate) px-3 py-1.5">
                 <AmountRow label="حق بیمه خالص" value={quickFile.netPremium} />
+                <AmountRow label="عوارض قانونی" value={quickFile.levies} />
+                <AmountRow label="مالیات بر ارزش افزوده" value={quickFile.vatAmount} />
                 <AmountRow label="کارمزد خدمات" value={quickFile.serviceFee} />
                 <AmountRow
                   label={

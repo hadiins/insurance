@@ -2,10 +2,17 @@ import { CheckCircleIcon } from "@phosphor-icons/react";
 import { fa } from "../../lib/persian";
 import { toJalaliDisplay } from "../../lib/jalali";
 
+export interface PolicyNumberLineCodeDto {
+  code: string;
+  title: string | null;
+  isDefault: boolean;
+}
+
 export interface PolicyNumberSuggestionDto {
   insurerName: string;
   separator: string;
   lineCode: string | null;
+  lineCodes: PolicyNumberLineCodeDto[];
   agencyCode: string | null;
   yearDisplay: string;
   serialLength: number;
@@ -20,6 +27,9 @@ interface Props {
   disabled: boolean;
   loading: boolean;
   suggestion: PolicyNumberSuggestionDto | null;
+  /** The code actually being composed: the line's default unless the agency picked another one. */
+  lineCode: string | null;
+  onLineCodeChange: (code: string) => void;
   serialInput: string;
   onSerialChange: (v: string) => void;
   composedNumber: string | null;
@@ -36,6 +46,8 @@ export function PolicyNumberField({
   disabled,
   loading,
   suggestion,
+  lineCode,
+  onLineCodeChange,
   serialInput,
   onSerialChange,
   composedNumber,
@@ -46,7 +58,10 @@ export function PolicyNumberField({
 }: Props) {
   return (
     <div className="col-span-2">
-      <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">شمارهٔ بیمه‌نامه</label>
+      <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">
+        شمارهٔ بیمه‌نامه
+        <span className="text-(--ember)"> *</span>
+      </label>
 
       {manualEntry ? (
         <div>
@@ -71,8 +86,28 @@ export function PolicyNumberField({
             <div className="text-[12.5px] text-(--ice-3)">ابتدا نوع بیمه‌نامه و تاریخ صدور را انتخاب کنید.</div>
           ) : (
             <>
+              {suggestion && suggestion.lineCodes.length > 1 && (
+                <div className="mb-2">
+                  <label className="mb-1 block text-[11px] tracking-wider text-(--ice-3)">
+                    کد رشته (نوع پوشش)
+                  </label>
+                  <select
+                    value={lineCode ?? ""}
+                    onChange={(e) => onLineCodeChange(e.target.value)}
+                    className="w-full rounded-(--r-sharp) border border-(--edge-2) bg-(--pane) px-2 py-1.5 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)"
+                  >
+                    {suggestion.lineCodes.map((o) => (
+                      <option key={o.code} value={o.code}>
+                        {o.code}
+                        {o.title ? ` — ${o.title}` : ""}
+                        {o.isDefault ? " (پیش‌فرض)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="flex items-center gap-1.5 text-[13.5px] tabular-nums" dir="ltr">
-                <LockedSegment value={suggestion?.lineCode ?? "----"} title="رشته" missing={!suggestion?.lineCode} />
+                <LockedSegment value={lineCode ?? "----"} title="رشته" missing={!lineCode} />
                 <span className="text-(--ice-3)">{suggestion?.separator ?? "/"}</span>
                 <LockedSegment value={suggestion?.agencyCode ?? "----"} title="نمایندگی" missing={!suggestion?.agencyCode} />
                 <span className="text-(--ice-3)">{suggestion?.separator ?? "/"}</span>

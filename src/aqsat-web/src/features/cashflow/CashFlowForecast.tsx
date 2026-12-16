@@ -60,7 +60,7 @@ export function CashFlowForecast() {
         !error && <p className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</p>
       ) : (
         <>
-          <div className="mb-3 grid grid-cols-3 gap-3 text-[12.5px]">
+          <div className="mb-3 grid grid-cols-1 gap-3 text-[12.5px] sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <div className="text-(--ice-3)">دریافتی پیشبینیشده</div>
               <div className="text-[15px] font-semibold text-(--ice)">{money(total)}</div>

@@ -6,6 +6,7 @@ import { MetricCard } from "../../components/MetricCard";
 import { EmptyState } from "../../components/EmptyState";
 import { Td, Th, Tr } from "../../components/Table";
 import { CheckCircleIcon, ClockIcon, CoinsIcon, SirenIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface DeferredDownPaymentRow {
   policyId: string;
@@ -95,14 +96,10 @@ export function DeferredDownPaymentsPage() {
         وضعیت پیش‌پرداخت هر بیمه‌نامه نسبت به تاریخ تعهدش — موارد دریافت‌نشده و گذشته از موعد در صدر
       </div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {report && (
-        <div className="mb-4.5 grid grid-cols-4 gap-3">
+        <div className="mb-4.5 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <MetricCard icon={CoinsIcon} label="جمع پیش‌پرداخت معوق" value={report.unreceivedAmount} tone="amber" />
           <MetricCard icon={ClockIcon} label="گذشته از موعد (مبلغ)" value={report.overdueAmount} tone="ember" />
           <MetricCard icon={SirenIcon} label="تعداد دریافت‌نشده" value={report.unreceivedCount} tone="amber" />
@@ -144,51 +141,53 @@ export function DeferredDownPaymentsPage() {
               ))}
             </div>
           </div>
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                {["مشتری", "موبایل", "بیمه‌نامه", "مبلغ (تومان)", "تاریخ تعهد", "وضعیت"].map((h) => (
-                  <Th key={h}>{h}</Th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <Tr key={r.policyId}>
-                  <Td className="py-2.5 font-semibold">{r.customerFullName}</Td>
-                  <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-3)" ltr>
-                    {r.customerMobile ?? "—"}
-                  </Td>
-                  <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-3)">{r.policyNumber}</Td>
-                  <Td className="py-2.5 font-extrabold tabular-nums">{money(r.amount)}</Td>
-                  <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-2)">
-                    {toJalaliDisplay(r.dueDate)}
-                  </Td>
-                  <Td className="py-2.5">
-                    {r.received ? (
-                      <span className="rounded-full bg-(--mint)/15 px-2.5 py-0.5 text-[11px] font-bold text-(--mint)">دریافت‌شده</span>
-                    ) : r.overdue ? (
-                      <span className="rounded-full bg-(--ember)/15 px-2.5 py-0.5 text-[11px] font-bold text-(--ember)">گذشته از موعد</span>
-                    ) : (
-                      <span className="rounded-full bg-(--amber)/15 px-2.5 py-0.5 text-[11px] font-bold text-(--amber)">معوق</span>
-                    )}
-                  </Td>
-                </Tr>
-              ))}
-              {report === null && !error && (
-                <tr>
-                  <td colSpan={6} className="px-3 py-6 text-center text-[12.5px] text-(--ice-3)">در حال بارگذاری…</td>
-                </tr>
-              )}
-              {report !== null && rows.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-3 py-6 text-center text-[12.5px] text-(--ice-3)">
-                    موردی با این فیلتر نیست.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+          <div className="table-scroll overflow-x-auto">
+                      <table className="w-full min-w-[700px] border-collapse">
+                        <thead>
+                          <tr>
+                            {["مشتری", "موبایل", "بیمه‌نامه", "مبلغ (تومان)", "تاریخ تعهد", "وضعیت"].map((h) => (
+                              <Th key={h}>{h}</Th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {rows.map((r) => (
+                            <Tr key={r.policyId}>
+                              <Td className="py-2.5 font-semibold">{r.customerFullName}</Td>
+                              <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-3)" ltr>
+                                {r.customerMobile ?? "—"}
+                              </Td>
+                              <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-3)">{r.policyNumber}</Td>
+                              <Td className="py-2.5 font-extrabold tabular-nums">{money(r.amount)}</Td>
+                              <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-2)">
+                                {toJalaliDisplay(r.dueDate)}
+                              </Td>
+                              <Td className="py-2.5">
+                                {r.received ? (
+                                  <span className="rounded-full bg-(--mint)/15 px-2.5 py-0.5 text-[11px] font-bold text-(--mint)">دریافت‌شده</span>
+                                ) : r.overdue ? (
+                                  <span className="rounded-full bg-(--ember)/15 px-2.5 py-0.5 text-[11px] font-bold text-(--ember)">گذشته از موعد</span>
+                                ) : (
+                                  <span className="rounded-full bg-(--amber)/15 px-2.5 py-0.5 text-[11px] font-bold text-(--amber)">معوق</span>
+                                )}
+                              </Td>
+                            </Tr>
+                          ))}
+                          {report === null && !error && (
+                            <tr>
+                              <td colSpan={6} className="px-3 py-6 text-center text-[12.5px] text-(--ice-3)">در حال بارگذاری…</td>
+                            </tr>
+                          )}
+                          {report !== null && rows.length === 0 && (
+                            <tr>
+                              <td colSpan={6} className="px-3 py-6 text-center text-[12.5px] text-(--ice-3)">
+                                موردی با این فیلتر نیست.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+          </div>
         </div>
       )}
     </div>

@@ -109,7 +109,7 @@ export function RiskSettingsPage() {
         hint={`مجموع وزن‌ها باید دقیقاً ۱ باشد — مجموع فعلی: ${fa(weightSum.toFixed(2))}`}
         tone={Math.abs(weightSum - 1) > 0.0001 ? "ember" : "mint"}
       >
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <NumField label="سابقهٔ پرداخت" value={form.paymentHistoryWeight} decimals step="0.05" onChange={(v) => setNum("paymentHistoryWeight", v, true)} />
           <NumField label="بدهی جاری" value={form.currentDebtWeight} decimals step="0.05" onChange={(v) => setNum("currentDebtWeight", v, true)} />
           <NumField label="تأخیر پرداخت" value={form.latePaymentWeight} decimals step="0.05" onChange={(v) => setNum("latePaymentWeight", v, true)} />
@@ -120,7 +120,7 @@ export function RiskSettingsPage() {
       </Section>
 
       <Section title="بازه‌های امتیاز" hint="حداقل امتیاز هر سطح — باید صعودی و بین ۰ تا ۱۰۰۰ باشد">
-        <div className="grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <NumField label="خیلی پایین از" value={form.veryLowMinScore} onChange={(v) => setNum("veryLowMinScore", v, false)} />
           <NumField label="پایین از" value={form.lowMinScore} onChange={(v) => setNum("lowMinScore", v, false)} />
           <NumField label="متوسط از" value={form.mediumMinScore} onChange={(v) => setNum("mediumMinScore", v, false)} />
@@ -136,7 +136,7 @@ export function RiskSettingsPage() {
         <div className="grid grid-cols-2 gap-3">
           <NumField label="سقف پایین (تومان)" value={form.baseCreditLimitToman} onChange={(v) => setNum("baseCreditLimitToman", v, false)} />
         </div>
-        <div className="mt-3 grid grid-cols-5 gap-3">
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <NumField label="ضریب خیلی پایین" value={form.veryLowMultiplier} decimals step="0.05" onChange={(v) => setNum("veryLowMultiplier", v, true)} />
           <NumField label="ضریب پایین" value={form.lowMultiplier} decimals step="0.05" onChange={(v) => setNum("lowMultiplier", v, true)} />
           <NumField label="ضریب متوسط" value={form.mediumMultiplier} decimals step="0.05" onChange={(v) => setNum("mediumMultiplier", v, true)} />
@@ -146,7 +146,7 @@ export function RiskSettingsPage() {
       </Section>
 
       <Section title="آستانهٔ قوانین" hint="قوانین ثابت سیستم — فقط آستانهٔ فعال‌شدن هر کدام اینجا تنظیم می‌شود">
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <NumField label="چک برگشتی ≥ (تعداد)" value={form.bouncedChequeHighThreshold} onChange={(v) => setNum("bouncedChequeHighThreshold", v, false)} />
           <NumField label="معوق شدید ≥ (روز)" value={form.severeOverdueDays} onChange={(v) => setNum("severeOverdueDays", v, false)} />
           <NumField label="حداکثر تأخیر ≥ (روز)" value={form.maxLateDaysHighThreshold} onChange={(v) => setNum("maxLateDaysHighThreshold", v, false)} />
@@ -211,7 +211,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+    <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
       <div className="mb-1 text-[13px] font-bold text-(--ice)">{title}</div>
       {hint && (
         <div className={`mb-3 text-[11.5px] ${tone === "ember" ? "font-semibold text-(--ember)" : tone === "mint" ? "text-(--mint)" : "text-(--ice-3)"}`}>

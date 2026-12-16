@@ -14,6 +14,7 @@ using Aqsat.Infrastructure.Persistence;
 using Aqsat.Infrastructure.Platform;
 using Aqsat.Infrastructure.Schedule;
 using Aqsat.Infrastructure.Security;
+using Aqsat.Infrastructure.Sms;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -84,7 +85,19 @@ public static class DependencyInjection
                 http.BaseAddress = new Uri(baseUrl);
             })
             .AddStandardResilienceHandler();
-        services.AddScoped<ISmsSender, ApiIrSmsSender>();
+        // SMS provider is a platform-wide configuration switch (Sms:Provider) because the panels
+        // take different credential formats; the two implementations stay registered concretely so
+        // the router can pick between them without a service-locator lookup.
+        services.Configure<SmsOptions>(configuration.GetSection(SmsOptions.SectionName));
+        services.AddScoped<ApiIrSmsSender>();
+        services.AddHttpClient<ParsGreenSmsSender>((sp, http) =>
+        {
+            // BaseUrl is applied per request by the sender (the ASMX endpoint is a full path, not a
+            // host root), so only the timeout is configured on the handler.
+            var parsGreen = sp.GetRequiredService<IOptions<SmsOptions>>().Value.ParsGreen;
+            http.Timeout = TimeSpan.FromSeconds(parsGreen.TimeoutSeconds);
+        });
+        services.AddScoped<ISmsSender, SmsSenderRouter>();
         // Scoped, not Singleton â€” it depends on the Scoped ISmsSender, and a Singleton capturing a
         // Scoped dependency is exactly the captive-dependency bug ASP.NET Core's DI validation
         // (ValidateScopes, on by default under the Development environment every test runs under)

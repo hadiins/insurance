@@ -60,10 +60,12 @@ export function Shell() {
   const activeOrg = user?.organizations.find((o) => o.organizationId === user.activeOrganizationId);
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <MaintenanceBanner />
       <SessionExpiryBanner />
-      <div className="flex flex-none items-center gap-3.5 border-b border-(--edge) bg-(--slate) px-4 py-2.5">
+      {/* Wraps below `sm` instead of pushing the organization switch, the user and «خروج» off
+          the screen: on a phone the actions land on a second line, both of them reachable. */}
+      <div className="flex flex-none flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-(--edge) bg-(--slate) px-2.5 py-2 sm:gap-x-3.5 sm:gap-y-2 sm:px-4 sm:py-2.5">
         <img src="/credix-logo.png" alt="Credix" className="brand-logo-light h-[23px] w-auto" />
         <img src="/credix-logo-light.png" alt="Credix" className="brand-logo-dark h-[23px] w-auto" />
         <span className="hidden text-[11.5px] text-(--ice-3) sm:inline">{todayJalaliLongDisplay()}</span>
@@ -94,7 +96,9 @@ export function Shell() {
           <span className="text-[11.5px] text-(--ice-3)">{activeOrg?.organizationName ?? ""}</span>
         )}
 
-        <span className="text-[11.5px] text-(--ice-3)">{user?.displayName}</span>
+        {/* The organization switch already names the workspace, so the person's name is the one
+            thing that gives way to the phone's width. */}
+        <span className="hidden text-[11.5px] text-(--ice-3) md:inline">{user?.displayName}</span>
 
         <button
           type="button"
@@ -107,7 +111,7 @@ export function Shell() {
 
       <div className="flex min-h-0 flex-1">
         <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <TabBar />
           <Stage />
         </div>

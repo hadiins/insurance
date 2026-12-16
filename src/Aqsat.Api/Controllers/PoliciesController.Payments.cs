@@ -178,34 +178,13 @@ public sealed partial class PoliciesController
 
         // The single full-policy commission slice is created lazily here rather than at issuance
         // (docs-plan default: imported policies rarely have AgencyCommissionPercent set until the
-        // agent backfills it via the PUT above, well after issuance) and immediately flipped
-        // Payable, mirroring the down-payment slice's "money in hand = payable now" rule.
-        if (policy.AgencyCommissionPercent is { } ratePercent)
-        {
-            var entry = await dbContext.AgencyCommissionEntries
-                .FirstOrDefaultAsync(e => e.PolicyId == policy.Id && e.IsFullPolicySlice, ct);
-            if (entry is null)
-            {
-                entry = new AgencyCommissionEntry
-                {
-                    AgencyId = policy.AgencyId,
-                    PolicyId = policy.Id,
-                    InstallmentId = null,
-                    IsFullPolicySlice = true,
-                    BasePortion = policy.NetPremium,
-                    RatePercent = ratePercent,
-                    Amount = Math.Round(policy.NetPremium * ratePercent / 100m, 0, MidpointRounding.AwayFromZero),
-                    Status = CommissionStatus.Pending,
-                };
-                dbContext.AgencyCommissionEntries.Add(entry);
-            }
-
-            if (entry.Status == CommissionStatus.Pending)
-            {
-                entry.Status = CommissionStatus.Payable;
-                entry.EligibleAt = occurredAt;
-            }
-        }
+        // agent backfills it via the PUT above, well after issuance). Commission follows the money:
+        // the slice is released in proportion to what the policy has collected, so a full payment
+        // releases it whole and a later partial receipt (endorsement) releases its own share.
+        var collectedAfter = await dbContext.Payments.AsNoTracking()
+            .Where(p => p.InstallmentIdHint == policy.Id && !p.IsDeleted)
+            .SumAsync(p => p.Amount, ct) + payment.Amount;
+        await SyncCashPolicyCommissionAsync(policy, collectedAfter, occurredAt, ct);
 
         try
         {
@@ -230,5 +209,84 @@ public sealed partial class PoliciesController
 
         await paymentTx.CommitAsync(ct);
         return Ok(new RecordFullPaymentResultDto(payment.Id, payment.Amount));
+    }
+
+    /// <summary>
+    /// Keeps the single full-policy commission slice in step with the policy as it is NOW: the base
+    /// and amount are re-derived from the current NetPremium (so an endorsement that raised the
+    /// premium no longer leaves the slice on the old base — the «پورسانت افزایش ثبت نشده» gap), and
+    /// <see cref="AgencyCommissionEntry.ReleasedAmount"/> is recomputed from the money collected.
+    ///
+    /// Never touches a Paid or Forfeited slice: those are settled history and rewriting them would
+    /// silently move money that has already been paid out. The caller decides the collected total
+    /// because a not-yet-saved Payment is invisible to a database sum.
+    /// </summary>
+    /// <returns>The released amount after this call, so a receipt can report it without a second read.</returns>
+    private async Task<decimal> SyncCashPolicyCommissionAsync(
+        Policy policy, decimal collectedTotal, DateTimeOffset occurredAt, CancellationToken ct)
+    {
+        if (policy.IsInstallment)
+        {
+            return 0m;
+        }
+
+        var entry = await dbContext.AgencyCommissionEntries
+            .FirstOrDefaultAsync(e => e.PolicyId == policy.Id && e.IsFullPolicySlice, ct);
+
+        // A slice that was created earlier keeps its own locked rate even if the policy's rate was
+        // later cleared; without either there is no expectation to record and nothing to release.
+        var ratePercent = policy.AgencyCommissionPercent ?? entry?.RatePercent;
+        if (ratePercent is not { } rate)
+        {
+            return 0m;
+        }
+
+        var expected = CommissionRelease.Expected(policy.NetPremium, rate);
+
+        if (entry is null)
+        {
+            entry = new AgencyCommissionEntry
+            {
+                AgencyId = policy.AgencyId,
+                PolicyId = policy.Id,
+                InstallmentId = null,
+                IsFullPolicySlice = true,
+                BasePortion = policy.NetPremium,
+                RatePercent = rate,
+                Amount = expected,
+                Status = CommissionStatus.Pending,
+            };
+            dbContext.AgencyCommissionEntries.Add(entry);
+        }
+        else if (entry.Status is CommissionStatus.Paid or CommissionStatus.Forfeited)
+        {
+            return entry.ReleasedAmount;
+        }
+        else
+        {
+            entry.BasePortion = policy.NetPremium;
+            entry.RatePercent = rate;
+            entry.Amount = expected;
+        }
+
+        var released = CommissionRelease.Released(expected, policy.TotalReceivable, collectedTotal);
+        entry.ReleasedAmount = released;
+
+        if (released > 0m)
+        {
+            if (entry.Status == CommissionStatus.Pending)
+            {
+                entry.Status = CommissionStatus.Payable;
+                entry.EligibleAt ??= occurredAt;
+            }
+        }
+        else if (entry.Status == CommissionStatus.Payable)
+        {
+            // Every supporting receipt was reversed — the slice is no longer earned.
+            entry.Status = CommissionStatus.Pending;
+            entry.EligibleAt = null;
+        }
+
+        return released;
     }
 }

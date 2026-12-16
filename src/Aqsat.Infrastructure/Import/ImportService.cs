@@ -388,7 +388,8 @@ public sealed class ImportService(AppDbContext dbContext, IWorkbookReader workbo
             IssueDate = row.IssueDate,
             StartDate = row.StartDate,
             EndDate = row.EndDate,
-            NetPremium = row.TotalPremium,
+            NetPremium = row.NetPremium,
+            Levies = row.Levies,
             DownPayment = 0,
             InstallmentCount = 0,
             ImportBatchId = batchId,
@@ -484,7 +485,26 @@ public sealed class ImportService(AppDbContext dbContext, IWorkbookReader workbo
         }
 
         var year = int.TryParse(Get(ImportTargetFields.VehicleYear), out var y) ? y : (int?)null;
-        var premium = amountsAreInRials ? totalPremium / 10m : totalPremium;
+        var premium = amountsAreInRials ? IranianMoney.RialsToToman(totalPremium) : totalPremium;
+
+        // عوارض is optional: the generic file may split it out of the premium or not. When it
+        // does, the commission base is the premium minus that levy (Policy.Levies explains why);
+        // when it does not, Levies stays zero and nothing about this row changes.
+        var leviesRaw = Get(ImportTargetFields.Levies).Replace(",", "").Trim();
+        var leviesTotal = 0m;
+        if (leviesRaw.Length > 0 && (!decimal.TryParse(leviesRaw, out leviesTotal) || leviesTotal < 0))
+        {
+            return (null, "عوارض نامعتبر است.");
+        }
+
+        var levies = amountsAreInRials ? IranianMoney.RialsToToman(leviesTotal) : leviesTotal;
+        if (levies > premium)
+        {
+            // A levy larger than the premium it is carved out of is a mapping or unit error
+            // (typically the two columns swapped, or one read as rials and the other as toman),
+            // never a real policy — record the row as failed instead of importing a negative base.
+            return (null, "مبلغ عوارض از حق بیمهٔ کل بیشتر است.");
+        }
 
         return (new ParsedPolicyRow(
             policyNumber, externalCode, fullName,
@@ -496,7 +516,7 @@ public sealed class ImportService(AppDbContext dbContext, IWorkbookReader workbo
             NullIfEmpty(Get(ImportTargetFields.VehicleMake)),
             NullIfEmpty(Get(ImportTargetFields.VehicleModel)),
             year,
-            issueDate, startDate, endDate, premium, contractName), null);
+            issueDate, startDate, endDate, premium - levies, levies, contractName), null);
     }
 
     private static (ParsedPolicyRow? Row, string? Error) ParseFanavaranRow(
@@ -544,6 +564,23 @@ public sealed class ImportService(AppDbContext dbContext, IWorkbookReader workbo
             return (null, "حق بیمه نامعتبر است.");
         }
 
+        // The export prints a single premium column («با عوارض») and, depending on its version, no
+        // separate levy column. LeviesRials is therefore optional: map it when the file has it and
+        // the commission base becomes the premium minus the levies; leave it unmapped and Levies
+        // stays zero — the base then still contains the levies, which is exactly the caveat the
+        // P&L shows, rather than a number this parser quietly invented. See Policy.Levies.
+        var leviesRaw = Get(FanavaranImportFields.LeviesRials).Replace(",", "").Trim();
+        var leviesRials = 0m;
+        if (leviesRaw.Length > 0 && (!decimal.TryParse(leviesRaw, out leviesRials) || leviesRials < 0))
+        {
+            return (null, "عوارض نامعتبر است.");
+        }
+
+        if (leviesRials > totalPremiumRials)
+        {
+            return (null, "مبلغ عوارض از حق بیمهٔ کل بیشتر است.");
+        }
+
         // Unlike the generic path, a blank contract name is not a validation failure here — §4.1's
         // real sample distribution has ~9.4% blank contract names, and those are still legitimate
         // (non-installment) policies, not bad rows. An empty string simply never matches any
@@ -562,8 +599,12 @@ public sealed class ImportService(AppDbContext dbContext, IWorkbookReader workbo
             VehicleYear: null,
             issueDate, startDate, endDate,
             // §4.1: "Total premium with tax — RIALS → ÷10" — a fact of this specific export, not
-            // an operator choice like the generic path's amountsAreInRials flag.
-            totalPremiumRials / 10m,
+            // an operator choice like the generic path's amountsAreInRials flag. The levy is already
+            // inside that rials figure, so both parts are converted first and the net is their
+            // difference: total − levy keeps the customer's bill exactly equal to the source total,
+            // which subtracting the two rounded parts could miss by one toman.
+            IranianMoney.RialsToToman(totalPremiumRials) - IranianMoney.RialsToToman(leviesRials),
+            IranianMoney.RialsToToman(leviesRials),
             contractName), null);
     }
 }

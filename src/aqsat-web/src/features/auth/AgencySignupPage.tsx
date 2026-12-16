@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { toLatinDigits } from "../../lib/persian";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface SignupStatusDto {
   isOpen: boolean;
@@ -150,18 +151,14 @@ export function AgencySignupPage() {
           نمایندگی شما پس از تأیید مالک سامانه فعال می‌شود
         </div>
 
-        {error && (
-          <div className="mb-3.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-            {error}
-          </div>
-        )}
+        <ErrorBanner message={error} className="mb-3.5 text-[12.5px]" />
 
         {!otpSent ? (
           <div className="space-y-2.5">
             <input
               value={mobile}
               onChange={(e) => setMobile(e.target.value)}
-              placeholder="شمارهٔ همراه مدیر…"
+              placeholder="شمارهٔ همراه مدیر *"
               dir="ltr"
               className={inputClass}
             />
@@ -182,27 +179,27 @@ export function AgencySignupPage() {
             <input
               value={otpCode}
               onChange={(e) => setOtpCode(e.target.value)}
-              placeholder="کد تأیید ۶ رقمی"
+              placeholder="کد تأیید ۶ رقمی *"
               dir="ltr"
               className={inputClass}
             />
             <input
               value={agencyName}
               onChange={(e) => setAgencyName(e.target.value)}
-              placeholder="نام نمایندگی"
+              placeholder="نام نمایندگی *"
               className={inputClass}
             />
             <input
               value={managerFullName}
               onChange={(e) => setManagerFullName(e.target.value)}
-              placeholder="نام کامل مدیر"
+              placeholder="نام کامل مدیر *"
               className={inputClass}
             />
             <input
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               type="password"
-              placeholder="رمز عبور (حداقل ۸ کاراکتر)"
+              placeholder="رمز عبور (حداقل ۸ کاراکتر) *"
               dir="ltr"
               className={inputClass}
             />

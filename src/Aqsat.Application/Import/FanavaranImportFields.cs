@@ -29,6 +29,12 @@ public static class FanavaranImportFields
     /// this specific export, not an operator choice like Task 6's generic amountsAreInRials flag.</summary>
     public const string TotalPremiumWithTaxRials = "TotalPremiumWithTaxRials";
 
+    /// <summary>ریال — optional, because not every version of this export prints the levies
+    /// separately. When the file has the column, mapping it keeps the levy out of the marketer
+    /// commission base (Policy.Levies); when it does not, Levies stays zero rather than being
+    /// guessed from a percentage.</summary>
+    public const string LeviesRials = "LeviesRials";
+
     public const string ContractName = "ContractName";
 
     public static readonly IReadOnlyList<ImportTargetField> All =
@@ -42,6 +48,7 @@ public static class FanavaranImportFields
         new(StartDate, "تاریخ شروع", Required: true, ImportFieldType.Date),
         new(DurationMonths, "مدت (ماه)", Required: false, ImportFieldType.Text),
         new(TotalPremiumWithTaxRials, "حق بیمه با عوارض (ریال)", Required: true, ImportFieldType.Money),
+        new(LeviesRials, "عوارض قانونی (ریال)", Required: false, ImportFieldType.Money),
         new(ContractName, "نام قرارداد", Required: true, ImportFieldType.Text),
     ];
 }

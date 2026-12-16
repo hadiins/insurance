@@ -6,8 +6,11 @@ import { MoneyInput } from "../../components/MoneyInput";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
-import { INPUT_CLASS } from "../../components/form";
+import { INPUT_CLASS, RequiredMark } from "../../components/form";
 import { CalendarBlankIcon, WarningIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
+import { KeyboardHint } from "../../components/KeyboardHint";
+import { useEnterNavigation } from "../../lib/enterNavigation";
 
 interface CashBoxDto {
   id: string;
@@ -52,6 +55,7 @@ export function SchedulePolicyPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [selected, setSelected] = useState<PendingSchedulePolicyDto | null>(null);
+  const onKeyDown = useEnterNavigation();
   const [installmentCount, setInstallmentCount] = useState("");
   const [downPayment, setDownPayment] = useState("");
   const [downPaymentTouched, setDownPaymentTouched] = useState(false);
@@ -205,11 +209,7 @@ export function SchedulePolicyPage() {
         بیمه‌نامه‌هایی که هنوز پیش‌پرداخت و تعداد اقساط برایشان تعیین نشده
       </div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {!error && pending === null && <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>}
 
@@ -247,7 +247,7 @@ export function SchedulePolicyPage() {
             </Table>
           )}
 
-          <div className="rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+          <div onKeyDown={onKeyDown} className="rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
             {!selected ? (
               <div className="text-[12.5px] text-(--ice-3)">یک بیمه‌نامه را از فهرست انتخاب کنید.</div>
             ) : (
@@ -259,7 +259,7 @@ export function SchedulePolicyPage() {
 
                 <div className="mb-3.5 grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">تعداد اقساط</label>
+                                         <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">تعداد اقساط<RequiredMark /></label>
                     <input
                       value={fa(installmentCount)}
                       onChange={(e) => setInstallmentCount(toLatinDigits(e.target.value).replace(/[^\d]/g, ""))}
@@ -292,6 +292,10 @@ export function SchedulePolicyPage() {
                 >
                   {saving ? "در حال ساخت اقساط…" : "ساخت اقساط"}
                 </button>
+
+                <KeyboardHint
+                  items={["Enter = فیلد بعدی", "Shift+Enter = فیلد قبلی", "روش دریافت را با کلیدهای جهت‌دار انتخاب کنید"]}
+                />
 
                 {result && (
                   <div className="mt-4 rounded-(--r) border border-(--mint)/30 bg-(--mint)/8 p-3">
@@ -349,7 +353,7 @@ export function SchedulePolicyPage() {
                             <div className="mb-2 grid grid-cols-2 gap-2">
                               {receiveMethodType === "BankTransfer" && (
                                 <div>
-                                  <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">حساب بانکی</label>
+                                                                     <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">حساب بانکی<RequiredMark /></label>
                                   <select
                                     value={receiveBankAccountId}
                                     onChange={(e) => setReceiveBankAccountId(e.target.value)}
@@ -368,6 +372,7 @@ export function SchedulePolicyPage() {
                                 <div>
                                   <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">
                                     صندوق {receiveMethodType === "Cheque" && "(محل نگهداری چک)"}
+                                    <RequiredMark />
                                   </label>
                                   <select
                                     value={receiveCashBoxId}
@@ -401,7 +406,7 @@ export function SchedulePolicyPage() {
                             {receiveMethodType === "Cheque" && (
                               <div className="mb-2 grid grid-cols-2 gap-2 rounded-(--r) border border-(--edge-2) bg-(--fld)/50 p-2.5">
                                 <div>
-                                  <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">شمارهٔ چک</label>
+                                                                     <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">شمارهٔ چک<RequiredMark /></label>
                                   <input
                                     value={chequeNumber}
                                     onChange={(e) => setChequeNumber(e.target.value)}
@@ -410,7 +415,7 @@ export function SchedulePolicyPage() {
                                   />
                                 </div>
                                 <div>
-                                  <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">بانک عامل</label>
+                                                                     <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">بانک عامل<RequiredMark /></label>
                                   <input
                                     value={chequeBankName}
                                     onChange={(e) => setChequeBankName(e.target.value)}
@@ -422,7 +427,7 @@ export function SchedulePolicyPage() {
                                   <JalaliDateField value={chequeDueDate} onChange={setChequeDueDate} />
                                 </div>
                                 <div>
-                                  <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">تحویل‌دهنده</label>
+                                                                     <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">تحویل‌دهنده<RequiredMark /></label>
                                   <input
                                     value={chequePresenterName}
                                     onChange={(e) => setChequePresenterName(e.target.value)}

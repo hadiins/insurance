@@ -11,12 +11,12 @@ import {
   SpinnerGapIcon,
   TrendUpIcon,
   UserPlusIcon,
-  WarningOctagonIcon,
 } from "@phosphor-icons/react";
 import { useAuthStore } from "../../app/store/authStore";
 import { versionLabel } from "../../app/version";
 import { todayJalaliLongDisplay } from "../../lib/jalali";
 import { ApiError } from "../../lib/api";
+import { ErrorBanner } from "../../components/ErrorState";
 
 /* Decorative demo data for the hero card — shows the product at a glance:
  * three installments in the three states the agent lives in (settled /
@@ -267,15 +267,7 @@ export function LoginPage() {
                 </div>
               </div>
 
-              {error && (
-                <div
-                  role="alert"
-                  className="mb-4 flex items-start gap-2 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2.5 text-[12.5px] text-(--ember)"
-                >
-                  <WarningOctagonIcon size={15} className="mt-0.5 shrink-0" />
-                  <span>{error}</span>
-                </div>
-              )}
+              <ErrorBanner message={error} className="mb-4 py-2.5 text-[12.5px]" />
 
               <button
                 type="submit"

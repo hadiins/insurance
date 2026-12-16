@@ -1,10 +1,16 @@
 namespace Aqsat.Api.Contracts;
 
-public sealed record InsuranceLineCodeDto(Guid Id, Guid InsuranceLineId, string InsuranceLineNameFa, string Code, bool IsActive);
+/// <summary>UsageCount = how many issued policies already carry this code; it drives the
+/// «غیرفعال کنید، حذف نکنید» hint and blocks a delete that would erase the mapping of live history.</summary>
+public sealed record InsuranceLineCodeDto(
+    Guid Id, Guid InsuranceLineId, string InsuranceLineNameFa, string Code, string? Title,
+    bool IsDefault, bool IsActive, int UsageCount);
 
-public sealed record CreateInsuranceLineCodeRequest(Guid InsuranceLineId, string Code);
+public sealed record CreateInsuranceLineCodeRequest(
+    Guid InsuranceLineId, string Code, string? Title = null, bool IsDefault = false);
 
-public sealed record UpdateInsuranceLineCodeRequest(string Code, bool IsActive);
+public sealed record UpdateInsuranceLineCodeRequest(
+    string Code, bool IsActive, string? Title = null, bool IsDefault = false);
 
 public sealed record PolicyNumberFormatDto(
     Guid Id, string InsurerName, string Pattern, string Separator,

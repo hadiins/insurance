@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { todayIsoLocal } from "../../lib/jalali";
-import { ErrorState } from "../../components/ErrorState";
+import { ErrorBanner, ErrorState } from "../../components/ErrorState";
 import { INPUT_CLASS_SM } from "../../components/form";
 
 interface InsuranceLineDto {
@@ -280,19 +280,15 @@ export function MarketersPage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">هر بازاریاب برای هر رشتهٔ بیمه یک نرخ پورسانت جداگانه دارد</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
-      <div className="mb-4.5 grid grid-cols-[1fr_2fr] gap-4">
+      <div className="mb-4.5 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(260px,1fr)_minmax(0,2fr)]">
         <div className="rounded-(--r-lg) border border-(--edge) bg-(--pane) p-4">
           <div className="mb-3 flex gap-2">
             <input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="نام بازاریاب"
+              placeholder="نام بازاریاب *"
               className={INPUT_CLASS_SM}
             />
           </div>
@@ -300,7 +296,7 @@ export function MarketersPage() {
             <input
               value={newMobile}
               onChange={(e) => setNewMobile(e.target.value)}
-              placeholder="۰۹۱۲۳۴۵۶۷۸۹"
+              placeholder="۰۹۱۲۳۴۵۶۷۸۹ *"
               className={INPUT_CLASS_SM}
             />
           </div>
@@ -413,7 +409,7 @@ export function MarketersPage() {
                       <input
                         value={panelMobile}
                         onChange={(e) => setPanelMobile(e.target.value)}
-                        placeholder="موبایل حساب"
+                        placeholder="موبایل حساب *"
                         className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-2.5 py-1.5 text-[12.5px] tabular-nums text-(--ice) outline-none focus:border-(--mint)"
                       />
                       <input
@@ -470,7 +466,7 @@ export function MarketersPage() {
                           onChange={(e) => setPayCashBoxId(e.target.value)}
                           className="rounded-(--r) border border-(--edge-2) bg-(--pane) px-2 py-1.5 text-[12.5px] text-(--ice)"
                         >
-                          <option value="">صندوق…</option>
+                          <option value="">صندوق… *</option>
                           {cashBoxes.filter((b) => b.isActive).map((b) => (
                             <option key={b.id} value={b.id}>{b.name}</option>
                           ))}
@@ -481,7 +477,7 @@ export function MarketersPage() {
                           onChange={(e) => setPayBankAccountId(e.target.value)}
                           className="rounded-(--r) border border-(--edge-2) bg-(--pane) px-2 py-1.5 text-[12.5px] text-(--ice)"
                         >
-                          <option value="">حساب بانکی…</option>
+                          <option value="">حساب بانکی… *</option>
                           {bankAccounts.filter((a) => a.isActive).map((a) => (
                             <option key={a.id} value={a.id}>{a.bankName} — {a.accountNumber}</option>
                           ))}

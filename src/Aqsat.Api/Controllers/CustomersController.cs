@@ -761,6 +761,14 @@ public sealed class CustomersController(
             .Select(c => new CustomerCollateralDto(c.Id, c.Policy.PolicyNumber, c.Type.ToString(), c.Amount, c.DueDate, c.Status.ToString()))
             .ToListAsync(ct);
 
+        // مطالبه از مشتری — the debt left behind when a policy is cancelled.
+        var receivables = await dbContext.CustomerReceivables.AsNoTracking()
+            .Where(r => r.CustomerId == id)
+            .OrderByDescending(r => r.IssuedOn)
+            .Select(r => new CustomerReceivableDto(
+                r.Id, r.Policy.PolicyNumber, r.Amount, r.IssuedOn, r.Status.ToString()))
+            .ToListAsync(ct);
+
         var timeline = await dbContext.AuditEntries.AsNoTracking()
             .Where(a => policyIds.Contains(a.PolicyId))
             .OrderByDescending(a => a.OccurredAt)
@@ -771,7 +779,7 @@ public sealed class CustomersController(
         return Ok(new CustomerFileDto(
             customer.Id, customer.FullName, customer.Mobile, customer.NationalId,
             policySummaries.Sum(p => p.Balance),
-            policySummaries, paymentDtos, collateral, timeline,
+            policySummaries, paymentDtos, collateral, timeline, receivables,
             customer.Kind, customer.PassportNumber,
             customer.GuarantorName, customer.GuarantorMobile, installments,
             customer.FirstName, customer.LastName));

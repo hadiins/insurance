@@ -206,4 +206,57 @@ public class UnifiedChequesEndpointTests
             (await client.GetFromJsonAsync<List<UnifiedChequeRowDto>>("/api/cheques?upcomingDays=30"))!,
             r => r.Id == collateral.Id);
     }
+
+    /// <summary>GET /api/cheques/{id} — the slide-over's own data source (AGENTS.md §1.4): the row
+    /// plus its history, read from the single append-only audit table rather than a second history
+    /// table. An unknown id is a real 404, never an empty panel that reads like "nothing happened".</summary>
+    [Fact]
+    public async Task Detail_returns_the_row_with_its_audit_timeline_and_404_for_an_unknown_id()
+    {
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api3);
+        var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
+        await InsuranceLineSeeder.EnsureSeededAsync(seedContext);
+        var lineId = await seedContext.InsuranceLines
+            .Where(l => l.Code == InsuranceLineSeeder.ThirdPartyCode).Select(l => l.Id).FirstAsync();
+
+        AgencyContext.Current = fixture.AgencyAId;
+
+        var client = _factory.CreateClient();
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login", new LoginRequest(fixture.DualAgencyManagerMobile, DevSeeder.SeededUserPassword));
+        loginResponse.EnsureSuccessStatusCode();
+        var token = (await loginResponse.Content.ReadFromJsonAsync<LoginResponse>())!.Token;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        client.DefaultRequestHeaders.Add("X-Organization-Id", fixture.AgencyAId.ToString());
+
+        var today = IranClock.Today();
+        var policyResponse = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
+            $"POL-QV-{Guid.NewGuid():N}"[..16], lineId, null, "بیمه‌گذار نمای سریع", null, null,
+            Vehicle: new VehicleInput("۷۷ب۷۷۷", null, null, null, null, null), Property: null,
+            today, today, today.AddYears(1), 5_000_000m, 0m, null, null, false));
+        policyResponse.EnsureSuccessStatusCode();
+        var policy = await policyResponse.Content.ReadFromJsonAsync<CreatePolicyResultDto>();
+
+        var collateralResponse = await client.PostAsJsonAsync("/api/collateral", new CreateCollateralRequest(
+            policy!.PolicyId.ToString(), "ChequeSayadi", "IR770203040506070809101112", null, "بانک تجارت", 1_500_000m, today.AddDays(12)));
+        collateralResponse.EnsureSuccessStatusCode();
+        var collateral = await collateralResponse.Content.ReadFromJsonAsync<CollateralDto>();
+
+        // A status change is what writes the first audit row for the cheque's own EntityId.
+        var moved = await client.PutAsJsonAsync(
+            $"/api/collateral/{collateral!.Id}/status", new UpdateCollateralStatusRequest("AtBank"));
+        Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
+
+        var detail = await client.GetFromJsonAsync<ChequeDetailDto>(
+            $"/api/cheques/{collateral.Id}?source=Collateral");
+        Assert.NotNull(detail);
+        Assert.Equal(collateral.Id, detail!.Cheque.Id);
+        Assert.Equal("Collateral", detail.Cheque.Source);
+        Assert.Equal("AtBank", detail.Cheque.Status);
+        Assert.Equal(1_500_000m, detail.Cheque.Amount);
+        Assert.NotEmpty(detail.Timeline);
+
+        var missing = await client.GetAsync($"/api/cheques/{Guid.NewGuid()}?source=Collateral");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
 }

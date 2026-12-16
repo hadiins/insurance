@@ -4,6 +4,7 @@ import { money } from "../../lib/persian";
 import { StatusBadge } from "../../components/StatusBadge";
 import { EmptyState } from "../../components/EmptyState";
 import { UsersIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface MarketerCustomerDto {
   customerId: string;
@@ -56,14 +57,10 @@ export function MarketerPanelPage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">فقط مشتریانی که خودتان معرفی کرده‌اید</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {!error && commissions && (
-        <div className="mb-4.5 grid grid-cols-3 gap-3">
+        <div className="mb-4.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 text-center">
             <div className="mb-1 text-[10.5px] tracking-[0.16em] text-(--ice-3)">در انتظار تسویه</div>
             <div className="text-[20px] font-extrabold text-(--ice)">{money(commissions.pending)}</div>
@@ -81,28 +78,30 @@ export function MarketerPanelPage() {
 
       {!error && (
         <div className="mb-4.5 overflow-hidden rounded-(--r-lg) border border-(--edge) bg-(--pane)">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                <th className="border-b border-(--edge) px-3 py-2.5 text-right text-[10.5px] font-medium tracking-wider text-(--ice-3)">
-                  مشتری
-                </th>
-                <th className="border-b border-(--edge) px-3 py-2.5 text-right text-[10.5px] font-medium tracking-wider text-(--ice-3)">
-                  وضعیت
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {customers?.map((c) => (
-                <tr key={c.customerId} className="border-t border-(--edge)">
-                  <td className="px-3 py-2.5 text-[13.5px] font-semibold">{c.fullName}</td>
-                  <td className="px-3 py-2.5 text-[13.5px]">
-                    <StatusBadge tone={c.isOverdue ? "ember" : "moss"}>{c.isOverdue ? "معوق" : "به‌روز"}</StatusBadge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-scroll overflow-x-auto">
+                      <table className="w-full border-collapse">
+                        <thead>
+                          <tr>
+                            <th className="border-b border-(--edge) px-3 py-2.5 text-right text-[10.5px] font-medium tracking-wider text-(--ice-3)">
+                              مشتری
+                            </th>
+                            <th className="border-b border-(--edge) px-3 py-2.5 text-right text-[10.5px] font-medium tracking-wider text-(--ice-3)">
+                              وضعیت
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {customers?.map((c) => (
+                            <tr key={c.customerId} className="border-t border-(--edge)">
+                              <td className="px-3 py-2.5 text-[13.5px] font-semibold">{c.fullName}</td>
+                              <td className="px-3 py-2.5 text-[13.5px]">
+                                <StatusBadge tone={c.isOverdue ? "ember" : "moss"}>{c.isOverdue ? "معوق" : "به‌روز"}</StatusBadge>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+          </div>
           {customers?.length === 0 && (
             <EmptyState
               icon={UsersIcon}

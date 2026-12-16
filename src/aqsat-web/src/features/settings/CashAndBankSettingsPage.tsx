@@ -4,6 +4,7 @@ import { money } from "../../lib/persian";
 import { StatusBadge } from "../../components/StatusBadge";
 import { EmptyState } from "../../components/EmptyState";
 import { BankIcon, MoneyIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface CashBoxDto {
   id: string;
@@ -220,11 +221,7 @@ export function CashAndBankSettingsPage() {
         صندوق و <em className="font-extralight not-italic text-(--ice-2)">بانک‌ها</em>
       </h2>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       <div className="mb-4.5 overflow-hidden rounded-(--r-lg) border border-(--edge) bg-(--pane)">
         <div className="border-b border-(--edge) px-3 py-2.5 text-[12.5px] font-semibold text-(--ice-2)">صندوق‌های نقدی</div>
@@ -235,41 +232,43 @@ export function CashAndBankSettingsPage() {
             description="صندوق‌های نقدی نمایندگی در فرم‌های دریافت نمایش داده می‌شوند؛ اولین صندوق را از فرم پایین اضافه کنید."
           />
         ) : (
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                {["نام", "ماندهٔ ابتدای دوره (تومان)", "وضعیت", ""].map((h) => (
-                  <th key={h} className="border-b border-(--edge) px-3 py-2.5 text-right text-[10.5px] font-medium tracking-wider text-(--ice-3)">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {boxes?.map((b) => (
-                <tr key={b.id} className="border-t border-(--edge) first:border-t-0">
-                  <td className="px-3 py-2.5 text-[13.5px] font-semibold">{b.name}</td>
-                  <td className="px-3 py-2.5 text-[13.5px]">
-                    <OpeningBalanceInput
-                      value={b.openingBalance}
-                      onSave={(v) => saveBoxOpening(b, v)}
-                    />
-                  </td>
-                  <td className="px-3 py-2.5 text-[13.5px]">
-                    <StatusBadge tone={b.isActive ? "mint" : "neutral"}>{b.isActive ? "فعال" : "غیرفعال"}</StatusBadge>
-                  </td>
-                  <td className="px-3 py-2.5 text-[13.5px]">
-                    <button type="button" onClick={() => toggleBox(b)} className="ms-2 text-[11.5px] text-(--ice-3) hover:text-(--ice)">
-                      {b.isActive ? "غیرفعال کردن" : "فعال کردن"}
-                    </button>
-                    <button type="button" onClick={() => removeBox(b.id)} className="ms-2 text-[11.5px] text-(--ember) hover:brightness-110">
-                      حذف
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-scroll overflow-x-auto">
+                      <table className="w-full border-collapse">
+                        <thead>
+                          <tr>
+                            {["نام", "ماندهٔ ابتدای دوره (تومان)", "وضعیت", ""].map((h) => (
+                              <th key={h} className="border-b border-(--edge) px-3 py-2.5 text-right text-[10.5px] font-medium tracking-wider text-(--ice-3)">
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {boxes?.map((b) => (
+                            <tr key={b.id} className="border-t border-(--edge) first:border-t-0">
+                              <td className="px-3 py-2.5 text-[13.5px] font-semibold">{b.name}</td>
+                              <td className="px-3 py-2.5 text-[13.5px]">
+                                <OpeningBalanceInput
+                                  value={b.openingBalance}
+                                  onSave={(v) => saveBoxOpening(b, v)}
+                                />
+                              </td>
+                              <td className="px-3 py-2.5 text-[13.5px]">
+                                <StatusBadge tone={b.isActive ? "mint" : "neutral"}>{b.isActive ? "فعال" : "غیرفعال"}</StatusBadge>
+                              </td>
+                              <td className="px-3 py-2.5 text-[13.5px]">
+                                <button type="button" onClick={() => toggleBox(b)} className="ms-2 text-[11.5px] text-(--ice-3) hover:text-(--ice)">
+                                  {b.isActive ? "غیرفعال کردن" : "فعال کردن"}
+                                </button>
+                                <button type="button" onClick={() => removeBox(b.id)} className="ms-2 text-[11.5px] text-(--ember) hover:brightness-110">
+                                  حذف
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+          </div>
         )}
         <div className="flex items-end gap-2 border-t border-(--edge) p-3">
           <div className="flex-1">
@@ -300,45 +299,47 @@ export function CashAndBankSettingsPage() {
             description="حساب‌های بانکی نمایندگی در فرم‌های دریافت نمایش داده می‌شوند؛ اولین حساب را از فرم پایین اضافه کنید."
           />
         ) : (
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                {["بانک", "شمارهٔ حساب", "صاحب حساب", "ماندهٔ ابتدای دوره (تومان)", "وضعیت", ""].map((h) => (
-                  <th key={h} className="border-b border-(--edge) px-3 py-2.5 text-right text-[10.5px] font-medium tracking-wider text-(--ice-3)">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {accounts?.map((a) => (
-                <tr key={a.id} className="border-t border-(--edge) first:border-t-0">
-                  <td className="px-3 py-2.5 text-[13.5px] font-semibold">{a.bankName}</td>
-                  <td className="px-3 py-2.5 text-[13.5px] tabular-nums" dir="ltr">
-                    {a.accountNumber}
-                  </td>
-                  <td className="px-3 py-2.5 text-[13.5px] text-(--ice-3)">{a.accountHolderName ?? "—"}</td>
-                  <td className="px-3 py-2.5 text-[13.5px]">
-                    <OpeningBalanceInput
-                      value={a.openingBalance}
-                      onSave={(v) => saveAccountOpening(a, v)}
-                    />
-                  </td>
-                  <td className="px-3 py-2.5 text-[13.5px]">
-                    <StatusBadge tone={a.isActive ? "mint" : "neutral"}>{a.isActive ? "فعال" : "غیرفعال"}</StatusBadge>
-                  </td>
-                  <td className="px-3 py-2.5 text-[13.5px]">
-                    <button type="button" onClick={() => toggleAccount(a)} className="ms-2 text-[11.5px] text-(--ice-3) hover:text-(--ice)">
-                      {a.isActive ? "غیرفعال کردن" : "فعال کردن"}
-                    </button>
-                    <button type="button" onClick={() => removeAccount(a.id)} className="ms-2 text-[11.5px] text-(--ember) hover:brightness-110">
-                      حذف
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-scroll overflow-x-auto">
+                      <table className="w-full border-collapse">
+                        <thead>
+                          <tr>
+                            {["بانک", "شمارهٔ حساب", "صاحب حساب", "ماندهٔ ابتدای دوره (تومان)", "وضعیت", ""].map((h) => (
+                              <th key={h} className="border-b border-(--edge) px-3 py-2.5 text-right text-[10.5px] font-medium tracking-wider text-(--ice-3)">
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {accounts?.map((a) => (
+                            <tr key={a.id} className="border-t border-(--edge) first:border-t-0">
+                              <td className="px-3 py-2.5 text-[13.5px] font-semibold">{a.bankName}</td>
+                              <td className="px-3 py-2.5 text-[13.5px] tabular-nums" dir="ltr">
+                                {a.accountNumber}
+                              </td>
+                              <td className="px-3 py-2.5 text-[13.5px] text-(--ice-3)">{a.accountHolderName ?? "—"}</td>
+                              <td className="px-3 py-2.5 text-[13.5px]">
+                                <OpeningBalanceInput
+                                  value={a.openingBalance}
+                                  onSave={(v) => saveAccountOpening(a, v)}
+                                />
+                              </td>
+                              <td className="px-3 py-2.5 text-[13.5px]">
+                                <StatusBadge tone={a.isActive ? "mint" : "neutral"}>{a.isActive ? "فعال" : "غیرفعال"}</StatusBadge>
+                              </td>
+                              <td className="px-3 py-2.5 text-[13.5px]">
+                                <button type="button" onClick={() => toggleAccount(a)} className="ms-2 text-[11.5px] text-(--ice-3) hover:text-(--ice)">
+                                  {a.isActive ? "غیرفعال کردن" : "فعال کردن"}
+                                </button>
+                                <button type="button" onClick={() => removeAccount(a.id)} className="ms-2 text-[11.5px] text-(--ember) hover:brightness-110">
+                                  حذف
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+          </div>
         )}
         <div className="flex items-end gap-2 border-t border-(--edge) p-3">
           <div className="w-40">
@@ -389,35 +390,37 @@ export function CashAndBankSettingsPage() {
             description="نام بانک‌ها هنگام ثبت چک به‌صورت کشویی نمایش داده می‌شود؛ اگر بانک موردنظر در فهرست نیست، از فرم پایین اضافه کنید."
           />
         ) : (
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                {["نام بانک", "وضعیت", ""].map((h) => (
-                  <th key={h} className="border-b border-(--edge) px-3 py-2.5 text-right text-[10.5px] font-medium tracking-wider text-(--ice-3)">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {banks?.map((b) => (
-                <tr key={b.id} className="border-t border-(--edge) first:border-t-0">
-                  <td className="px-3 py-2.5 text-[13.5px] font-semibold">{b.name}</td>
-                  <td className="px-3 py-2.5 text-[13.5px]">
-                    <StatusBadge tone={b.isActive ? "mint" : "neutral"}>{b.isActive ? "فعال" : "غیرفعال"}</StatusBadge>
-                  </td>
-                  <td className="px-3 py-2.5 text-[13.5px]">
-                    <button type="button" onClick={() => toggleBank(b)} className="ms-2 text-[11.5px] text-(--ice-3) hover:text-(--ice)">
-                      {b.isActive ? "غیرفعال کردن" : "فعال کردن"}
-                    </button>
-                    <button type="button" onClick={() => removeBank(b.id)} className="ms-2 text-[11.5px] text-(--ember) hover:brightness-110">
-                      حذف
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-scroll overflow-x-auto">
+                      <table className="w-full border-collapse">
+                        <thead>
+                          <tr>
+                            {["نام بانک", "وضعیت", ""].map((h) => (
+                              <th key={h} className="border-b border-(--edge) px-3 py-2.5 text-right text-[10.5px] font-medium tracking-wider text-(--ice-3)">
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {banks?.map((b) => (
+                            <tr key={b.id} className="border-t border-(--edge) first:border-t-0">
+                              <td className="px-3 py-2.5 text-[13.5px] font-semibold">{b.name}</td>
+                              <td className="px-3 py-2.5 text-[13.5px]">
+                                <StatusBadge tone={b.isActive ? "mint" : "neutral"}>{b.isActive ? "فعال" : "غیرفعال"}</StatusBadge>
+                              </td>
+                              <td className="px-3 py-2.5 text-[13.5px]">
+                                <button type="button" onClick={() => toggleBank(b)} className="ms-2 text-[11.5px] text-(--ice-3) hover:text-(--ice)">
+                                  {b.isActive ? "غیرفعال کردن" : "فعال کردن"}
+                                </button>
+                                <button type="button" onClick={() => removeBank(b.id)} className="ms-2 text-[11.5px] text-(--ember) hover:brightness-110">
+                                  حذف
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+          </div>
         )}
         <div className="flex items-end gap-2 border-t border-(--edge) p-3">
           <div className="flex-1">

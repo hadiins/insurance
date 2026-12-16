@@ -17,12 +17,18 @@ public sealed class PaymentConfiguration : AqsatEntityConfiguration<Payment>
 
         builder.HasOne(p => p.Customer).WithMany().HasForeignKey(p => p.CustomerId);
 
+        builder.HasOne(p => p.Endorsement).WithMany().HasForeignKey(p => p.EndorsementId);
+
         builder.HasOne(p => p.CashBox).WithMany().HasForeignKey(p => p.CashBoxId);
         builder.HasOne(p => p.BankAccount).WithMany().HasForeignKey(p => p.BankAccountId);
 
         builder.HasIndex(p => new { p.AgencyId, p.CustomerId });
         builder.HasIndex(p => new { p.AgencyId, p.CashBoxId });
         builder.HasIndex(p => new { p.AgencyId, p.BankAccountId });
+
+        // The endorsement receivable cap sums receipts by EndorsementId on every attempt; without
+        // this index that sum scans the agency's whole payment history.
+        builder.HasIndex(p => new { p.AgencyId, p.EndorsementId });
 
         // Reports and receipts filter by PaidOn within an agency (P&L, cash flow).
         builder.HasIndex(p => new { p.AgencyId, p.PaidOn });

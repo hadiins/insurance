@@ -48,7 +48,7 @@ export function ThemePalettePicker() {
       </button>
 
       {open && (
-        <div className="absolute end-0 top-9 z-50 w-40 rounded-(--r) border border-(--edge-2) bg-(--pane) p-1.5 shadow-lg">
+        <div className="absolute end-0 top-9 z-50 w-[min(10rem,calc(100vw-5rem))] rounded-(--r) border border-(--edge-2) bg-(--pane) p-1.5 shadow-lg">
           {PALETTES.map((p) => (
             <button
               key={p.id}

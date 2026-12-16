@@ -1,6 +1,9 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
+import { LifebuoyIcon } from "@phosphor-icons/react";
 import { useTabsStore } from "../../app/store/tabsStore";
 import type { OpenTab } from "../../app/types";
+import { HelpPanel } from "../help/HelpPanel";
+import type { HelpLink } from "../help/pageHelp";
 import { TodayPage } from "../today/TodayPage";
 import { BlankPage } from "../placeholder/BlankPage";
 import { TabKeyProvider } from "./TabContext";
@@ -35,8 +38,10 @@ const pages: Record<Exclude<import("../../app/types").PageKind, "today" | "blank
   "expense-category-settings": lazy(() => import("../settings/ExpenseCategorySettingsPage").then((m) => ({ default: m.ExpenseCategorySettingsPage }))),
   "record-receipt": lazy(() => import("../policies/RecordReceiptPage").then((m) => ({ default: m.RecordReceiptPage }))),
   "insurer-remittance": lazy(() => import("../reports/InsurerRemittancePage").then((m) => ({ default: m.InsurerRemittancePage }))),
+  "insurer-reconciliation": lazy(() => import("../reports/InsurerReconciliationPage").then((m) => ({ default: m.InsurerReconciliationPage }))),
   "aging-report": lazy(() => import("../reports/AgingReportPage").then((m) => ({ default: m.AgingReportPage }))),
   "deferred-down-payments": lazy(() => import("../reports/DeferredDownPaymentsPage").then((m) => ({ default: m.DeferredDownPaymentsPage }))),
+  "endorsement-audit": lazy(() => import("../reports/EndorsementAuditPage").then((m) => ({ default: m.EndorsementAuditPage }))),
   "cash-flow": lazy(() => import("../cashflow/CashFlowPage").then((m) => ({ default: m.CashFlowPage }))),
   reconciliation: lazy(() => import("../reconciliation/ReconciliationPage").then((m) => ({ default: m.ReconciliationPage }))),
   "kpi-dashboard": lazy(() => import("../reports/KpiDashboardPage").then((m) => ({ default: m.KpiDashboardPage }))),
@@ -49,6 +54,8 @@ const pages: Record<Exclude<import("../../app/types").PageKind, "today" | "blank
   "policy-number-settings": lazy(() => import("../settings/PolicyNumberSettingsPage").then((m) => ({ default: m.PolicyNumberSettingsPage }))),
   "cash-and-bank-settings": lazy(() => import("../settings/CashAndBankSettingsPage").then((m) => ({ default: m.CashAndBankSettingsPage }))),
   "agency-commission-settings": lazy(() => import("../settings/AgencyCommissionRateSettingsPage").then((m) => ({ default: m.AgencyCommissionRateSettingsPage }))),
+  "vat-settings": lazy(() => import("../settings/VatRateSettingsPage").then((m) => ({ default: m.VatRateSettingsPage }))),
+  "allowance-settings": lazy(() => import("../settings/AllowanceTierSettingsPage").then((m) => ({ default: m.AllowanceTierSettingsPage }))),
   "customer-completion": lazy(() => import("../customers/CustomerCompletionPage").then((m) => ({ default: m.CustomerCompletionPage }))),
   "schedule-policy": lazy(() => import("../policies/SchedulePolicyPage").then((m) => ({ default: m.SchedulePolicyPage }))),
   "desk-feed": lazy(() => import("../desk/DeskFeedPage").then((m) => ({ default: m.DeskFeedPage }))),
@@ -102,6 +109,22 @@ function renderPage(tab: OpenTab) {
 export function Stage() {
   const tabs = useTabsStore((s) => s.tabs);
   const activeKey = useTabsStore((s) => s.activeKey);
+  const openTab = useTabsStore((s) => s.openTab);
+
+  // The help button lives in the stage corner, not the browser's own F1, so nothing is captured
+  // from the browser and the entry point is visible to someone who would never guess a shortcut.
+  const [helpOpen, setHelpOpen] = useState(false);
+  const activeTab = tabs.find((t) => t.key === activeKey) ?? null;
+
+  function openHelpLink(link: HelpLink) {
+    openTab({
+      navType: link.navType,
+      page: link.page,
+      kind: link.kind ?? "singleton",
+      title: link.title,
+    });
+    setHelpOpen(false);
+  }
 
   if (tabs.length === 0) {
     return (
@@ -115,18 +138,38 @@ export function Stage() {
   }
 
   return (
-    <div className="relative flex-1 overflow-hidden bg-(--void)">
+    <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-(--void)">
       {tabs.map((tab) => (
         <div
           key={tab.key}
           hidden={tab.key !== activeKey}
-          className="absolute inset-0 overflow-auto px-6 pt-5.5 pb-10"
+          className="absolute inset-0 overflow-auto px-3 pt-3 pb-8 sm:px-4 sm:pt-4 lg:px-6 lg:pt-5.5 lg:pb-10"
         >
           <TabKeyProvider tabKey={tab.key} active={tab.key === activeKey}>
             {renderPage(tab)}
           </TabKeyProvider>
         </div>
       ))}
+
+      {/* گوشهٔ صفحه، نه کلید F1: کاربر می‌بیند و کلیک می‌کند، و مرورگر هم چیزی از دست نمی‌دهد. */}
+      <button
+        type="button"
+        onClick={() => setHelpOpen(true)}
+        title="راهنمای این صفحه"
+        className="absolute bottom-3 left-3 z-30 inline-flex items-center gap-1.5 rounded-full border border-(--edge-2) bg-(--slate)/95 px-3 py-1.5 text-[11.5px] font-semibold text-(--ice-2) shadow-[var(--sh)] backdrop-blur transition-colors hover:border-(--mint)/50 hover:text-(--ice)"
+      >
+        <LifebuoyIcon size={15} />
+        راهنما
+      </button>
+
+      {helpOpen && (
+        <HelpPanel
+          onClose={() => setHelpOpen(false)}
+          page={activeTab?.page ?? null}
+          pageTitle={activeTab?.title ?? ""}
+          onOpenPage={openHelpLink}
+        />
+      )}
     </div>
   );
 }

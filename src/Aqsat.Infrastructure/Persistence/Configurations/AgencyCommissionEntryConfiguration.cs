@@ -12,6 +12,7 @@ public sealed class AgencyCommissionEntryConfiguration : AqsatEntityConfiguratio
         builder.Property(c => c.BasePortion).HasPrecision(18, 0);
         builder.Property(c => c.RatePercent).HasPrecision(9, 4);
         builder.Property(c => c.Amount).HasPrecision(18, 0);
+        builder.Property(c => c.ReleasedAmount).HasPrecision(18, 0);
 
         builder.HasOne(c => c.Policy).WithMany().HasForeignKey(c => c.PolicyId);
         builder.HasOne(c => c.Installment).WithMany().HasForeignKey(c => c.InstallmentId);

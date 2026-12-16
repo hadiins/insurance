@@ -14,6 +14,24 @@ public sealed class RequestMetricsMiddleware(
 {
     public async Task InvokeAsync(HttpContext context)
     {
+        // SignalR hub connections (and any WebSocket upgrade) are long-lived by design — a single
+        // open socket can stay connected for hours. Timing the whole connection and feeding it into
+        // the per-minute latency histogram inflates P95/P99 to the top bucket (5000 ms) and trips
+        // the "تأخیر پاسخ بالا" alert even though no request is actually slow. The short HTTP
+        // negotiate calls are still recorded (they are real, fast requests); only the long-lived
+        // connection itself is skipped. See EndpointStats rows for /hubs/* for the smoking gun.
+        var path = context.Request.Path.Value ?? string.Empty;
+        var isLongLivedConnection =
+            context.WebSockets.IsWebSocketRequest ||
+            (path.StartsWith("/hubs/", StringComparison.OrdinalIgnoreCase) &&
+             !path.Contains("/negotiate", StringComparison.OrdinalIgnoreCase));
+
+        if (isLongLivedConnection)
+        {
+            await next(context);
+            return;
+        }
+
         var stopwatch = Stopwatch.StartNew();
         try
         {

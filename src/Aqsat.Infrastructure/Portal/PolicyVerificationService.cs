@@ -943,6 +943,7 @@ public sealed class PolicyVerificationService(
         {
             downAgencyEntry.Status = CommissionStatus.Payable;
             downAgencyEntry.EligibleAt = occurredAt;
+            downAgencyEntry.ReleasedAmount = downAgencyEntry.Amount;
         }
     }
 

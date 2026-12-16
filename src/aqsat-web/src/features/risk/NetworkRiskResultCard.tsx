@@ -67,6 +67,16 @@ export function NetworkRiskResultCard({ result }: { result: NetworkRiskResultDto
 
 const RISK_LEVEL_ORDER: Record<RiskLevelKey, number> = { VeryLow: 0, Low: 1, Medium: 2, High: 3, Critical: 4 };
 
+/** Summary wording for the wizard line. The five stored levels keep their colors, but the label
+ * says the plain risk word (کم / متوسط / زیاد / بحرانی) so a good record never reads as «بدترین». */
+const RISK_SUMMARY_LABELS: Record<RiskLevelKey, string> = {
+  VeryLow: "ریسک کم",
+  Low: "ریسک کم",
+  Medium: "ریسک متوسط",
+  High: "ریسک زیاد",
+  Critical: "ریسک بحرانی",
+};
+
 /** The wizard's one-line take on the network history (Phase 2B-1): a customer with policies at
  * many agencies produces one card per agency, and past a handful those cards bury the issuance
  * form they sit above. So step 1 renders just the count plus the worst level, and the full cards
@@ -83,9 +93,9 @@ export function NetworkRiskWizardSummary({ results }: { results: NetworkRiskResu
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-(--ice-3)">
         سابقهٔ شبکه‌ای: <b className="tabular-nums text-(--ice)">{fa(results.length)} نمایندگی</b>
-        {worstLevel && (
+        {worstLevel && worst && (
           <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${worstLevel.chip}`}>
-            بدترین سطح {worstLevel.label}
+            {RISK_SUMMARY_LABELS[worst.riskLevelKey] ?? `ریسک ${worstLevel.label}`}
           </span>
         )}
       </div>

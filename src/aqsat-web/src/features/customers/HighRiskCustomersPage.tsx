@@ -6,6 +6,7 @@ import { Table, Td, Th, Tr } from "../../components/Table";
 import { useHighRiskCustomers } from "../risk/riskApi";
 import { RISK_DECISION_STYLES, RISK_LEVEL_STYLES } from "../risk/riskTypes";
 import { ShieldCheckIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 /** «مشتریان پرریسک» — the operational list (overdue installments, bounced cheques) merged with
  * each customer's latest risk assessment (docs Phase 2A §6): risk-level first, then operational
@@ -35,12 +36,11 @@ export function HighRiskCustomersPage() {
       {query.isPending && <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>}
 
       {query.isError && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {query.error instanceof ApiError ? query.error.message : "خطا در بارگذاری فهرست"}
-          <button type="button" onClick={() => void query.refetch()} className="ms-2 underline">
-            تلاش مجدد
-          </button>
-        </div>
+        <ErrorBanner
+          message={query.error instanceof ApiError ? query.error.message : "خطا در بارگذاری فهرست"}
+          className="mb-4.5 text-[12.5px]"
+          onRetry={() => void query.refetch()}
+        />
       )}
 
       {query.data && (

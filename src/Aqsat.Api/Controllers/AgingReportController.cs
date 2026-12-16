@@ -1,6 +1,7 @@
 using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
+using Aqsat.Application.Reports;
 using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Persistence;
 using ClosedXML.Excel;
@@ -19,7 +20,7 @@ namespace Aqsat.Api.Controllers;
 [ApiController]
 [Route("api/reports/aging")]
 [Authorize(Policy = Permissions.FinanceRead)]
-public sealed class AgingReportController(AppDbContext dbContext, TimeProvider timeProvider) : ControllerBase
+public sealed class AgingReportController(AppDbContext dbContext, TimeProvider timeProvider, ICurrentUserContext currentUser) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<AgingReportDto>> Get([FromQuery] string? bucket, CancellationToken ct) =>
@@ -41,6 +42,9 @@ public sealed class AgingReportController(AppDbContext dbContext, TimeProvider t
         sheet.Cell(1, 6).Value = "۳۱ تا ۶۰ روز";
         sheet.Cell(1, 7).Value = "بیش از ۶۰ روز";
         sheet.Cell(1, 8).Value = "جمع بدهی";
+        sheet.Cell(1, 9).Value = "ذخیره‌شده";
+        sheet.Cell(1, 10).Value = "ماندهٔ تأمین‌نشده";
+        sheet.Cell(1, 11).Value = "مطالبات ابطال";
         for (var i = 0; i < dto.Rows.Count; i++)
         {
             var r = dto.Rows[i];
@@ -52,6 +56,9 @@ public sealed class AgingReportController(AppDbContext dbContext, TimeProvider t
             sheet.Cell(i + 2, 6).Value = r.Overdue31To60;
             sheet.Cell(i + 2, 7).Value = r.Overdue60Plus;
             sheet.Cell(i + 2, 8).Value = r.TotalOpen;
+            sheet.Cell(i + 2, 9).Value = r.ProvisionedAmount;
+            sheet.Cell(i + 2, 10).Value = r.TotalOpen - r.ProvisionedAmount;
+            sheet.Cell(i + 2, 11).Value = r.ReceivableOpen;
         }
 
         using var stream = new MemoryStream();
@@ -75,15 +82,73 @@ public sealed class AgingReportController(AppDbContext dbContext, TimeProvider t
             .Where(i => i.Policy.Status != PolicyStatus.Cancelled)
             .Select(i => new
             {
+                i.Id,
                 i.Policy.CustomerId,
                 i.Policy.Customer.FullName,
                 i.Policy.Customer.Mobile,
                 i.DueDate,
+                i.SettlementDeadline,
+                i.Amount,
                 Balance = i.Amount - i.PaidAmount,
             })
             .ToListAsync(ct);
 
-        var rows = openInstallments
+        var installmentIds = openInstallments.Select(i => i.Id).ToList();
+        var allocations = await dbContext.PaymentAllocations
+            .AsNoTracking()
+            .Where(a => installmentIds.Contains(a.InstallmentId) && !a.Payment.IsDeleted)
+            .Select(a => new { a.InstallmentId, a.Amount, a.Payment.PaidOn })
+            .ToListAsync(ct);
+        var allocationsByInstallment = allocations
+            .GroupBy(a => a.InstallmentId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<(DateOnly PaidOn, decimal Amount)>)g
+                    .Select(a => (a.PaidOn, a.Amount))
+                    .ToList());
+
+        // The aging report must reconcile with the P&L: the provisioned (ذخیره‌شده) part of every
+        // open balance is exactly the ladder's cumulative expense at today, from the same calculator,
+        // so «جمع بدهی − ذخیره‌شده» equals the unreconciled receivable.
+        var allowanceLadder = (await dbContext.AllowanceTiers
+            .AsNoTracking()
+            .Select(t => new { t.MinDaysOverdue, t.Percent, t.EffectiveFrom })
+            .ToListAsync(ct))
+            .Select(t => new AllowanceTierStep(t.MinDaysOverdue, t.Percent, t.EffectiveFrom))
+            .ToList();
+        var orgSettings = await dbContext.OrgSettings
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.OrganizationId == currentUser.ActiveOrganizationId, ct);
+        var thresholdDays = orgSettings?.DefaultWriteOffDays ?? 30;
+        var provisioned = openInstallments.ToDictionary(
+            i => i.Id,
+            i => AllowanceCalculator.RecognizedAt(
+                i.SettlementDeadline, i.Amount, allocationsByInstallment.GetValueOrDefault(i.Id) ?? [],
+                thresholdDays, allowanceLadder, today));
+
+        // مطالبه از مشتری — open cancellation debts join the same aging buckets so a debtor whose
+        // policy was cancelled for non-payment is still listed. They carry no allowance provision
+        // (the P&L allowance covers installments only), so ProvisionedAmount stays zero for them.
+        var openReceivables = await dbContext.CustomerReceivables.AsNoTracking()
+            .Where(r => r.Status == CustomerReceivableStatus.Open)
+            .Select(r => new
+            {
+                r.CustomerId,
+                r.Customer.FullName,
+                r.Customer.Mobile,
+                r.IssuedOn,
+                r.Amount,
+            })
+            .ToListAsync(ct);
+
+        var debtItems = openInstallments
+            .Select(i => new AgingDebtItem(
+                i.CustomerId, i.FullName, i.Mobile, i.DueDate, i.Balance, provisioned[i.Id], 0m))
+            .Concat(openReceivables.Select(r => new AgingDebtItem(
+                r.CustomerId, r.FullName, r.Mobile, r.IssuedOn, r.Amount, 0m, r.Amount)))
+            .ToList();
+
+        var rows = debtItems
             .GroupBy(i => new { i.CustomerId, i.FullName, i.Mobile })
             .Select(g =>
             {
@@ -98,7 +163,9 @@ public sealed class AgingReportController(AppDbContext dbContext, TimeProvider t
                     Overdue31To60: buckets.Where(i => DaysOverdue(i.DueDate, today) is >= 31 and <= 60).Sum(i => i.Balance),
                     Overdue60Plus: buckets.Where(i => DaysOverdue(i.DueDate, today) > 60).Sum(i => i.Balance),
                     TotalOpen: buckets.Sum(i => i.Balance),
-                    OldestOverdueDueDate: buckets.Where(i => i.DueDate < today).Select(i => (DateOnly?)i.DueDate).Min());
+                    OldestOverdueDueDate: buckets.Where(i => i.DueDate < today).Select(i => (DateOnly?)i.DueDate).Min(),
+                    ProvisionedAmount: buckets.Sum(i => i.Provisioned),
+                    ReceivableOpen: buckets.Sum(i => i.ReceivableOpen));
             })
             // Worst debtors first: highest overdue total, then oldest due date as the tie-breaker.
             .OrderByDescending(r => r.Overdue1To30 + r.Overdue31To60 + r.Overdue60Plus)
@@ -122,8 +189,13 @@ public sealed class AgingReportController(AppDbContext dbContext, TimeProvider t
             rows.Sum(r => r.Overdue31To60),
             rows.Sum(r => r.Overdue60Plus),
             rows.Sum(r => r.TotalOpen),
-            filtered);
+            filtered,
+            rows.Sum(r => r.ProvisionedAmount));
     }
 
     private static int DaysOverdue(DateOnly dueDate, DateOnly today) => today.DayNumber - dueDate.DayNumber;
+
+    private sealed record AgingDebtItem(
+        Guid CustomerId, string FullName, string? Mobile, DateOnly DueDate, decimal Balance,
+        decimal Provisioned, decimal ReceivableOpen);
 }

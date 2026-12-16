@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa } from "../../lib/persian";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface ContractTemplateDto {
   id: string;
@@ -55,19 +56,15 @@ export function ContractTemplatesPage() {
         نگاشت نام قرارداد به «اقساطی بودن» — هیچ‌وقت فقط دنبال «اقساطی» نگردید
       </div>
 
-      {error && (
-        <div className="mb-4 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4 text-[12.5px]" />
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <b className="mb-3 block text-[13.5px] text-(--ice)">قراردادهای تعریف‌شده</b>
 
         {templates === null ? (
           <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>
         ) : (
-          <table className="mb-4 w-full text-[12.5px]">
+          <div className="mb-4 overflow-x-auto"><table className="w-full min-w-[430px] text-[12.5px]">
             <thead>
               <tr className="text-(--ice-3)">
                 <th className="pb-2 text-start font-normal">الگوی نام قرارداد</th>
@@ -91,10 +88,10 @@ export function ContractTemplatesPage() {
                 </tr>
               )}
             </tbody>
-          </table>
+          </table></div>
         )}
 
-        <div className="grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <input
             value={newTemplate.contractNamePattern}
             onChange={(e) => setNewTemplate((t) => ({ ...t, contractNamePattern: e.target.value }))}

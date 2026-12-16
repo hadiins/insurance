@@ -11,10 +11,12 @@ import { toJalaliDateTimeDisplay, toJalaliDisplay } from "../../lib/jalali";
 import { StatusBadge } from "../../components/StatusBadge";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
+import { MoneyInput } from "../../components/MoneyInput";
 import { EditInstallmentDialog, type EditInstallmentTarget } from "../installments/EditInstallmentDialog";
 import { RecordPaymentDialog } from "../today/RecordPaymentDialog";
+import { ENDORSEMENT_TYPE_LABELS, EndorsementDialog } from "./EndorsementDialog";
 import { SlideOver } from "../../components/SlideOver";
-import { CalendarBlankIcon, ClockIcon, CoinsIcon, PaperclipIcon, PencilSimpleIcon, ProhibitIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CalendarBlankIcon, ClockIcon, CoinsIcon, PaperclipIcon, PencilSimpleIcon, ProhibitIcon } from "@phosphor-icons/react";
 import { ErrorBanner } from "../../components/ErrorState";
 
 interface PolicyFilePayload {
@@ -41,6 +43,7 @@ interface PolicyEndorsementDto {
   issueDate: string;
   premiumDelta: number;
   serviceFeeDelta: number;
+  leviesDelta: number;
   description: string | null;
 }
 
@@ -51,6 +54,16 @@ interface PolicyCommissionRowDto {
   status: string;
   eligibleAt: string | null;
   paidAt: string | null;
+}
+
+interface CancelPreviewDto {
+  canCancelDirectly: boolean;
+  blocker: string | null;
+  collected: number;
+  elapsedMonths: number;
+  totalMonths: number;
+  elapsedPremium: number;
+  receivableDebt: number;
 }
 
 interface TimelineEntryDto {
@@ -80,6 +93,9 @@ interface PolicyFileDto {
   endorsements: PolicyEndorsementDto[];
   commissions: PolicyCommissionRowDto[];
   timeline: TimelineEntryDto[];
+  cancellationReason: string | null;
+  cancelledAt: string | null;
+  rowVersion: string | null;
 }
 
 const INSTALLMENT_STATUS_LABEL: Record<string, string> = {
@@ -123,14 +139,31 @@ export function PolicyFilePage() {
   const [busy, setBusy] = useState(false);
   const [editingInstallment, setEditingInstallment] = useState<EditInstallmentTarget | null>(null);
   const [tabSection, setTabSection] = useState<"installments" | "endorsements" | "commissions" | "timeline">("installments");
+  const [endorsementOpen, setEndorsementOpen] = useState(false);
   const [editNumberOpen, setEditNumberOpen] = useState(false);
   const [numberInput, setNumberInput] = useState("");
   const [numberReason, setNumberReason] = useState("");
   const [savingNumber, setSavingNumber] = useState(false);
   const [numberError, setNumberError] = useState<string | null>(null);
+  const [moneyOpen, setMoneyOpen] = useState(false);
+  const [moneyNet, setMoneyNet] = useState("");
+  const [moneyFee, setMoneyFee] = useState("");
+  const [moneyLevies, setMoneyLevies] = useState("");
+  const [moneyReason, setMoneyReason] = useState("");
+  const [savingMoney, setSavingMoney] = useState(false);
+  const [moneyError, setMoneyError] = useState<string | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelPreview, setCancelPreview] = useState<CancelPreviewDto | null>(null);
+  const [cancelPreviewLoading, setCancelPreviewLoading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [endorsementInitialType, setEndorsementInitialType] = useState<string | undefined>(undefined);
+  const [reopenOpen, setReopenOpen] = useState(false);
+  const [reopening, setReopening] = useState(false);
+  const [reopenReason, setReopenReason] = useState("");
+  const [reopenError, setReopenError] = useState<string | null>(null);
   const [settleOpen, setSettleOpen] = useState(false);
   const [settlePaying, setSettlePaying] = useState(false);
   const [marketerOpen, setMarketerOpen] = useState(false);
@@ -219,6 +252,46 @@ export function PolicyFilePage() {
     }
   }
 
+  function openMoneyDialog() {
+    if (!file) return;
+    setMoneyNet(String(Math.round(file.netPremium)));
+    setMoneyFee(String(Math.round(file.serviceFee)));
+    setMoneyLevies(String(Math.round(file.levies)));
+    setMoneyReason("");
+    setMoneyError(null);
+    setMoneyOpen(true);
+  }
+
+  async function saveMoney() {
+    if (!payload?.policyId) return;
+    const reason = moneyReason.trim();
+    if (!reason) {
+      setMoneyError("دلیل اصلاح مبلغ را وارد کنید.");
+      return;
+    }
+    const netPremium = Number(moneyNet || 0);
+    if (!(netPremium > 0)) {
+      setMoneyError("حق بیمه باید عددی بزرگ‌تر از صفر باشد.");
+      return;
+    }
+    setSavingMoney(true);
+    setMoneyError(null);
+    try {
+      await api.put(`/policies/${payload.policyId}/premium`, {
+        netPremium,
+        serviceFee: Number(moneyFee || 0),
+        levies: Number(moneyLevies || 0),
+        reason,
+      });
+      setMoneyOpen(false);
+      load();
+    } catch (err) {
+      setMoneyError(err instanceof ApiError ? err.message : "اصلاح مبلغ بیمه‌نامه ناموفق بود.");
+    } finally {
+      setSavingMoney(false);
+    }
+  }
+
   function openMarketerDialog() {
     if (!payload?.policyId || !file) return;
     setMarketerSelection(file.marketerId ?? "");
@@ -252,23 +325,48 @@ export function PolicyFilePage() {
   }
 
   async function cancelPolicy() {
-    if (!payload?.policyId) return;
+    if (!payload?.policyId || !cancelReason.trim()) return;
     setCancelling(true);
     setCancelError(null);
     try {
-      await api.put(`/policies/${payload.policyId}/cancel`, {});
+      await api.put(`/policies/${payload.policyId}/cancel`, { reason: cancelReason.trim() });
       setCancelOpen(false);
+      setCancelReason("");
+      setCancelPreview(null);
+      setNotice("بیمه‌نامه ابطال شد.");
       load();
     } catch (err) {
-      setCancelError(err instanceof ApiError ? err.message : "لغو بیمه‌نامه ناموفق بود.");
+      setCancelError(err instanceof ApiError ? err.message : "ابطال بیمه‌نامه ناموفق بود.");
     } finally {
       setCancelling(false);
+    }
+  }
+
+  async function reopenPolicy() {
+    if (!payload?.policyId || !reopenReason.trim()) return;
+    setReopening(true);
+    setReopenError(null);
+    try {
+      await api.put(`/policies/${payload.policyId}/reopen`, { reason: reopenReason.trim() });
+      setReopenOpen(false);
+      setReopenReason("");
+      load();
+    } catch (err) {
+      setReopenError(err instanceof ApiError ? err.message : "برگشت از ابطال ناموفق بود.");
+    } finally {
+      setReopening(false);
     }
   }
 
   return (
     <div>
       <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
+      {notice && (
+        <div className="mb-4.5 rounded-(--r-lg) border border-(--mint)/40 bg-(--mint)/10 px-3.5 py-2.5 text-[13px] text-(--mint)">
+          {notice}
+          <button type="button" onClick={() => setNotice(null)} className="ms-3 text-[11.5px] underline">بستن</button>
+        </div>
+      )}
 
       {!error && file === null && <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>}
 
@@ -278,16 +376,14 @@ export function PolicyFilePage() {
           <div className="mb-4.5 flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-xl font-extrabold tracking-tight text-(--ice)">
               پروندهٔ <em className="font-extralight not-italic text-(--ice-2)">{fa(file.policyNumber)}</em>
-              {file.status !== "Cancelled" && (
-                <button
-                  type="button"
-                  onClick={openEditNumber}
-                  title="ویرایش شمارهٔ بیمه‌نامه"
-                  className="grid h-6 w-6 place-items-center rounded-(--r) text-(--ice-3) transition-colors hover:bg-(--hov) hover:text-(--ice)"
-                >
-                  <PencilSimpleIcon size={13} weight="bold" />
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={openEditNumber}
+                title="ویرایش شمارهٔ بیمه‌نامه"
+                className="grid h-6 w-6 place-items-center rounded-(--r) text-(--ice-3) transition-colors hover:bg-(--hov) hover:text-(--ice)"
+              >
+                <PencilSimpleIcon size={13} weight="bold" />
+              </button>
             </h2>
             <div className="flex items-center gap-2">
               <StatusBadge tone={STATUS_TONE[file.status] ?? "neutral"}>
@@ -324,22 +420,69 @@ export function PolicyFilePage() {
                   تسویهٔ زودهنگام
                 </button>
               )}
-              {(file.status === "Active" || file.status === "PendingConfirmation") && (
+              {canWrite &&
+                file.status !== "Cancelled" &&
+                !file.installments.some((i) => i.paidAmount > 0) && (
+                  <button
+                    type="button"
+                    onClick={openMoneyDialog}
+                    disabled={busy}
+                    title="اصلاح مبلغ بیمه‌نامه — فقط تا پیش از ثبت هر پرداختی"
+                    className="inline-flex items-center gap-1 rounded-(--r) border border-(--edge-2) bg-transparent px-2.5 py-1 text-[11.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--hov) hover:text-(--ice) disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <CoinsIcon size={13} weight="bold" /> اصلاح مبلغ
+                  </button>
+                )}
+              {canWrite && (file.status === "Active" || file.status === "PendingConfirmation") && (
                 <button
                   type="button"
                   onClick={() => {
                     setCancelError(null);
+                    setCancelReason("");
+                    setCancelPreview(null);
+                    setCancelPreviewLoading(true);
                     setCancelOpen(true);
+                    if (payload?.policyId) {
+                      api
+                        .get<CancelPreviewDto>(`/policies/${payload.policyId}/cancel-preview`)
+                        .then((p) => setCancelPreview(p))
+                        .catch((err) => setCancelError(err instanceof ApiError ? err.message : "خطا در بارگذاری پیش‌نمایش ابطال"))
+                        .finally(() => setCancelPreviewLoading(false));
+                    } else {
+                      setCancelPreviewLoading(false);
+                    }
                   }}
                   disabled={busy}
-                  title="لغو بیمه‌نامه — فقط تا پیش از ثبت هر پرداختی"
+                  title="ابطال بیمه‌نامه — بیمه‌نامهٔ بدون پرداخت مستقیم ابطال می‌شود؛ پرداخت‌شده از طریق الحاقیه"
                   className="inline-flex items-center gap-1 rounded-(--r) border border-(--ember)/60 bg-transparent px-2.5 py-1 text-[11.5px] font-semibold text-(--ember) transition-colors hover:bg-(--ember)/10 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <ProhibitIcon size={13} weight="bold" /> لغو بیمه‌نامه
+                  <ProhibitIcon size={13} weight="bold" /> ابطال بیمه‌نامه
+                </button>
+              )}
+              {file.status === "Cancelled" && canWrite && file.cancellationReason && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReopenError(null);
+                    setReopenOpen(true);
+                  }}
+                  disabled={busy}
+                  title="برگشت از ابطال — دلیل برگشت در تاریخچه ثبت می‌شود"
+                  className="inline-flex items-center gap-1 rounded-(--r) border border-(--mint)/60 bg-transparent px-2.5 py-1 text-[11.5px] font-semibold text-(--mint) transition-colors hover:bg-(--mint)/10 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ArrowCounterClockwiseIcon size={13} weight="bold" /> برگشت از ابطال
                 </button>
               )}
             </div>
           </div>
+          {file.status === "Cancelled" && file.cancellationReason && (
+            <div className="mb-4.5 rounded-(--r-lg) border border-(--ember)/40 bg-(--ember)/8 p-3 text-[12.5px] leading-relaxed text-(--ice-2)">
+              <span className="font-semibold text-(--ember)">دلیل ابطال:</span> {file.cancellationReason}
+              {file.cancelledAt && (
+                <span className="text-(--ice-3)"> — {timeLabel(file.cancelledAt)}</span>
+              )}
+            </div>
+          )}
           <div className="mb-4.5 text-[12.5px] text-(--ice-3)">
             {file.insuranceLineNameFa} —{" "}
             <button type="button" onClick={openCustomer} className="text-(--mint) underline underline-offset-2">
@@ -362,12 +505,12 @@ export function PolicyFilePage() {
             )}
           </div>
 
-          <div className="mb-4.5 grid grid-cols-6 gap-3">
+          <div className="mb-4.5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
             <Fig label="حق‌بیمهٔ خالص" value={money(file.netPremium)} />
             <Fig label="عوارض قانونی" value={money(file.levies)} caption="در پورسانت بازاریاب نیست" />
             <Fig label="کارمزد خدمات" value={money(file.serviceFee)} />
             <Fig label="مالیات بر ارزش افزوده" value={money(file.vatAmount)} />
-            <Fig label="جمع دریافتی" value={money(file.totalReceivable)} />
+            <Fig label="جمع قابل دریافت" value={money(file.totalReceivable)} />
             <Fig label="پیش‌پرداخت" value={money(file.downPayment)} caption={downPaymentStatusCaption(file)} />
           </div>
 
@@ -381,7 +524,7 @@ export function PolicyFilePage() {
             </div>
           )}
 
-          <div className="mb-3 flex gap-2">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
             {(
               [
                 ["installments", `اقساط (${fa(file.installments.length)})`],
@@ -401,6 +544,15 @@ export function PolicyFilePage() {
                 {label}
               </button>
             ))}
+            {tabSection === "endorsements" && canWrite && file.status === "Active" && (
+              <button
+                type="button"
+                onClick={() => setEndorsementOpen(true)}
+                className="ms-auto rounded-(--r) border border-(--mint) bg-(--mint) px-3 py-1.5 text-[11.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105"
+              >
+                ثبت الحاقیه
+              </button>
+            )}
           </div>
 
           {tabSection === "installments" &&
@@ -475,7 +627,7 @@ export function PolicyFilePage() {
               <Table>
                 <thead>
                   <tr>
-                    {["شمارهٔ الحاقیه", "نوع", "تاریخ صدور", "تغییر حق‌بیمه", "تغییر کارمزد", "توضیح"].map((h) => (
+                    {["شمارهٔ الحاقیه", "نوع", "تاریخ صدور", "تغییر حق‌بیمه", "تغییر کارمزد", "تغییر عوارض", "توضیح"].map((h) => (
                       <Th key={h}>{h}</Th>
                     ))}
                   </tr>
@@ -484,10 +636,19 @@ export function PolicyFilePage() {
                   {file.endorsements.map((e) => (
                     <Tr key={e.id}>
                       <Td className="py-2.5 !text-[12.5px] text-(--ice-2)">{e.endorsementNo}</Td>
-                      <Td className="py-2.5 !text-[12.5px] text-(--ice-2)">{e.type}</Td>
+                      <Td className="py-2.5 !text-[12.5px] text-(--ice-2)">
+                        {ENDORSEMENT_TYPE_LABELS[e.type] ?? e.type}
+                      </Td>
                       <Td className="py-2.5 !text-[12.5px] text-(--ice-2)">{toJalaliDisplay(e.issueDate)}</Td>
-                      <Td className="py-2.5 !text-[12.5px] text-(--ice-2)">{money(e.premiumDelta)}</Td>
-                      <Td className="py-2.5 !text-[12.5px] text-(--ice-2)">{money(e.serviceFeeDelta)}</Td>
+                      <Td className={`py-2.5 !text-[12.5px] tabular-nums ${e.premiumDelta < 0 ? "text-(--ember)" : "text-(--ice-2)"}`}>
+                        {e.premiumDelta === 0 ? "—" : money(e.premiumDelta)}
+                      </Td>
+                      <Td className={`py-2.5 !text-[12.5px] tabular-nums ${e.serviceFeeDelta < 0 ? "text-(--ember)" : "text-(--ice-2)"}`}>
+                        {e.serviceFeeDelta === 0 ? "—" : money(e.serviceFeeDelta)}
+                      </Td>
+                      <Td className={`py-2.5 !text-[12.5px] tabular-nums ${e.leviesDelta < 0 ? "text-(--ember)" : "text-(--ice-2)"}`}>
+                        {e.leviesDelta === 0 ? "—" : money(e.leviesDelta)}
+                      </Td>
                       <Td className="py-2.5 !text-[12.5px] text-(--ice-2)">{e.description ?? "—"}</Td>
                     </Tr>
                   ))}
@@ -548,6 +709,27 @@ export function PolicyFilePage() {
         </>
       )}
 
+      {endorsementOpen && file && (
+        <EndorsementDialog
+          policyId={file.policyId}
+          policyNumber={file.policyNumber}
+          policyStatus={file.status}
+          isInstallment={file.installments.length > 0}
+          hasOpenInstallments={file.installments.some((i) => i.status !== "Settled")}
+          rowVersion={file.rowVersion}
+          initialType={endorsementInitialType}
+          onClose={() => {
+            setEndorsementOpen(false);
+            setEndorsementInitialType(undefined);
+          }}
+          onSaved={(t) => {
+            load();
+            if (t === "CancelPolicy") setNotice("ابطال بیمه‌نامه با الحاقیه ثبت شد.");
+            else setNotice("الحاقیه ثبت شد.");
+          }}
+        />
+      )}
+
       {editingInstallment && (
         <EditInstallmentDialog
           target={editingInstallment}
@@ -555,6 +737,62 @@ export function PolicyFilePage() {
           onSaved={load}
         />
       )}
+
+      <Dialog.Root open={moneyOpen} onOpenChange={(open) => !open && !savingMoney && setMoneyOpen(false)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
+          <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
+            <div className="w-full max-w-[440px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+              <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">اصلاح مبلغ بیمه‌نامه</Dialog.Title>
+              <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
+                حق بیمه یا کارمزد اشتباه را درست کنید. مالیات و مبلغ کل از نو حساب می‌شوند و اقساط باز
+                — اگر ساخته شده باشند — به نسبت مبلغ جدید بازمی‌گردند. این اصلاح فقط تا پیش از ثبت هر
+                پرداختی ممکن است و با دلیل در تاریخچهٔ پرونده می‌ماند.
+              </Dialog.Description>
+              <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1.5 block text-[11.5px] text-(--ice-3)">حق بیمه (تومان)</span>
+                  <MoneyInput value={moneyNet} onChange={setMoneyNet} placeholder="۰" />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[11.5px] text-(--ice-3)">کارمزد (تومان)</span>
+                  <MoneyInput value={moneyFee} onChange={setMoneyFee} placeholder="۰" />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[11.5px] text-(--ice-3)">عوارض (تومان)</span>
+                  <MoneyInput value={moneyLevies} onChange={setMoneyLevies} placeholder="۰" />
+                </label>
+                <div className="block">
+                  <span className="mb-1.5 block text-[11.5px] text-(--ice-3)">مبلغ کل فعلی</span>
+                  <div className="rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13.5px] tabular-nums text-(--ice-3)">
+                    {money(file?.totalReceivable ?? 0)} تومان
+                  </div>
+                </div>
+              </div>
+              <textarea
+                value={moneyReason}
+                onChange={(e) => setMoneyReason(e.target.value)}
+                rows={2}
+                maxLength={200}
+                placeholder="دلیل اصلاح (الزامی) — مثلاً: اشتباه در ورود مبلغ حق بیمه"
+                className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+              />
+              <ErrorBanner message={moneyError} className="mt-3 text-[12px]" />
+              <div className="mt-5 flex justify-end gap-2">
+                <button type="button" onClick={() => setMoneyOpen(false)} disabled={savingMoney} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
+                <button
+                  type="button"
+                  onClick={() => void saveMoney()}
+                  disabled={savingMoney || !moneyReason.trim() || !moneyNet}
+                  className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {savingMoney ? "در حال ذخیره…" : "ذخیره"}
+                </button>
+              </div>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       <Dialog.Root open={editNumberOpen} onOpenChange={(open) => !open && !savingNumber && setEditNumberOpen(false)}>
         <Dialog.Portal>
@@ -739,21 +977,96 @@ export function PolicyFilePage() {
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
           <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
-            <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
-              <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">لغو بیمه‌نامه</Dialog.Title>
+            <div className="w-full max-w-[460px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+              <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ابطال بیمه‌نامه</Dialog.Title>
               <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
-                آیا از لغو بیمه‌نامهٔ «{file ? fa(file.policyNumber) : ""}» مطمئن هستید؟ لغو فقط تا پیش از ثبت هر پرداختی مجاز است؛ پس از لغو، این بیمه‌نامه از همهٔ فهرست‌های کاری حذف می‌شود و وضعیت آن «باطل‌شده» می‌ماند.
+                {cancelPreviewLoading
+                  ? "در حال بررسی امکان ابطال…"
+                  : cancelPreview && !cancelPreview.canCancelDirectly
+                    ? cancelPreview.blocker ?? "این بیمه‌نامه پرداخت دارد؛ ابطال از طریق الحاقیه انجام می‌شود."
+                    : `آیا از ابطال بیمه‌نامهٔ «${file ? fa(file.policyNumber) : ""}» مطمئن هستید؟`}
               </Dialog.Description>
+
+              {cancelPreview && (
+                <div className="mt-3 rounded-(--r) border border-(--edge) bg-(--pane) p-3 text-[12px] tabular-nums text-(--ice-2)">
+                  <div>وصول‌شده از مشتری: {money(cancelPreview.collected)} تومان</div>
+                  <div>مدت سپری‌شده: {fa(cancelPreview.elapsedMonths)} از {fa(cancelPreview.totalMonths)} ماه</div>
+                  <div>سهم مدت سپری‌شده: {money(cancelPreview.elapsedPremium)} تومان</div>
+                  <div className="font-semibold text-(--ember)">بدهی مشتری پس از ابطال: {money(cancelPreview.receivableDebt)} تومان</div>
+                </div>
+              )}
+
+              {cancelPreview?.canCancelDirectly && (
+                <textarea
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  rows={2}
+                  maxLength={300}
+                  placeholder="دلیل ابطال (الزامی) — مثلاً: انصراف مشتری پیش از پرداخت"
+                  className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--ember)"
+                />
+              )}
               <ErrorBanner message={cancelError} className="mt-3 text-[12px]" />
               <div className="mt-5 flex justify-end gap-2">
                 <button type="button" onClick={() => setCancelOpen(false)} disabled={cancelling} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
+                {cancelPreview?.canCancelDirectly ? (
+                  <button
+                    type="button"
+                    onClick={() => void cancelPolicy()}
+                    disabled={cancelling || !cancelReason.trim() || cancelPreviewLoading}
+                    className="rounded-(--r) border border-(--ember) bg-(--ember) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {cancelling ? "در حال ابطال…" : "ابطال بیمه‌نامه"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCancelOpen(false);
+                      setEndorsementInitialType("CancelPolicy");
+                      setEndorsementOpen(true);
+                    }}
+                    disabled={cancelPreviewLoading}
+                    className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    ابطال با ثبت الحاقیه
+                  </button>
+                )}
+              </div>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root open={reopenOpen} onOpenChange={(open) => !open && !reopening && setReopenOpen(false)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
+          <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
+            <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+              <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">برگشت از ابطال</Dialog.Title>
+              <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
+                بیمه‌نامهٔ «{file ? fa(file.policyNumber) : ""}» به وضعیت پیش از ابطال برمی‌گردد و سهم‌های
+                پورسانتِ پرداخت‌نشده‌ای که هنگام لغو کسر شده بودند احیا می‌شوند. اگر پرداختی برای این
+                بیمه‌نامه ثبت شده باشد، برگشت ممکن نیست.
+              </Dialog.Description>
+              <textarea
+                value={reopenReason}
+                onChange={(e) => setReopenReason(e.target.value)}
+                rows={2}
+                maxLength={300}
+                placeholder="دلیل برگشت از ابطال (الزامی)"
+                className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+              />
+              <ErrorBanner message={reopenError} className="mt-3 text-[12px]" />
+              <div className="mt-5 flex justify-end gap-2">
+                <button type="button" onClick={() => setReopenOpen(false)} disabled={reopening} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
                 <button
                   type="button"
-                  onClick={() => void cancelPolicy()}
-                  disabled={cancelling}
-                  className="rounded-(--r) border border-(--ember) bg-(--ember) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={() => void reopenPolicy()}
+                  disabled={reopening || !reopenReason.trim()}
+                  className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {cancelling ? "در حال لغو…" : "لغو بیمه‌نامه"}
+                  {reopening ? "در حال برگشت…" : "برگشت از ابطال"}
                 </button>
               </div>
             </div>

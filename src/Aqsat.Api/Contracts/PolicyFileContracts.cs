@@ -32,13 +32,21 @@ public sealed record PolicyFileDto(
     IReadOnlyList<PolicyInstallmentDto> Installments,
     IReadOnlyList<PolicyEndorsementDto> Endorsements,
     IReadOnlyList<PolicyCommissionRowDto> Commissions,
-    IReadOnlyList<TimelineEntryDto> Timeline);
+    IReadOnlyList<TimelineEntryDto> Timeline,
+    /// <summary>Whatever the operator typed as the cancellation reason, and when. Null for a
+    /// policy cancelled by the credit chain's rejection (terminal) or never cancelled.</summary>
+    string? CancellationReason = null,
+    DateTimeOffset? CancelledAt = null,
+    /// <summary>Optimistic-concurrency token for the endorsement form: it must post back the
+    /// version it previewed, so a schedule edit made meanwhile cannot be silently overwritten.
+    /// Base64 because JSON has no rowversion type.</summary>
+    string? RowVersion = null);
 
 public sealed record PolicyInstallmentDto(
     Guid Id, int SeqNo, DateOnly DueDate, DateOnly SettlementDeadline, decimal Amount, decimal PaidAmount, decimal Balance, string Status, bool IsManuallyEdited, DateOnly? PaidOn = null);
 
 public sealed record PolicyEndorsementDto(
-    Guid Id, string EndorsementNo, string Type, DateOnly IssueDate, decimal PremiumDelta, decimal ServiceFeeDelta, string? Description);
+    Guid Id, string EndorsementNo, string Type, DateOnly IssueDate, decimal PremiumDelta, decimal ServiceFeeDelta, decimal LeviesDelta, string? Description);
 
 public sealed record PolicyCommissionRowDto(
     Guid Id, int? InstallmentSeqNo, decimal Amount, string Status, DateTimeOffset? EligibleAt, DateTimeOffset? PaidAt);

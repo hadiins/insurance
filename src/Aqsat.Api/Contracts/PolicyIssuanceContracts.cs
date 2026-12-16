@@ -100,9 +100,16 @@ public sealed record CreatePolicyRequest(
     /// <summary>عوارض قانونی حق بیمه — اختیاری. وقتی منبع، عوارض را جدا از حق بیمه می‌دهد، این
     /// مبلغ وارد می‌شود تا از پایهٔ پورسانت بازاریاب خارج بماند (Policy.Levies)؛ مبلغ قابل
     /// پرداخت مشتری (TotalReceivable) همچنان شامل آن است. صفر یعنی منبع عوارض جدا ندارد.</summary>
-    decimal Levies = 0);
+    decimal Levies = 0,
+    /// <summary>Owner decision 2026-12-13 — the wizard's step-3 numbers travel WITH the issuance, so
+    /// the policy and its schedule commit in one transaction and nothing exists before the operator
+    /// confirms the preview. Omitted = the old two-step path (POST /{id}/schedule later).</summary>
+    decimal? DownPayment = null,
+    int? InstallmentCount = null,
+    DateOnly? DownPaymentDueDate = null);
 
-public sealed record CreatePolicyResultDto(Guid PolicyId, string PolicyNumber, Guid CustomerId);
+public sealed record CreatePolicyResultDto(
+    Guid PolicyId, string PolicyNumber, Guid CustomerId, ScheduleResultDto? Schedule = null);
 
 /// <summary>docs/TASK-24-POLICY-NUMBER.md §2/§3 — everything the issuance form needs to render the
 /// locked segments and a live composed preview, without generating the official number itself.
@@ -132,6 +139,20 @@ public sealed record PolicyNumberWarningsDto(IReadOnlyList<string> Warnings);
 /// rate is never sent by the client: the server locks the marketer's active rate for the policy's
 /// line, exactly like issuance does.</summary>
 public sealed record SetPolicyMarketerRequest(Guid? MarketerId);
+
+/// <summary>
+/// اصلاح مبلغ بیمه‌نامه — corrects a premium typed wrong at issuance, before any money has moved.
+/// The client sends the full new figures (not deltas): the operator is fixing a value, and a delta
+/// form would force them to do the subtraction by hand. Reason is mandatory and rides into the
+/// audit row. Rejected once any payment exists or an installment has money on it.
+/// </summary>
+public sealed record CorrectPolicyMoneyRequest(
+    decimal NetPremium, decimal ServiceFee, decimal Levies, string? Reason = null);
+
+/// <summary>What the corrected policy now owes — the total is recomputed server-side (VAT from
+/// the issue-date rate), so the form never shows an arithmetic the ledger does not hold.</summary>
+public sealed record CorrectPolicyMoneyResultDto(
+    decimal NetPremium, decimal ServiceFee, decimal Levies, decimal VatAmount, decimal TotalReceivable);
 
 /// <summary>One selectable marketer for the issuance form / policy file. RatePercent is the
 /// marketer's rate for the relevant insurance line on the relevant date, or null when no active

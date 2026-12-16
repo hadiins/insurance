@@ -24,6 +24,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<UserOrgRole> UserOrgRoles => Set<UserOrgRole>();
 
     public DbSet<Customer> Customers => Set<Customer>();
+    // مطالبه از مشتری — open debt created when a policy is cancelled (earned premium for the
+    // elapsed coverage minus what was actually collected); RLS-covered via AgencyAccessPolicy.
+    public DbSet<CustomerReceivable> CustomerReceivables => Set<CustomerReceivable>();
     public DbSet<CustomerPortalInvitation> CustomerPortalInvitations => Set<CustomerPortalInvitation>();
     public DbSet<PortalInvitationTokenIndex> PortalInvitationTokenIndex => Set<PortalInvitationTokenIndex>();
     public DbSet<CustomerPaymentLink> CustomerPaymentLinks => Set<CustomerPaymentLink>();

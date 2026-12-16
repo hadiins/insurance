@@ -6,6 +6,7 @@ import { JalaliDateField } from "../../components/JalaliDateField";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { CalendarBlankIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface CollectionsReportRow {
   policyNumber: string;
@@ -104,13 +105,9 @@ export function CollectionsReportPage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">وصولی، نرخ به‌موقع‌بودن و تحلیل نکول</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3.5 grid grid-cols-2 gap-3">
           <div>
             <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">از تاریخ</label>
@@ -143,7 +140,7 @@ export function CollectionsReportPage() {
       </div>
 
       {summary && (
-        <div className="mb-4.5 grid grid-cols-6 gap-3">
+        <div className="mb-4.5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           <Fig label="تعداد اقساط" value={fa(summary.totalCount)} />
           <Fig label="جمع سررسید" value={money(summary.totalDue)} />
           <Fig label="وصول‌شده" value={money(summary.totalCollected)} tone="mint" />

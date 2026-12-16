@@ -21,7 +21,7 @@ import { JalaliDateField } from "../../components/JalaliDateField";
 import { CollapsibleSection } from "../../components/CollapsibleSection";
 import { addDaysIsoLocal, addOneJalaliYear, toJalaliDateTimeDisplay, toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { MoneyInput } from "../../components/MoneyInput";
-import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS } from "../../components/form";
+import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS, RequiredMark } from "../../components/form";
 import { PolicyVerificationStep } from "./PolicyVerificationStep";
 import { WarningIcon } from "@phosphor-icons/react";
 import type { CreditReportDto } from "../../components/CreditReportCard";
@@ -44,6 +44,8 @@ interface CreatePolicyResultDto {
   policyId: string;
   policyNumber: string;
   customerId: string;
+  /** Present only when the issuance carried the confirmed schedule (atomic path). */
+  schedule: ScheduleResultDto | null;
 }
 
 interface MarketerOptionDto {
@@ -95,6 +97,15 @@ interface ScheduleResultDto {
   installments: ScheduleInstallmentDto[];
 }
 
+/** Dry-run answer of POST /policies/schedule-preview — no policy exists yet. */
+interface SchedulePreviewDto {
+  exceedsMaxInstallments: boolean;
+  totalReceivable: number;
+  downPayment: number;
+  totalInstallments: number;
+  installments: ScheduleInstallmentDto[];
+}
+
 interface CashBoxDto {
   id: string;
   name: string;
@@ -127,6 +138,11 @@ interface WizardDraft {
   manualNumberInput: string;
   paymentType: PaymentType;
   marketerId: string;
+  installmentCount: string;
+  downPayment: string;
+  downPaymentTouched: boolean;
+  deferDp: boolean;
+  deferDpDate: string;
 }
 
 const TODAY = todayIsoLocal();
@@ -284,11 +300,14 @@ export function NewPolicyPage() {
 
   const [plate, setPlate] = useState<PlateParts>(EMPTY_PLATE);
 
-  // Step 3 — the schedule. The policy row itself is created at the step-2→3 transition.
+  // Step 3 — the schedule. Owner decision 2026-12-13: step 3 is a DRY RUN. The policy row is
+  // created only when the operator confirms, together with its installments, in one transaction —
+  // so steps 1 and 2 stay freely revisitable and no orphan policy is left behind.
   const [created, setCreated] = useState<CreatePolicyResultDto | null>(null);
   const [installmentCount, setInstallmentCount] = useState("");
   const [downPayment, setDownPayment] = useState("");
   const [downPaymentTouched, setDownPaymentTouched] = useState(false);
+  const [preview, setPreview] = useState<SchedulePreviewDto | null>(null);
   const [scheduling, setScheduling] = useState(false);
   const [scheduleResult, setScheduleResult] = useState<ScheduleResultDto | null>(null);
   const [scheduledDownPayment, setScheduledDownPayment] = useState(0);
@@ -355,8 +374,9 @@ export function NewPolicyPage() {
   const [marketerOptions, setMarketerOptions] = useState<MarketerOptionDto[] | null>(null);
   const [marketerOptionsError, setMarketerOptionsError] = useState<string | null>(null);
 
-  // Draft survival across refresh — only steps 1-2 are safe to restore: from step 3 on the policy
-  // row already exists server-side (`created`), and re-running the wizard would duplicate it.
+  // Draft survival across refresh — steps 1-3 are safe to restore now that the policy row is born
+  // only when the schedule is CONFIRMED (owner decision 2026-12-13); from that click on (`created`)
+  // the draft is dropped so re-running the wizard can never duplicate an issued policy.
   const [draft, setDraft, clearDraft] = useDraftState<WizardDraft | null>("wizard", null);
   const [draftRestored, setDraftRestored] = useState(false);
 
@@ -371,7 +391,7 @@ export function NewPolicyPage() {
       clearDraft();
       if (renewal.insuranceLineId) setForm((f) => ({ ...f, insuranceLineId: renewal.insuranceLineId! }));
       if (renewal.nationalId) setNationalIdInput(renewal.nationalId);
-    } else if (draft === null || draft.step > 2) {
+    } else if (draft === null || draft.step > 3) {
       clearDraft();
     } else {
       setForm(draft.form);
@@ -382,6 +402,11 @@ export function NewPolicyPage() {
       setManualNumberInput(draft.manualNumberInput);
       setPaymentType(draft.paymentType);
       setMarketerId(draft.marketerId ?? "");
+      setInstallmentCount(draft.installmentCount ?? "");
+      setDownPayment(draft.downPayment ?? "");
+      setDownPaymentTouched(draft.downPaymentTouched ?? false);
+      setDeferDp(draft.deferDp ?? false);
+      setDeferDpDate(draft.deferDpDate ?? defaultDeferredDate);
       setStep(draft.step);
     }
     setDraftRestored(true);
@@ -390,9 +415,9 @@ export function NewPolicyPage() {
 
   useEffect(() => {
     if (!draftRestored) return;
-    // Once the policy exists server-side (step > 2) or the wizard is finished, the draft must
+    // Once the policy exists server-side (`created`) or the wizard is finished, the draft must
     // not survive — restoring it would re-issue an already-issued policy.
-    if (finalized || step > 2) {
+    if (finalized || created !== null || step > 3) {
       clearDraft();
       return;
     }
@@ -406,9 +431,14 @@ export function NewPolicyPage() {
       manualNumberInput,
       paymentType,
       marketerId,
+      installmentCount,
+      downPayment,
+      downPaymentTouched,
+      deferDp,
+      deferDpDate,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftRestored, step, form, plate, nationalIdInput, serialInput, manualEntry, manualNumberInput, paymentType, marketerId]);
+  }, [draftRestored, step, form, plate, nationalIdInput, serialInput, manualEntry, manualNumberInput, paymentType, marketerId, installmentCount, downPayment, downPaymentTouched, deferDp, deferDpDate]);
 
   useEffect(() => {
     api
@@ -525,21 +555,25 @@ export function NewPolicyPage() {
     setTitle(tabKey, finalPolicyNumber ? `بیمه‌نامه — ${finalPolicyNumber}` : "ثبت بیمه‌نامه");
   }, [finalPolicyNumber, tabKey, setTitle]);
 
-  // Step 3 — suggest the down payment for the entered installment count (the server-side
-  // DownPaymentSuggester), until the agent overrides it by typing.
+  const formTotalReceivable =
+    (Number(form.netPremium) || 0) + (Number(form.levies) || 0) + (Number(form.serviceFee) || 0);
+
+  // Step 3 — suggest the down payment for the entered installment count (the same server-side
+  // DownPaymentSuggester, fed from the form because the policy does not exist yet), until the
+  // agent overrides it by typing.
   useEffect(() => {
-    if (!created || downPaymentTouched) return;
+    if (downPaymentTouched) return;
     const count = Number(installmentCount);
-    if (!Number.isFinite(count) || count <= 0) return;
+    if (!Number.isFinite(count) || count <= 0 || formTotalReceivable <= 0) return;
     const handle = setTimeout(() => {
       api
-        .get<number>(`/policies/${created.policyId}/suggest-down-payment?installmentCount=${count}`)
+        .get<number>(`/policies/schedule-suggest-down-payment?installmentCount=${count}&totalReceivable=${formTotalReceivable}`)
         .then((s) => setDownPayment(String(s)))
         .catch(() => {});
     }, 300);
     return () => clearTimeout(handle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [created, installmentCount, downPaymentTouched]);
+  }, [installmentCount, downPaymentTouched, formTotalReceivable]);
 
   // Step 5 — cash boxes / bank accounts are only needed once the receipt form is reachable.
   useEffect(() => {
@@ -564,6 +598,12 @@ export function NewPolicyPage() {
     // restoring an older local draft therefore gets a consistent one-Jalali-year policy duration.
     if (field === "startDate") {
       next.endDate = addOneJalaliYear(value) ?? next.endDate;
+    }
+    // Step 3 shows a DRY-RUN of figures computed from these fields. An operator who steps back to
+    // change the premium (or the period) and returns must not confirm against the OLD numbers, so
+    // any change to a scheduling input drops the preview and the confirm button with it.
+    if (field === "netPremium" || field === "levies" || field === "serviceFee" || field === "startDate" || field === "endDate") {
+      setPreview(null);
     }
     setForm(next);
     setDirty(tabKey, true);
@@ -733,7 +773,12 @@ export function NewPolicyPage() {
     }
   }
 
-  async function savePolicy() {
+  async function savePolicy(schedule?: {
+    installmentCount: number;
+    downPayment: number;
+    deferred: boolean;
+    deferredDate: string | null;
+  }) {
     if (!selectedLine) {
       setError("نوع بیمه‌نامه را انتخاب کنید.");
       return;
@@ -767,7 +812,7 @@ export function NewPolicyPage() {
       }
     }
     if (selectedLine.requiresVehicle && !isPlateFilled(plate)) {
-      setError("شماره پلاک کامل نیست.");
+      setError("شماره پلاک کامل نیست — در گام ۲ پلاک را کامل کنید.");
       return;
     }
     if (form.manufactureYear.trim()
@@ -848,6 +893,11 @@ export function NewPolicyPage() {
         paymentType,
         marketerId: marketerId || null,
         insurerName: form.insurerName.trim() || null,
+        // The confirmed schedule travels with the issuance: the policy, its installments and both
+        // commission ledgers commit in one transaction (owner decision 2026-12-13).
+        downPayment: schedule ? schedule.downPayment : null,
+        installmentCount: schedule ? schedule.installmentCount : null,
+        downPaymentDueDate: schedule?.deferred ? schedule.deferredDate : null,
       });
       setCreated(createdResult);
       if (renewal?.renewalWatchId) {
@@ -857,8 +907,22 @@ export function NewPolicyPage() {
           .post(`/renewal-watches/${renewal.renewalWatchId}/convert`, { policyId: createdResult.policyId })
           .catch(() => setError("بیمهنامه ثبت شد، ولی پیگیری تمدید بسته نشد. آن را از صفحهی تمدیدها ببندید."));
       }
-      setStep(paymentType === "cash" ? 5 : 3);
-      setDirty(tabKey, true); // the wizard is still mid-flight (schedule + receipt pending)
+      if (schedule) {
+        setScheduleResult(
+          createdResult.schedule ?? {
+            policyId: createdResult.policyId,
+            exceedsMaxInstallments: preview?.exceedsMaxInstallments ?? false,
+            installments: preview?.installments ?? [],
+          },
+        );
+        setScheduledDownPayment(schedule.downPayment);
+        setScheduledDeferred(schedule.deferred);
+        setScheduledDeferredDate(schedule.deferred ? schedule.deferredDate : null);
+        setStep(verificationEnabled ? 4 : 5);
+      } else {
+        setStep(5);
+      }
+      setDirty(tabKey, true); // the wizard is still mid-flight (receipt pending)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "ثبت بیمه‌نامه ناموفق بود.");
     } finally {
@@ -866,31 +930,53 @@ export function NewPolicyPage() {
     }
   }
 
-  async function generateSchedule() {
-    if (!created) return;
+  // Step 3 — dry run. Nothing is written here: the operator reviews the exact installments first,
+  // and only «تأیید و ثبت بیمه‌نامه» issues the policy plus that same schedule in one transaction.
+  async function previewSchedule() {
     const count = Number(installmentCount);
     if (!Number.isFinite(count) || count <= 0) {
       setError("تعداد اقساط باید مثبت باشد.");
+      return;
+    }
+    if (formTotalReceivable <= 0) {
+      setError("مبلغ کل باید مثبت باشد.");
+      return;
+    }
+    const endDate = form.endDate || addOneJalaliYear(form.startDate);
+    if (!endDate) {
+      setError("تاریخ شروع معتبر نیست؛ تاریخ پایان قابل محاسبه نیست.");
       return;
     }
 
     setScheduling(true);
     setError(null);
     try {
-      const result = await api.post<ScheduleResultDto>(`/policies/${created.policyId}/schedule`, {
+      const result = await api.post<SchedulePreviewDto>("/policies/schedule-preview", {
+        netPremium: Number(form.netPremium) || 0,
+        levies: Number(form.levies) || 0,
+        serviceFee: Number(form.serviceFee) || 0,
+        startDate: form.startDate,
+        endDate,
         downPayment: Number(downPayment) || 0,
         installmentCount: count,
-        downPaymentDueDate: deferDp ? deferDpDate : null,
       });
-      setScheduleResult(result);
-      setScheduledDownPayment(Number(downPayment) || 0);
-      setScheduledDeferred(deferDp);
-      setScheduledDeferredDate(deferDp ? deferDpDate : null);
+      setPreview(result);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تولید اقساط ناموفق بود.");
+      setPreview(null);
+      setError(err instanceof ApiError ? err.message : "پیش‌نمایش اقساط ناموفق بود.");
     } finally {
       setScheduling(false);
     }
+  }
+
+  function confirmSchedule() {
+    if (!preview) return;
+    savePolicy({
+      installmentCount: Number(installmentCount),
+      downPayment: Number(downPayment) || 0,
+      deferred: deferDp,
+      deferredDate: deferDp ? deferDpDate : null,
+    });
   }
 
   async function receiveDownPayment() {
@@ -1063,6 +1149,7 @@ export function NewPolicyPage() {
     setDownPayment("");
     setDownPaymentTouched(false);
     setScheduling(false);
+    setPreview(null);
     setScheduleResult(null);
     setScheduledDownPayment(0);
     setScheduledDeferred(false);
@@ -1287,12 +1374,13 @@ export function NewPolicyPage() {
                 </div>
               )}
               <div className="grid grid-cols-2 gap-3.5">
-                <Field label="نام" value={form.customerFirstName} onChange={(v) => update("customerFirstName", v)} />
-                <Field label="نام خانوادگی" value={form.customerLastName} onChange={(v) => update("customerLastName", v)} />
+                <Field label="نام" required value={form.customerFirstName} onChange={(v) => update("customerFirstName", v)} />
+                <Field label="نام خانوادگی" required value={form.customerLastName} onChange={(v) => update("customerLastName", v)} />
                 {form.customerKind === "ForeignPassportOnly" ? (
                   <>
                     <Field
                       label="شمارهٔ پاسپورت"
+                      required
                       value={form.customerPassportNumber}
                       onChange={(v) => update("customerPassportNumber", toLatinDigits(v).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 15))}
                     />
@@ -1301,11 +1389,12 @@ export function NewPolicyPage() {
                 ) : (
                   <Field
                     label={form.customerKind === "ForeignResident" ? "کد ملی اتباع (سری ۹۹۶)" : "کد ملی"}
+                    required
                     value={form.customerNationalId}
                     onChange={(v) => update("customerNationalId", toLatinDigits(v).replace(/\D/g, "").slice(0, 10))}
                   />
                 )}
-                <Field label="شمارهٔ همراه" value={form.customerMobile} onChange={(v) => update("customerMobile", v)} placeholder="۰۹۱۲۳۴۵۶۷۸۹" />
+                <Field label="شمارهٔ همراه" required value={form.customerMobile} onChange={(v) => update("customerMobile", v)} placeholder="۰۹۱۲۳۴۵۶۷۸۹" />
               </div>
               {/* AGENTS.md §1.2 — optional identity details stay folded away; the wizard still
                   validates them exactly as before when the agent does fill them in. */}
@@ -1355,7 +1444,10 @@ export function NewPolicyPage() {
           )}
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">نوع بیمه‌نامه</label>
+              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">
+                نوع بیمه‌نامه
+                <RequiredMark />
+              </label>
               <select
                 value={form.insuranceLineId}
                 onChange={(e) => {
@@ -1496,13 +1588,14 @@ export function NewPolicyPage() {
               )}
             </div>
 
-            <DateField label="تاریخ صدور" value={form.issueDate} onChange={(v) => update("issueDate", v)} />
-            <DateField label="تاریخ شروع" value={form.startDate} onChange={(v) => update("startDate", v)} />
-            <DateField label="تاریخ پایان" value={form.endDate} onChange={(v) => update("endDate", v)} />
+            <DateField label="تاریخ صدور" required value={form.issueDate} onChange={(v) => update("issueDate", v)} />
+            <DateField label="تاریخ شروع" required value={form.startDate} onChange={(v) => update("startDate", v)} />
+            <DateField label="تاریخ پایان" required value={form.endDate} onChange={(v) => update("endDate", v)} />
 
             {selectedLine?.requiresVehicle && (
               <>
                 <PlateField
+                  required
                   value={plate}
                   onChange={(v) => {
                     setPlate(v);
@@ -1541,8 +1634,19 @@ export function NewPolicyPage() {
           </div>
 
           <div className="mt-4 flex gap-2">
-            <button type="button" onClick={savePolicy} disabled={saving || created !== null || lines === null} className={BTN_PRIMARY}>
-              {created !== null ? "بیمه‌نامه ثبت شده" : saving ? "در حال ثبت..." : "ثبت بیمه‌نامه و ادامه"}
+            <button
+              type="button"
+              onClick={() => (paymentType === "cash" ? savePolicy() : setStep(3))}
+              disabled={saving || created !== null || lines === null}
+              className={BTN_PRIMARY}
+            >
+              {created !== null
+                ? "بیمه‌نامه ثبت شده"
+                : saving
+                  ? "در حال ثبت..."
+                  : paymentType === "cash"
+                    ? "ثبت بیمه‌نامه و ادامه"
+                    : "ادامه به پیش‌نمایش اقساط"}
             </button>
             <button type="button" onClick={() => setStep(1)} disabled={created !== null} className={BTN_SECONDARY}>
               مرحلهٔ قبل
@@ -1551,49 +1655,58 @@ export function NewPolicyPage() {
         </div>
       )}
 
-      {step === 3 && created && (
+      {step === 3 && created === null && paymentType === "installment" && (
         <div className="rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
           <div className="mb-1 text-[13.5px] font-bold text-(--ice)">
-            بیمه‌نامهٔ <span className="tabular-nums">{created.policyNumber}</span> ثبت شد — پیشپرداخت و اقساط
+            اقساط و پیش‌پرداخت — بیمه‌نامهٔ{" "}
+            <span className="tabular-nums">{finalPolicyNumber}</span>
           </div>
           <div className="mb-3.5 text-[12.5px] leading-relaxed text-(--ice-3)">
-            مبلغ کل دریافتی: <b className="tabular-nums text-(--ice)">{money((Number(form.netPremium) || 0) + (Number(form.levies) || 0) + (Number(form.serviceFee) || 0))}</b> تومان —
-            تعداد اقساط و پیشپرداخت را مشخص کنید (پیشپرداخت ۰ یعنی فقط اقساط).
+            هنوز چیزی ثبت نشده است. مبلغ کل دریافتی:{" "}
+            <b className="tabular-nums text-(--ice)">{money(formTotalReceivable)}</b> تومان — تعداد اقساط و
+            پیش‌پرداخت را مشخص کنید و پیش‌نمایش بگیرید (پیش‌پرداخت ۰ یعنی فقط اقساط).
           </div>
 
-          <div className="grid grid-cols-3 items-end gap-3.5">
+          <div className="grid grid-cols-1 items-end gap-3.5 sm:grid-cols-3">
             <div>
-              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">تعداد اقساط</label>
+              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">
+                تعداد اقساط
+                <RequiredMark />
+              </label>
               <input
                 value={installmentCount}
-                onChange={(e) => setInstallmentCount(toLatinDigits(e.target.value).replace(/\D/g, "").slice(0, 2))}
-                disabled={scheduleResult !== null}
-                className={`${INPUT_CLASS} tabular-nums disabled:opacity-60`}
+                onChange={(e) => {
+                  setInstallmentCount(toLatinDigits(e.target.value).replace(/\D/g, "").slice(0, 3));
+                  setPreview(null);
+                  setDirty(tabKey, true);
+                }}
+                className={`${INPUT_CLASS} tabular-nums`}
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">پیشپرداخت (تومان)</label>
+              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">پیش‌پرداخت (تومان)</label>
               <MoneyInput
                 value={downPayment}
                 onChange={(v) => {
                   setDownPayment(v);
                   setDownPaymentTouched(true);
+                  setPreview(null);
                   setDirty(tabKey, true);
                 }}
               />
             </div>
-            {scheduleResult === null ? (
-              <button type="button" onClick={generateSchedule} disabled={scheduling} className={BTN_PRIMARY}>
-                {scheduling ? "در حال تولید..." : "تولید اقساط"}
+            {preview === null ? (
+              <button type="button" onClick={previewSchedule} disabled={scheduling} className={BTN_PRIMARY}>
+                {scheduling ? "در حال محاسبه..." : "پیش‌نمایش اقساط"}
               </button>
             ) : (
-              <div className="rounded-(--r) border border-(--mint)/30 bg-(--mint)/8 px-3 py-2 text-center text-[12.5px] font-semibold text-(--mint)">
-                اقساط تولید شد
-              </div>
+              <button type="button" onClick={() => setPreview(null)} className={BTN_SECONDARY}>
+                ویرایش مبلغ و تعداد
+              </button>
             )}
           </div>
 
-          {scheduleResult === null && Number(downPayment) > 0 && (
+          {Number(downPayment) > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {!deferDp ? (
                 <button
@@ -1601,11 +1714,11 @@ export function NewPolicyPage() {
                   onClick={() => setDeferDp(true)}
                   className="rounded-(--r) border border-(--edge-2) bg-transparent px-3 py-1.5 text-[12px] text-(--ice-2) transition-colors hover:bg-(--hov)"
                 >
-                  جمعآوری پیشپرداخت بعداً
+                  جمع‌آوری پیش‌پرداخت بعداً
                 </button>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[12px] text-(--ice-3)">تاریخ تعهد پیشپرداخت:</span>
+                  <span className="text-[12px] text-(--ice-3)">تاریخ تعهد پیش‌پرداخت:</span>
                   <JalaliDateField
                     value={deferDpDate}
                     onChange={setDeferDpDate}
@@ -1618,25 +1731,46 @@ export function NewPolicyPage() {
                   >
                     انصراف
                   </button>
-                  <span className="text-[11.5px] text-(--moss)">پیشپرداخت در تاریخ بالا جمعآوری میشود.</span>
+                  <span className="text-[11.5px] text-(--moss)">پیش‌پرداخت در تاریخ بالا جمع‌آوری می‌شود.</span>
                 </div>
               )}
             </div>
           )}
 
-          {scheduleResult && (
+          {preview && (
             <div className="mt-4">
-              {scheduleResult.exceedsMaxInstallments && (
+              {preview.exceedsMaxInstallments && (
                 <div className="mb-2 flex items-start gap-1.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
                   <WarningIcon size={14} weight="fill" className="mt-0.5 shrink-0" />
-                  تعداد اقساط از سقف تنظیمشدهٔ نمایندگی بیشتر است.
+                  تعداد اقساط از سقف تنظیم‌شدهٔ نمایندگی بیشتر است.
                 </div>
               )}
-              <div className="mb-2 text-[12.5px] font-semibold text-(--mint)">{fa(scheduleResult.installments.length)} قسط ساخته شد</div>
+              <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice-2)">
+                <span>
+                  تعداد: <b className="tabular-nums text-(--ice)">{fa(preview.installments.length)}</b> قسط
+                </span>
+                <span>
+                  پیش‌پرداخت: <b className="tabular-nums text-(--ice)">{money(preview.downPayment)}</b>
+                </span>
+                <span>
+                  جمع اقساط: <b className="tabular-nums text-(--ice)">{money(preview.totalInstallments)}</b>
+                </span>
+                <span>
+                  جمع کل:{" "}
+                  <b className="tabular-nums text-(--ice)">{money(preview.downPayment + preview.totalInstallments)}</b>
+                </span>
+              </div>
               <div className="max-h-52 overflow-y-auto">
                 <table className="w-full border-collapse text-[12.5px]">
+                  <thead className="sticky top-0 bg-(--pane)">
+                    <tr className="text-[11px] tracking-wider text-(--ice-3)">
+                      <th className="py-1 text-start font-normal">قسط</th>
+                      <th className="py-1 text-start font-normal">سررسید</th>
+                      <th className="py-1 text-end font-normal">مبلغ (تومان)</th>
+                    </tr>
+                  </thead>
                   <tbody>
-                    {scheduleResult.installments.map((i) => (
+                    {preview.installments.map((i) => (
                       <tr key={i.seqNo} className="border-t border-(--edge)/50 first:border-t-0">
                         <td className="py-1 text-(--ice-3)">قسط {fa(i.seqNo)}</td>
                         <td className="py-1 text-(--ice-3)">{toJalaliDisplay(i.dueDate)}</td>
@@ -1649,12 +1783,15 @@ export function NewPolicyPage() {
             </div>
           )}
 
-          <div className="mt-4 flex items-center gap-2">
-            <button type="button" onClick={() => setStep(verificationEnabled ? 4 : 5)} disabled={scheduleResult === null} className={BTN_PRIMARY}>
-              مرحلهٔ بعد
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setStep(2)} className={BTN_SECONDARY}>
+              مرحلهٔ قبل
+            </button>
+            <button type="button" onClick={confirmSchedule} disabled={preview === null || saving} className={BTN_PRIMARY}>
+              {saving ? "در حال ثبت..." : "تأیید و ثبت بیمه‌نامه"}
             </button>
             <div className="text-[11.5px] leading-relaxed text-(--ice-3)">
-              بیمه‌نامه ثبت شده و به مرحلهٔ قبل برگشت ندارد — برای اصلاح، از خود پروندهٔ بیمه‌نامه ادامه دهید.
+              با تأیید، بیمه‌نامه و اقساط با هم ثبت می‌شوند؛ بعد از آن برگشت در این صفحه نیست.
             </div>
           </div>
         </div>
@@ -1680,10 +1817,8 @@ export function NewPolicyPage() {
             onRejected={() => setVerificationRejected(true)}
           />
           {!verificationRejected && (
-            <div className="mt-4">
-              <button type="button" onClick={() => setStep(3)} className={BTN_SECONDARY}>
-                مرحلهٔ قبل
-              </button>
+            <div className="mt-4 text-[11.5px] leading-relaxed text-(--ice-3)">
+              بیمه‌نامه و اقساط ثبت شده‌اند؛ بازگشت به گام‌های قبل در این صفحه نیست.
             </div>
           )}
           {verificationRejected && (
@@ -1781,7 +1916,10 @@ export function NewPolicyPage() {
                   <div className="mb-2 grid grid-cols-2 gap-2">
                     {receiveMethodType === "BankTransfer" && (
                       <div>
-                        <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">حساب بانکی</label>
+                        <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">
+                          حساب بانکی
+                          <RequiredMark />
+                        </label>
                         <select value={receiveBankAccountId} onChange={(e) => setReceiveBankAccountId(e.target.value)} className={INPUT_CLASS}>
                           <option value="">انتخاب کنید...</option>
                           {bankAccounts.filter((a) => a.isActive).map((a) => (
@@ -1796,6 +1934,7 @@ export function NewPolicyPage() {
                       <div>
                         <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">
                           صندوق {receiveMethodType === "Cheque" && "(محل نگهداری چک)"}
+                          <RequiredMark />
                         </label>
                         <select value={receiveCashBoxId} onChange={(e) => setReceiveCashBoxId(e.target.value)} className={INPUT_CLASS}>
                           <option value="">انتخاب کنید...</option>
@@ -1814,8 +1953,8 @@ export function NewPolicyPage() {
                   </div>
                   {receiveMethodType === "Cheque" && (
                     <div className="mb-2 grid grid-cols-4 gap-2">
-                      <Field label="شماره چک" value={chequeNumber} onChange={setChequeNumber} />
-                      <Field label="بانک عامل" value={chequeBankName} onChange={setChequeBankName} />
+                      <Field label="شماره چک" required value={chequeNumber} onChange={setChequeNumber} />
+                      <Field label="بانک عامل" required value={chequeBankName} onChange={setChequeBankName} />
                       <Field label="نام تحویلدهنده" value={chequePresenterName} onChange={setChequePresenterName} />
                       <div>
                         <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">سرسید چک</label>
@@ -1960,15 +2099,20 @@ function Field({
   value,
   onChange,
   placeholder,
+  required = false,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
+  required?: boolean;
 }) {
   return (
     <div>
-      <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">{label}</label>
+      <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">
+        {label}
+        {required && <RequiredMark />}
+      </label>
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={INPUT_CLASS} />
     </div>
   );
@@ -1979,15 +2123,20 @@ function DateField({
   value,
   onChange,
   readOnly = false,
+  required = false,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   readOnly?: boolean;
+  required?: boolean;
 }) {
   return (
     <div>
-      <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">{label}</label>
+      <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">
+        {label}
+        {required && <RequiredMark />}
+      </label>
       <JalaliDateField value={value} onChange={onChange} readOnly={readOnly} />
     </div>
   );

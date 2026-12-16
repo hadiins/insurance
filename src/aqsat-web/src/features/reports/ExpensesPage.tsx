@@ -7,8 +7,9 @@ import { JalaliDateField } from "../../components/JalaliDateField";
 import { MoneyInput } from "../../components/MoneyInput";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
-import { INPUT_CLASS } from "../../components/form";
+import { INPUT_CLASS, RequiredMark } from "../../components/form";
 import { ReceiptIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface ExpenseCategoryDto {
   id: string;
@@ -169,17 +170,13 @@ export function ExpensesPage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">ثبت هزینه و گزارش به‌تفکیک دسته</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3.5 text-[13.5px] font-semibold text-(--ice)">ثبت هزینهٔ جدید</div>
-        <div className="mb-3.5 grid grid-cols-4 gap-3">
+        <div className="mb-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="col-span-2">
-            <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">عنوان</label>
+            <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">عنوان<RequiredMark /></label>
             <input
               value={title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -187,7 +184,7 @@ export function ExpensesPage() {
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">مبلغ (تومان)</label>
+            <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">مبلغ (تومان)<RequiredMark /></label>
             <MoneyInput value={amount} onChange={(v) => setForm({ ...form, amount: v })} />
           </div>
           <div>
@@ -195,9 +192,9 @@ export function ExpensesPage() {
             <JalaliDateField value={date} onChange={(iso) => setForm({ ...form, date: iso })} className={INPUT_CLASS} />
           </div>
         </div>
-        <div className="mb-3.5 grid grid-cols-4 gap-3">
+        <div className="mb-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">دسته</label>
+            <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">دسته<RequiredMark /></label>
             <select
               value={categoryId}
               onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
@@ -224,7 +221,7 @@ export function ExpensesPage() {
           </div>
           {methodType === "Cash" ? (
             <div className="col-span-2">
-              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">صندوق</label>
+                             <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">صندوق<RequiredMark /></label>
               <select
                 value={cashBoxId}
                 onChange={(e) => setForm({ ...form, cashBoxId: e.target.value })}
@@ -240,7 +237,7 @@ export function ExpensesPage() {
             </div>
           ) : (
             <div className="col-span-2">
-              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">حساب بانکی</label>
+                             <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">حساب بانکی<RequiredMark /></label>
               <select
                 value={bankAccountId}
                 onChange={(e) => setForm({ ...form, bankAccountId: e.target.value })}
@@ -266,7 +263,7 @@ export function ExpensesPage() {
         </button>
       </div>
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3.5 grid grid-cols-2 gap-3">
           <div>
             <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">از تاریخ</label>
@@ -311,17 +308,19 @@ export function ExpensesPage() {
           ) : (
             <div className="mb-4.5 overflow-hidden rounded-(--r-lg) border border-(--edge) bg-(--pane)">
               <div className="border-b border-(--edge) px-3 py-2.5 text-[12.5px] font-semibold text-(--ice-2)">به‌تفکیک دسته</div>
-              <table className="w-full border-collapse">
-                <tbody>
-                  {report.byCategory.map((c) => (
-                    <Tr key={c.categoryName}>
-                      <Td className="py-2.5 text-(--ice-3)">{c.categoryName}</Td>
-                      <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{fa(c.count)} مورد</Td>
-                      <Td className="py-2.5 text-end font-bold text-(--ice)">{money(c.amount)}</Td>
-                    </Tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="table-scroll overflow-x-auto">
+                              <table className="w-full border-collapse">
+                                <tbody>
+                                  {report.byCategory.map((c) => (
+                                    <Tr key={c.categoryName}>
+                                      <Td className="py-2.5 text-(--ice-3)">{c.categoryName}</Td>
+                                      <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{fa(c.count)} مورد</Td>
+                                      <Td className="py-2.5 text-end font-bold text-(--ice)">{money(c.amount)}</Td>
+                                    </Tr>
+                                  ))}
+                                </tbody>
+                              </table>
+              </div>
             </div>
           )}
 

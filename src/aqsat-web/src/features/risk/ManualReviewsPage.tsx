@@ -14,6 +14,7 @@ import {
 import { useAssignReview, useDecideReview, useManualReviews, useRequestMoreInfo, useReviewers } from "./riskApi";
 import { RISK_DECISION_STYLES, RISK_LEVEL_STYLES, type ManualReviewDto } from "./riskTypes";
 import { FoldersIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 type StatusFilter = "" | "Pending" | "InReview" | "RequestMoreInfo" | "Approved" | "Rejected";
 
@@ -178,7 +179,7 @@ function ReviewDetail({
         </button>
       </div>
 
-      <div className="mt-3 grid grid-cols-4 gap-3">
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <MiniStat label="بدهی جاری" value={money(review.currentDebtToman)} />
         <MiniStat label="مبلغ معوق" value={money(review.overdueAmountToman)} warn={review.overdueAmountToman > 0} />
         <MiniStat label="تعداد معوق" value={fa(review.overdueCount)} warn={review.overdueCount > 0} />
@@ -206,9 +207,7 @@ function ReviewDetail({
         </div>
       )}
 
-      {error && (
-        <div className="mt-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12px] text-(--ember)">{error}</div>
-      )}
+      <ErrorBanner message={error} className="mt-3 text-[12px]" />
 
       <label className="mt-4 block">
         <span className="mb-1.5 block text-[11px] tracking-wider text-(--ice-3)">یادداشت تصمیم (شواهد و دلیل، نه توصیف مشتری)</span>

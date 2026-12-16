@@ -25,7 +25,7 @@ export function TabOverflowMenu() {
         <DropdownMenu.Content
           align="end"
           sideOffset={6}
-          className="z-50 max-h-80 min-w-[220px] overflow-y-auto rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-1.5 shadow-[var(--sh)]"
+          className="z-50 max-h-80 min-w-[min(220px,90vw)] overflow-y-auto rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-1.5 shadow-[var(--sh)]"
         >
           {tabs.map((tab) => (
             <DropdownMenu.Item

@@ -303,3 +303,7 @@ Do not silently guess on these. Stop and ask:
 - Anything touching real customer data (always use seed/fake data)
 - Anything that would call a paid api.ir endpoint outside Sandbox
 - Any deviation from the rules above
+## ابزارها
+- قبل از هر کار بزرگ، skill ها و MCP های نصب‌شده را بررسی و از موارد مرتبط استفاده کن.
+- اگر ابزاری کم است که کیفیت کار را بهتر می‌کند، آن را با دلیل و منبع پیشنهاد بده.
+- نصب هر plugin، skill یا MCP جدید فقط بعد از تأیید من و با scope پروژه.

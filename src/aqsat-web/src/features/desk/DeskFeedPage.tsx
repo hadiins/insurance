@@ -8,8 +8,14 @@ import { toJalaliDisplay, toJalaliDateTimeDisplay, todayIsoLocal } from "../../l
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { RecordPaymentDialog } from "../today/RecordPaymentDialog";
-import { BellIcon, CalendarBlankIcon, CheckCircleIcon, WarningIcon } from "@phosphor-icons/react";
+import { BellIcon, CalendarBlankIcon, CheckCircleIcon, ReceiptIcon, WarningIcon } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
+import { useAuthStore } from "../../app/store/authStore";
+import {
+  EndorsementReceiptDrawer,
+  type EndorsementReceiptTarget,
+} from "../reports/EndorsementReceiptDrawer";
 
 type Mode = "reminders" | "overdue" | "notifications";
 
@@ -43,6 +49,19 @@ interface ReminderLogDto {
   sentAt: string;
 }
 
+interface UnpaidEndorsementDto {
+  policyId: string;
+  policyNumber: string;
+  customerFullName: string;
+  endorsementId: string;
+  endorsementNo: string;
+  issueDate: string;
+  collectible: number;
+  collected: number;
+  remaining: number;
+  policyOutstanding: number;
+}
+
 interface RiskWarningDto {
   id: string;
   customerId: string;
@@ -70,7 +89,7 @@ const TITLE: Record<Mode, { heading: string; sub: string; empty: string; emptyIc
   },
   notifications: {
     heading: "اعلان‌ها",
-    sub: "معوق/بحرانی + هشدارهای ریسک + آخرین پیامک‌های ارسالی",
+    sub: "معوق/بحرانی + الحاقیه‌های پرداخت‌نشده + هشدارهای ریسک + آخرین پیامک‌های ارسالی",
     empty: "اعلان تازه‌ای نیست.",
     emptyIcon: BellIcon,
     emptyDesc: "هیچ قسط معوق یا بحرانی وجود ندارد، هشدار ریسکی نخوانده مانده و پیامک تازه‌ای ارسال نشده است.",
@@ -96,7 +115,13 @@ export function DeskFeedPage() {
   const [warnings, setWarnings] = useState<RiskWarningDto[] | null>(null);
   const [warningsError, setWarningsError] = useState<string | null>(null);
   const [payingRow, setPayingRow] = useState<CountdownRowDto | null>(null);
+  const [unpaid, setUnpaid] = useState<UnpaidEndorsementDto[] | null>(null);
+  const [unpaidError, setUnpaidError] = useState<string | null>(null);
+  const [receiptTarget, setReceiptTarget] = useState<EndorsementReceiptTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const permissions = useAuthStore((s) => s.user?.permissions) ?? [];
+  // The receipt endpoint demands both permissions; a reader sees the row but no button.
+  const canReceive = permissions.includes("Policy.Write") && permissions.includes("Payment.Write");
 
   const reload = useCallback(() => {
     api
@@ -111,6 +136,17 @@ export function DeskFeedPage() {
           // A failed SMS log must say so: an empty list here reads as "no reminders were sent".
           setError(err instanceof ApiError ? err.message : "خطا در بارگذاری گزارش پیامک");
           setLog(null);
+        });
+      api
+        .get<UnpaidEndorsementDto[]>("/endorsements/outstanding")
+        .then((list) => {
+          setUnpaid(list);
+          setUnpaidError(null);
+        })
+        .catch((err) => {
+          // Same rule as the warnings block: a failed read must not look like "nothing unpaid".
+          setUnpaid([]);
+          setUnpaidError(err instanceof ApiError ? err.message : "خطا در بارگذاری الحاقیه‌های پرداخت‌نشده");
         });
       api
         .get<RiskWarningDto[]>("/risk/warnings?unreadOnly=true")
@@ -148,11 +184,7 @@ export function DeskFeedPage() {
       <h2 className="mb-1 text-xl font-extrabold tracking-tight text-(--ice)">{heading}</h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">{sub}</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {!error && filtered === null && <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>}
 
@@ -207,6 +239,90 @@ export function DeskFeedPage() {
             </Table>
           )}
         </>
+      )}
+
+      {mode === "notifications" && unpaid !== null && (
+        <div className="mt-4.5 overflow-hidden rounded-(--r-lg) border border-(--edge) bg-(--pane)">
+          <div className="flex items-center justify-between border-b border-(--edge) px-4 py-2.5">
+            <span className="text-[12.5px] font-semibold text-(--ice-2)">
+              الحاقیه‌های پرداخت‌نشده
+              {unpaid.length > 0 && (
+                <span className="ms-1.5 tabular-nums text-(--ice-3)">{fa(unpaid.length)}</span>
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                openTab({
+                  navType: "reports-endorsement-audit",
+                  page: "endorsement-audit",
+                  kind: "singleton",
+                  title: "الحاقیه‌های نقدی",
+                })
+              }
+              className="text-[11.5px] font-semibold text-(--mint) underline"
+            >
+              مشاهدهٔ گزارش
+            </button>
+          </div>
+          {unpaidError ? (
+            <div className="p-6 text-center text-[13.5px] text-(--ember)">{unpaidError}</div>
+          ) : unpaid.length === 0 ? (
+            <div className="p-6 text-center text-[13.5px] text-(--ice-3)">
+              الحاقیهٔ پرداخت‌نشده‌ای نیست.
+            </div>
+          ) : (
+            unpaid.map((e) => (
+              <div
+                key={e.endorsementId}
+                className="flex flex-wrap items-center justify-between gap-2 border-t border-(--edge) px-4 py-2 text-[12.5px] first:border-t-0"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    openTab({
+                      navType: "policy-file",
+                      page: "policy-file",
+                      kind: "multi-record",
+                      recordId: e.policyId,
+                      title: e.policyNumber,
+                      payload: { policyId: e.policyId },
+                    })
+                  }
+                  className="flex items-center gap-1.5 text-right hover:underline"
+                >
+                  <ReceiptIcon size={13} className="shrink-0 text-(--amber)" />
+                  {e.customerFullName} — {e.endorsementNo}
+                </button>
+                <span className="flex items-center gap-3">
+                  <span className="tabular-nums font-semibold text-(--ember)">
+                    {money(e.remaining)}
+                  </span>
+                  <span className="text-(--ice-3)">{toJalaliDisplay(e.issueDate)}</span>
+                  {canReceive && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReceiptTarget({
+                          policyId: e.policyId,
+                          policyNumber: e.policyNumber,
+                          customerFullName: e.customerFullName,
+                          outstanding: e.policyOutstanding,
+                          endorsements: [
+                            { id: e.endorsementId, endorsementNo: e.endorsementNo, remaining: e.remaining },
+                          ],
+                        })
+                      }
+                      className="rounded-(--r) border border-(--mint) bg-(--mint) px-2.5 py-1 text-[11.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105"
+                    >
+                      دریافت
+                    </button>
+                  )}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
       )}
 
       {mode === "notifications" && warnings !== null && (
@@ -277,6 +393,12 @@ export function DeskFeedPage() {
           )}
         </div>
       )}
+
+      <EndorsementReceiptDrawer
+        target={receiptTarget}
+        onClose={() => setReceiptTarget(null)}
+        onRecorded={reload}
+      />
 
       {payingRow && (
         <RecordPaymentDialog

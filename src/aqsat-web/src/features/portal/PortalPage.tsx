@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { toJalaliDateTimeDisplay, toJalaliDisplay } from "../../lib/jalali";
+import { ErrorBanner } from "../../components/ErrorState";
 
 /// The PUBLIC customer portal (docs/CUSTOMER-PORTAL-SPEC.md §3) — standalone like /owner-setup,
 /// mounted before any auth check in App.tsx; the 43-char token in the URL is the credential.
@@ -178,11 +179,7 @@ export function PortalPage() {
           {isPolicyLink ? "بیمه‌نامهٔ اقساطی — تکمیل مراحل" : "استعلام اعتبار بیمه"}
         </div>
 
-        {error && (
-          <div className="mb-3.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] leading-relaxed text-(--ember)">
-            {error}
-          </div>
-        )}
+        <ErrorBanner message={error} className="mb-3.5 text-[12.5px] leading-relaxed" />
 
         {callbackState === "ok" && (
           <div className="mb-3.5 rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-3 py-2.5 text-center text-[13px] font-semibold text-(--mint)">

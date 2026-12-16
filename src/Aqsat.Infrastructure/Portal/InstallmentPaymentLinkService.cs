@@ -288,6 +288,7 @@ public sealed class InstallmentPaymentLinkService(
                 {
                     agencyCommissionEntry.Status = CommissionStatus.Payable;
                     agencyCommissionEntry.EligibleAt = occurredAt;
+                    agencyCommissionEntry.ReleasedAmount = agencyCommissionEntry.Amount;
                 }
             }
 

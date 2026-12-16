@@ -128,6 +128,17 @@ public class Policy : AgencyOwnedEntity, IAuditableEntity
 
     public PolicyStatus Status { get; set; } = PolicyStatus.Active;
 
+    /// <summary>Set by the cancel endpoint only. Verification rejection also cancels a policy but
+    /// leaves these null, which is exactly how reopen tells an operator-initiated cancellation
+    /// (reversible) from a terminal credit rejection.</summary>
+    public DateTimeOffset? CancelledAt { get; set; }
+
+    public string? CancellationReason { get; set; }
+
+    /// <summary>The status to restore on reopen — Active or PendingConfirmation, captured at
+    /// cancellation time so an unattended policy returns to the same worklist.</summary>
+    public PolicyStatus? StatusBeforeCancellation { get; set; }
+
     public Guid? ImportBatchId { get; set; }
     public ImportBatch? ImportBatch { get; set; }
 
@@ -154,14 +165,36 @@ public class Policy : AgencyOwnedEntity, IAuditableEntity
     [NotMapped]
     public string? CorrectionReason { get; set; }
 
+    /// <summary>Set only by the premium correction path (اصلاح مبلغ پیش از زمان‌بندی), same
+    /// NotMapped contract as CorrectionReason: the reason rides into the audit row and is never
+    /// persisted on this entity.</summary>
+    [NotMapped]
+    public string? MoneyCorrectionReason { get; set; }
+
+    /// <summary>Only for the one save that cancels/reopens, same NotMapped contract as
+    /// CorrectionReason: it rides into the audit description and is never persisted on its own.</summary>
+    [NotMapped]
+    public string? StatusChangeReason { get; set; }
+
+    /// <summary>"cancel" or "reopen" for the save that carries <see cref="StatusChangeReason"/>.</summary>
+    [NotMapped]
+    public string? StatusChangeAction { get; set; }
+
     Guid IAuditableEntity.PolicyId => Id;
 
     string IAuditableEntity.DescribeChange(AuditAction action) => action switch
     {
         AuditAction.Created => $"ثبت بیمه‌نامهٔ {PolicyNumber}",
-        AuditAction.Updated => CorrectionReason is { Length: > 0 } reason
-            ? $"اصلاح شماره بیمه‌نامه {PolicyNumber} — دلیل: {reason}"
-            : $"ویرایش بیمه‌نامه {PolicyNumber}",
+        AuditAction.Updated => StatusChangeAction switch
+        {
+            "cancel" => $"ابطال بیمه‌نامه {PolicyNumber} — دلیل: {StatusChangeReason}",
+            "reopen" => $"برگشت از ابطال بیمه‌نامه {PolicyNumber} — دلیل: {StatusChangeReason}",
+            _ => MoneyCorrectionReason is { Length: > 0 } moneyReason
+                ? $"اصلاح مبلغ بیمه‌نامه {PolicyNumber} — دلیل: {moneyReason}"
+                : CorrectionReason is { Length: > 0 } reason
+                    ? $"اصلاح شماره بیمه‌نامه {PolicyNumber} — دلیل: {reason}"
+                    : $"ویرایش بیمه‌نامه {PolicyNumber}",
+        },
         _ => $"تغییر بیمه‌نامهٔ {PolicyNumber}",
     };
 }

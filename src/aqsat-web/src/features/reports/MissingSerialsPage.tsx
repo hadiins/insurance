@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
 import { fa } from "../../lib/persian";
 import { CheckCircleIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface MissingSerialsReportDto {
   year: number;
@@ -71,11 +72,7 @@ export function MissingSerialsPage() {
         فهرست سریال‌های غایب در سال جاری — تطبیق رایگان با فناوران، بدون هیچ API
       </div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       <div className="mb-4 flex items-end gap-2.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-4">
         <div>

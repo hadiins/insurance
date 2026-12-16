@@ -3,6 +3,7 @@ import { api, ApiError } from "../../lib/api";
 import { money } from "../../lib/persian";
 import { toJalaliDisplay } from "../../lib/jalali";
 import { Td, Th, Tr } from "../../components/Table";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface KpiMarketerRow {
   marketerId: string | null;
@@ -76,9 +77,7 @@ export function KpiDashboardPage() {
           ))}
         </div>
       </div>
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">{error}</div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
       {!data ? (
         !error && <p className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</p>
       ) : (

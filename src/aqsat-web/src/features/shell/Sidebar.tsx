@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NAV } from "../../app/navConfig";
 import { versionLabel } from "../../app/version";
 import { useTabsStore } from "../../app/store/tabsStore";
@@ -9,18 +9,39 @@ import { useNavBadges } from "./useNavBadges";
 
 const DEFAULT_OPEN = new Set(NAV.filter((g) => g.defaultOpen).map((g) => g.id));
 const EMPTY_PERMISSIONS: string[] = [];
+/** Tailwind's `lg` breakpoint. Below it the 250px panel leaves a 390px phone only 140px for the
+ * content and pushes the header actions off-screen, so the rail is the default there. */
+const PANEL_MEDIA = "(max-width: 1023px)";
 
 export function Sidebar() {
   const [query, setQuery] = useState("");
   const [openGroups, setOpenGroups] = useState<Set<string>>(DEFAULT_OPEN);
-  const [collapsed, setCollapsed] = useState(false);
-
+  // A phone or a narrow window opens on the 56px rail; the toggle below still lets a user open
+  // the full panel on purpose (and the search field it carries).
+  const [collapsed, setCollapsed] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(PANEL_MEDIA).matches,
+  );
+  
   const tabs = useTabsStore((s) => s.tabs);
   const activeKey = useTabsStore((s) => s.activeKey);
   const openTab = useTabsStore((s) => s.openTab);
   const activeNavType = tabs.find((t) => t.key === activeKey)?.navType ?? null;
   const permissions = useAuthStore((s) => s.user?.permissions) ?? EMPTY_PERMISSIONS;
   const badges = useNavBadges();
+
+  // Follow window resizes instead of remembering the last viewport's choice: a panel left open
+  // after the window narrows would bring back the 140px sliver this exists to avoid.
+  useEffect(() => {
+    const panelMedia = window.matchMedia(PANEL_MEDIA);
+    const onPanelChange = (event: MediaQueryListEvent) => {
+      setCollapsed(event.matches);
+      if (event.matches) setQuery("");
+    };
+    panelMedia.addEventListener("change", onPanelChange);
+    return () => {
+      panelMedia.removeEventListener("change", onPanelChange);
+    };
+  }, []);
 
   const trimmedQuery = query.trim();
   const filteredGroups = useMemo(
@@ -66,7 +87,7 @@ export function Sidebar() {
   return (
     <aside
       className={`flex flex-none flex-col border-s border-(--edge) bg-(--slate) transition-[width] duration-200 ${
-        collapsed ? "w-14" : "w-[250px]"
+        collapsed ? "w-12 sm:w-14" : "w-[min(250px,82vw)]"
       }`}
     >
       {!collapsed && (
@@ -119,8 +140,9 @@ export function Sidebar() {
         <button
           type="button"
           onClick={toggleCollapsed}
-          title="جمع کردن منو"
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-(--r) border border-(--edge) py-1.5 text-[11.5px] text-(--ice-3) transition-colors hover:bg-(--hov) hover:text-(--ice)"
+          title={collapsed ? "باز کردن منو" : "جمع کردن منو"}
+          aria-label={collapsed ? "باز کردن منو" : "جمع کردن منو"}
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-(--r) border border-(--edge) py-2 text-[11.5px] text-(--ice-3) transition-colors hover:bg-(--hov) hover:text-(--ice)"
         >
           <svg
             viewBox="0 0 24 24"

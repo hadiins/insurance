@@ -62,7 +62,16 @@ export function CommandPalette() {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K" || e.code === "KeyK")) {
         e.preventDefault();
-        setOpen((v) => !v);
+        setOpen((currentlyOpen) => {
+          const nextOpen = !currentlyOpen;
+          if (nextOpen) {
+            setQuery("");
+            setHits([]);
+            setActive(0);
+            window.setTimeout(() => inputRef.current?.focus(), 0);
+          }
+          return nextOpen;
+        });
       } else if (e.key === "Escape") {
         setOpen(false);
       }
@@ -71,19 +80,10 @@ export function CommandPalette() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  useEffect(() => {
-    if (open) {
-      setQuery("");
-      setHits([]);
-      setActive(0);
-      setTimeout(() => inputRef.current?.focus(), 0);
-    }
-  }, [open]);
 
   useEffect(() => {
     const q = query.trim();
     if (!open || q.length < 2 || !canReadPolicies) {
-      setHits([]);
       return;
     }
     let cancelled = false;
@@ -162,9 +162,9 @@ export function CommandPalette() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[12vh]" onClick={() => setOpen(false)}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 px-2 pt-[max(1rem,8vh)] pb-4 sm:px-4 sm:pt-[12vh]" onClick={() => setOpen(false)} role="presentation">
       <div
-        className="w-[min(560px,92vw)] overflow-hidden rounded-(--r-lg) border border-(--edge) bg-(--pane) shadow-2xl"
+        className="w-full max-w-[560px] overflow-hidden rounded-(--r-lg) border border-(--edge) bg-(--pane) shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <input

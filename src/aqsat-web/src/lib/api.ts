@@ -21,6 +21,37 @@ export function setActiveOrgId(id: string | null): void {
   else localStorage.removeItem(ORG_KEY);
 }
 
+/** `crypto.randomUUID()` only exists in a secure context (HTTPS or localhost) — this deployment is
+ * served over plain HTTP, where the call throws "crypto.randomUUID is not a function". Any caller
+ * that runs it during render (e.g. a dialog's `useRef`) takes the whole app down through the
+ * ErrorBoundary.
+ *
+ * The fallback MUST still be a real RFC 4122 UUID: the server binds the idempotency key to a `Guid`,
+ * so a compact "base36-ish" string makes model binding reject the whole payment body with
+ * «درخواست ارسالی نامعتبر است» (production bug 2026-12-09). `crypto.getRandomValues` is available
+ * in insecure contexts, so manual v4 formatting needs no secure-context exceptions. */
+export function createRequestId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+
+  // Version 4 (random) + RFC 4122 variant, then the canonical 8-4-4-4-12 layout.
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 export class ApiError extends Error {
   status: number;
 

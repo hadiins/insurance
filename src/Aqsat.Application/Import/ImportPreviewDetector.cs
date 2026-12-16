@@ -80,8 +80,17 @@ public static class ImportPreviewDetector
         }
 
         // Real premiums in toman are typically hundreds-of-thousands to low-millions; the same
-        // amount in rials is 10x that. A rough magnitude split, nothing more.
+        // amount in rials is 10x that. The two ranges OVERLAP between 1M and 10M — and the old
+        // single 5M cutoff guessed "rials" for every premium above five million toman, so a
+        // 6,000,000-toman policy was offered for import as 600,000. The band therefore stays
+        // Unknown and the operator chooses the unit (CLAUDE.md rule 19: the unit must be shown,
+        // never guessed); only the unambiguous ends are suggested.
         var average = numbers.Average();
-        return average >= 5_000_000m ? DetectedCurrencyScale.LikelyRials : DetectedCurrencyScale.LikelyToman;
+        if (average < 1_000_000m)
+        {
+            return DetectedCurrencyScale.LikelyToman;
+        }
+
+        return average > 10_000_000m ? DetectedCurrencyScale.LikelyRials : DetectedCurrencyScale.Unknown;
     }
 }

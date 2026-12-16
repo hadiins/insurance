@@ -13,6 +13,7 @@ import { Table, Td, Th, Tr } from "../../components/Table";
 import { EmptyState } from "../../components/EmptyState";
 import { FILTER_SELECT, INPUT_INLINE_SM } from "../../components/form";
 import { ReceiptIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface CollateralFilterPayload {
   type?: string;
@@ -169,19 +170,15 @@ export function CollateralPage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">وثیقهٔ اقساط — چک صیادی و سفته</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">ثبت وثیقهٔ جدید</div>
-        <div className="mb-3 grid grid-cols-7 gap-3">
+        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7">
           <input
             value={policyId}
             onChange={(e) => setForm({ ...form, policyId: e.target.value })}
-            placeholder="شمارهٔ بیمه‌نامه"
+            placeholder="شمارهٔ بیمه‌نامه *"
             className={INPUT_INLINE_SM}
           />
           <select
@@ -197,7 +194,7 @@ export function CollateralPage() {
               <input
                 value={sayadId}
                 onChange={(e) => setForm({ ...form, sayadId: e.target.value })}
-                placeholder="شناسهٔ صیادی"
+                placeholder="شناسهٔ صیادی *"
                 className={INPUT_INLINE_SM}
               />
               <input
@@ -224,7 +221,7 @@ export function CollateralPage() {
           <MoneyInput
             value={amount}
             onChange={(v) => setForm({ ...form, amount: v })}
-            placeholder="مبلغ"
+            placeholder="مبلغ *"
             className={`${INPUT_INLINE_SM} tabular-nums`}
           />
           <JalaliDateField

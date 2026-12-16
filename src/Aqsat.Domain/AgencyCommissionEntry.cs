@@ -29,6 +29,16 @@ public class AgencyCommissionEntry : AgencyOwnedEntity, IAuditableEntity
     public decimal RatePercent { get; set; }
     public decimal Amount { get; set; }
 
+    /// <summary>
+    /// The part of <see cref="Amount"/> that collections have actually released — commission follows
+    /// the money (owner decision: receivable commission is Payable proportional to what was
+    /// collected), instead of a single all-or-nothing flip when the policy is fully paid. Equal to
+    /// Amount for slices released by an installment settlement; on the full-policy slice it grows
+    /// with every receipt. Status/PaidAt stay the coarse lifecycle; this column is the real figure
+    /// the payout and reports must use.
+    /// </summary>
+    public decimal ReleasedAmount { get; set; }
+
     public CommissionStatus Status { get; set; } = CommissionStatus.Pending;
 
     public DateTimeOffset? EligibleAt { get; set; }

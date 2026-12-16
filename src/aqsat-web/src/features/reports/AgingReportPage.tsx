@@ -8,7 +8,8 @@ import { EmptyState } from "../../components/EmptyState";
 import { Td, Th, Tr } from "../../components/Table";
 import { Breadcrumb } from "../../components/Breadcrumb";
 import { useUrlParam } from "../../lib/useUrlParam";
-import { AlarmIcon, BriefcaseIcon, CheckCircleIcon, ClockIcon, SirenIcon } from "@phosphor-icons/react";
+import { AlarmIcon, BriefcaseIcon, CheckCircleIcon, ClockIcon, ShieldIcon, SirenIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 interface AgingReportRow {
   customerId: string;
   customerFullName: string;
@@ -20,6 +21,8 @@ interface AgingReportRow {
   overdue60Plus: number;
   totalOpen: number;
   oldestOverdueDueDate: string | null;
+  provisionedAmount: number;
+  receivableOpen: number;
 }
 
 const BUCKET_LABEL: Record<string, string> = {
@@ -36,6 +39,7 @@ interface AgingReportDto {
   totalOverdue60Plus: number;
   totalOpen: number;
   rows: AgingReportRow[];
+  totalProvisioned: number;
 }
 
 /** «سنی معوقات» — every customer's open installments bucketed by days past due, worst debtors
@@ -91,13 +95,17 @@ export function AgingReportPage() {
           <button
             type="button"
             onClick={exportXlsx}
-            className="rounded-(--r) border border-(--edge-2) bg-(--btn-bg) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--btn-hov) hover:text-(--ice)"
+            className="whitespace-nowrap rounded-(--r) border border-(--edge-2) bg-(--btn-bg) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--btn-hov) hover:text-(--ice)"
           >
             خروجی اکسل
           </button>
         )}
       </div>
-      <div className="mb-4.5 text-[12.5px] text-(--ice-3)">اقساط باز مشتریان به تفکیک روزهای تأخیر — بر پایهٔ ماندهٔ هر قسط</div>
+      <div className="mb-4.5 text-[12.5px] text-(--ice-3)">
+        اقساط باز مشتریان به تفکیک روزهای تأخیر — بر پایهٔ ماندهٔ هر قسط؛ «ذخیره‌شده» بخشی است که
+        طبق پله‌های ذخیره در سود و زیان هزینه شده، و «ماندهٔ تأمین‌نشده» همان ماندهٔ قابل وصول است.
+        مطالبهٔ ناشی از ابطال بیمه‌نامه هم در همین سطل‌ها شمرده می‌شود و در ستون «مطالبات ابطال» جدا دیده می‌شود.
+      </div>
 
       <Breadcrumb
         items={[
@@ -107,19 +115,16 @@ export function AgingReportPage() {
         ]}
       />
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {report && (
-        <div className="mb-4.5 grid grid-cols-5 gap-3">
+        <div className="mb-4.5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <div className={ring("current")} onClick={() => toggle("current")}><MetricCard icon={CheckCircleIcon} label="جاری" value={report.totalCurrentAmount} /></div>
           <div className={ring("1-30")} onClick={() => toggle("1-30")}><MetricCard icon={ClockIcon} label="۱ تا ۳۰ روز" value={report.totalOverdue1To30} tone="amber" /></div>
           <div className={ring("31-60")} onClick={() => toggle("31-60")}><MetricCard icon={AlarmIcon} label="۳۱ تا ۶۰ روز" value={report.totalOverdue31To60} tone="ember" /></div>
           <div className={ring("60+")} onClick={() => toggle("60+")}><MetricCard icon={SirenIcon} label="بیش از ۶۰ روز" value={report.totalOverdue60Plus} tone="ember" /></div>
           <div className="cursor-pointer" onClick={() => setBucket(null)}><MetricCard icon={BriefcaseIcon} label="جمع بدهی باز" value={report.totalOpen} tone="mint" /></div>
+          <div className="cursor-pointer" onClick={() => setBucket(null)}><MetricCard icon={ShieldIcon} label="ذخیره‌شده" value={report.totalProvisioned} tone="amber" /></div>
         </div>
       )}
 
@@ -130,15 +135,15 @@ export function AgingReportPage() {
           description="در حال حاضر هیچ مشتری‌ای قسط باز ندارد؛ همهٔ اقساط تسویه شده‌اند."
         />
       ) : (
-        <div className="overflow-hidden rounded-(--r-lg) border border-(--edge) bg-(--pane)">
+        <div className="table-scroll overflow-x-auto rounded-(--r-lg) border border-(--edge) bg-(--pane)">
           <div className="border-b border-(--edge) px-3 py-2.5 text-[12.5px] font-semibold text-(--ice-2)">
             به تفکیک مشتری
             {report && <span className="ms-2 text-[11.5px] font-normal text-(--ice-3)">{fa(report.rows.length)} مشتری</span>}
           </div>
-          <table className="w-full border-collapse">
+          <table className="w-full min-w-[980px] border-collapse">
             <thead>
               <tr>
-                {["مشتری", "موبایل", "تعداد قسط باز", "جاری", "۱ تا ۳۰ روز", "۳۱ تا ۶۰ روز", "بیش از ۶۰ روز", "جمع بدهی", "قدیمی‌ترین قسط سررسیدشده"].map((h) => (
+                {["مشتری", "موبایل", "تعداد قسط باز", "جاری", "۱ تا ۳۰ روز", "۳۱ تا ۶۰ روز", "بیش از ۶۰ روز", "جمع بدهی", "قدیمی‌ترین قسط سررسیدشده", "ذخیره‌شده", "ماندهٔ تأمین‌نشده", "مطالبات ابطال"].map((h) => (
                   <Th key={h}>{h}</Th>
                 ))}
               </tr>
@@ -157,11 +162,14 @@ export function AgingReportPage() {
                   <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-3)">
                     {r.oldestOverdueDueDate ? toJalaliDisplay(r.oldestOverdueDueDate) : "—"}
                   </Td>
+                  <Td className="py-2.5 !text-[12.5px] font-bold tabular-nums text-(--amber)">{money(r.provisionedAmount)}</Td>
+                  <Td className="py-2.5 !text-[12.5px] font-extrabold tabular-nums">{money(r.totalOpen - r.provisionedAmount)}</Td>
+                  <Td className="py-2.5 !text-[12.5px] font-bold tabular-nums text-(--amber)">{r.receivableOpen > 0 ? money(r.receivableOpen) : "—"}</Td>
                 </Tr>
               ))}
               {report === null && !error && (
                 <tr>
-                  <td colSpan={9} className="px-3 py-6 text-center text-[12.5px] text-(--ice-3)">در حال بارگذاری…</td>
+                  <td colSpan={12} className="px-3 py-6 text-center text-[12.5px] text-(--ice-3)">در حال بارگذاری…</td>
                 </tr>
               )}
             </tbody>

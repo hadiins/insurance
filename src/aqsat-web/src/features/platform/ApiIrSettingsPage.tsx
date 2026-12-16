@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface ApiIrSettingsDto {
   allowPaidEndpoints: boolean;
@@ -69,11 +70,7 @@ export function ApiIrSettingsPage() {
     <div className="mx-auto max-w-3xl">
       <h1 className="mb-4.5 text-[20px] font-extrabold text-(--ice)">تنظیمات api.ir</h1>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
       {message && (
         <div className="mb-4.5 rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-3 py-2 text-[12.5px] text-(--mint)">
           {message}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
@@ -6,6 +6,9 @@ import { useTabsStore } from "../../app/store/tabsStore";
 import { useTabKey } from "../shell/TabContext";
 import { Field } from "../../components/form";
 import { JalaliDateField } from "../../components/JalaliDateField";
+import { ErrorBanner } from "../../components/ErrorState";
+import { Table, Td, Th, Tr } from "../../components/Table";
+import { toJalaliDateTimeDisplay } from "../../lib/jalali";
 
 interface AgencyMonthlyTrendDto {
   year: number;
@@ -41,6 +44,43 @@ interface AgencyProfileDto {
 
 interface AgencyProfilePayload {
   agencyId: string;
+}
+
+/// One row of the agency's credit ledger (GET /platform/agencies/{id}/credits/history). The server
+/// sends the moment as UTC "yyyy-MM-dd HH:mm" — creditWhen() turns it back into a real timestamp
+/// before the Jalali formatter sees it, so the owner reads Tehran time rather than UTC.
+interface AgencyCreditTransactionDto {
+  id: number;
+  kind: string;
+  delta: number;
+  balanceAfter: number;
+  note: string | null;
+  policyId: string | null;
+  customerId: string | null;
+  grantedByUserId: string | null;
+  occurredAtUtc: string;
+}
+
+interface AgencyCreditHistoryDto {
+  balance: number;
+  items: AgencyCreditTransactionDto[];
+}
+
+const CREDIT_KIND_LABEL: Record<string, string> = {
+  Grant: "اعطا",
+  Consume: "مصرف استعلام",
+  Refund: "بازگشت",
+};
+
+const CREDIT_KIND_CLASS: Record<string, string> = {
+  Grant: "border-(--mint)/40 bg-(--mint)/10 text-(--mint)",
+  Consume: "border-(--edge-2) bg-(--pane) text-(--ice-2)",
+  Refund: "border-(--amber)/40 bg-(--amber)/10 text-(--amber)",
+};
+
+function creditWhen(occurredAtUtc: string): string {
+  const utcWallClock = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(occurredAtUtc);
+  return toJalaliDateTimeDisplay(utcWallClock ? `${occurredAtUtc.replace(" ", "T")}:00Z` : occurredAtUtc);
 }
 
 const JALALI_MONTHS = [
@@ -80,6 +120,19 @@ export function AgencyProfilePage() {
   const [grantNote, setGrantNote] = useState("");
   const [grantBusy, setGrantBusy] = useState(false);
   const [grantMsg, setGrantMsg] = useState<string | null>(null);
+  // Credit ledger (grants, consumed inquiries and refunds) — the audit trail behind the balance.
+  const [creditHistory, setCreditHistory] = useState<AgencyCreditHistoryDto | null>(null);
+
+  const loadCreditHistory = useCallback((agencyId: string) => {
+    api
+      .get<AgencyCreditHistoryDto>(`/platform/agencies/${agencyId}/credits/history?take=50`)
+      .then((h) => {
+        setCreditHistory(h);
+        // The ledger's own balance comes from the same read as the rows — keep the two in sync.
+        setCreditBalance(h.balance);
+      })
+      .catch(() => setCreditHistory(null));
+  }, []);
 
   useEffect(() => {
     if (!payload?.agencyId) return;
@@ -107,7 +160,8 @@ export function AgencyProfilePage() {
       .get<{ balance: number }>(`/platform/agencies/${payload.agencyId}/credits`)
       .then((c) => setCreditBalance(c.balance))
       .catch(() => setCreditBalance(null));
-  }, [payload?.agencyId]);
+    loadCreditHistory(payload.agencyId);
+  }, [payload?.agencyId, loadCreditHistory]);
 
   async function grantCredits() {
     if (!profile) return;
@@ -127,6 +181,7 @@ export function AgencyProfilePage() {
       setGrantQty("");
       setGrantNote("");
       setGrantMsg(`${qty} اعتبار اعطا شد؛ ماندهٔ جدید ${res.balance}.`);
+      loadCreditHistory(profile.id);
     } catch (err) {
       setGrantMsg(err instanceof ApiError ? err.message : "اعطای اعتبار ناموفق بود.");
     } finally {
@@ -173,7 +228,7 @@ export function AgencyProfilePage() {
       <div>
         <h2 className="mb-4 text-xl font-extrabold tracking-tight text-(--ice)">پروندهٔ نمایندگی</h2>
         {error ? (
-          <div className="rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">{error}</div>
+          <ErrorBanner message={error} className="text-[12.5px]" />
         ) : (
           <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>
         )}
@@ -194,9 +249,7 @@ export function AgencyProfilePage() {
       <h2 className="mb-1 text-xl font-extrabold tracking-tight text-(--ice)">پروندهٔ {profile.name}</h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">کد {fa(profile.code)} — {profile.province ?? "بدون استان"}{profile.city ? ` / ${profile.city}` : ""}</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">{error}</div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
       {saved && (
         <div className="mb-4.5 rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-3 py-2 text-[12.5px] text-(--mint)">تغییرات ذخیره شد.</div>
       )}
@@ -211,7 +264,7 @@ export function AgencyProfilePage() {
         <Fig label="درآمد استعلام (تومان)" value={money(profile.inquiryRevenueToman)} tone="mint" />
       </div>
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">روند ۱۲ ماه اخیر</div>
         {chartData.length === 0 ? (
           <div className="py-6 text-center text-[12.5px] text-(--ice-3)">داده‌ای برای نمایش روند وجود ندارد.</div>
@@ -247,7 +300,7 @@ export function AgencyProfilePage() {
         )}
       </div>
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">مشخصات نمایندگی</div>
         <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Field label="نام نمایندگی">
@@ -343,7 +396,7 @@ export function AgencyProfilePage() {
         </button>
       </div>
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-1 flex items-center justify-between">
           <div className="text-[12.5px] font-semibold text-(--ice-2)">اعتبار اعتبارسنجی</div>
           <div className="text-[12.5px] text-(--ice-3)">
@@ -393,6 +446,59 @@ export function AgencyProfilePage() {
             {grantMsg}
           </div>
         )}
+
+        <div className="mt-4 border-t border-(--edge) pt-3.5">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[12.5px] font-semibold text-(--ice-2)">دفتر اعتبار</div>
+            <div className="text-[11.5px] text-(--ice-3)">
+              هر اعطا، مصرف و بازگشت با ماندهٔ بعد از خودش ثبت می‌شود — ۵۰ حرکت آخر.
+            </div>
+          </div>
+
+          {creditHistory === null ? (
+            <div className="text-[12px] text-(--ice-3)">در حال بارگذاری دفتر اعتبار…</div>
+          ) : creditHistory.items.length === 0 ? (
+            <div className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12px] text-(--ice-3)">
+              هنوز حرکتی در دفتر اعتبار این نمایندگی ثبت نشده است.
+            </div>
+          ) : (
+            <Table>
+              <thead>
+                <tr>
+                  {["تاریخ", "نوع", "تغییر", "مانده پس از حرکت", "توضیح"].map((h) => (
+                    <Th key={h}>{h}</Th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {creditHistory.items.map((row) => (
+                  <Tr key={row.id}>
+                    <Td className="whitespace-nowrap tabular-nums text-(--ice-2)">{creditWhen(row.occurredAtUtc)}</Td>
+                    <Td>
+                      <span
+                        className={`inline-block rounded-(--r) border px-2 py-0.5 text-[11px] font-semibold ${CREDIT_KIND_CLASS[row.kind] ?? CREDIT_KIND_CLASS.Consume}`}
+                      >
+                        {CREDIT_KIND_LABEL[row.kind] ?? row.kind}
+                      </span>
+                    </Td>
+                    <Td>
+                      {/* Sign is textual as well as coloured (AGENTS.md §1.1) — "+" / "−", never colour alone. */}
+                      <span
+                        className={`font-bold tabular-nums ${row.delta > 0 ? "text-(--mint)" : "text-(--ember)"}`}
+                        dir="ltr"
+                      >
+                        {row.delta > 0 ? "+" : "−"}
+                        {fa(Math.abs(row.delta))}
+                      </span>
+                    </Td>
+                    <Td className="tabular-nums text-(--ice)">{fa(row.balanceAfter)}</Td>
+                    <Td className="text-[12px] text-(--ice-3)">{row.note ?? "—"}</Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </div>
       </div>
     </div>
   );

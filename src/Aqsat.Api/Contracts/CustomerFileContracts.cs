@@ -16,6 +16,9 @@ public sealed record CustomerFileDto(
     IReadOnlyList<CustomerPaymentDto> Payments,
     IReadOnlyList<CustomerCollateralDto> Collateral,
     IReadOnlyList<TimelineEntryDto> Timeline,
+    /// <summary>مطالبات از مشتری — open debts created when a policy is cancelled (earned premium
+    /// for the elapsed coverage minus what was actually collected).</summary>
+    IReadOnlyList<CustomerReceivableDto> Receivables,
     /// <summary>Identity kind (owner decision 2026-09-21) — the file header shows the «اتباع»
     /// badge and the passport instead of a national ID for ForeignPassportOnly customers.</summary>
     Aqsat.Domain.Enums.CustomerKind Kind = Aqsat.Domain.Enums.CustomerKind.Iranian,
@@ -46,6 +49,10 @@ public sealed record CustomerInstallmentDto(
 
 public sealed record CustomerCollateralDto(
     Guid Id, string PolicyNumber, string Type, decimal Amount, DateOnly? DueDate, string Status);
+
+/// <summary>مطالبه از مشتری — one debt tied to a cancelled policy.</summary>
+public sealed record CustomerReceivableDto(
+    Guid Id, string PolicyNumber, decimal Amount, DateOnly IssuedOn, string Status);
 
 /// <summary>The standalone "ثبت پرداخت مستقل" flow — recording a payment without coming from the
 /// countdown dashboard first. Only installments still owed (Unpaid/Partial) across every one of the

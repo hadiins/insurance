@@ -173,7 +173,7 @@ function AssessmentCard({ assessment }: { assessment: RiskAssessmentDto }) {
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-4 gap-3">
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="سقف اعتبار" value={money(assessment.creditLimitToman)} hint={assessment.creditLimitIsOverride ? "تنظیم دستی" : "پیشنهاد سیستم"} />
         <Stat label="بدهی جاری" value={money(assessment.creditExposureToman)} warn={assessment.creditExposureToman > 0} />
         <Stat label="مبلغ معوق" value={money(assessment.overdueAmountToman)} warn={assessment.overdueAmountToman > 0} />

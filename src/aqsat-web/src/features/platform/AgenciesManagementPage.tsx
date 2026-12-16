@@ -7,6 +7,7 @@ import { useTabsStore } from "../../app/store/tabsStore";
 import { EmptyState } from "../../components/EmptyState";
 import type { RiskNetworkSettingsDto } from "../risk/riskTypes";
 import { BuildingsIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface AgencyListRowDto {
   id: string;
@@ -276,11 +277,7 @@ export function AgenciesManagementPage() {
       <h2 className="mb-1 text-xl font-extrabold tracking-tight text-(--ice)">نمایندگی‌ها</h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">مدیریت و پروندهٔ تمام نمایندگی‌های فعال روی پلتفرم</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {summary === null && !error && (
         <div className="mb-4.5 text-[12.5px] text-(--ice-3)">در حال بارگذاری خلاصه…</div>
@@ -300,7 +297,7 @@ export function AgenciesManagementPage() {
       )}
 
       {chartData.length > 0 && (
-        <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+        <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
           <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">بیمه‌نامه‌های صادرشده به تفکیک استان — ۱۰ استان برتر</div>
           <div className="h-64" dir="ltr">
             <ResponsiveContainer width="100%" height="100%">
@@ -331,7 +328,7 @@ export function AgenciesManagementPage() {
         </div>
       )}
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="text-[13px] font-bold text-(--ice)">اشتراک‌گذاری ریسک شبکه‌ای</div>
         <div className="mt-1.5 text-[11.5px] leading-relaxed text-(--ice-3)">
           با فعال‌سازی، همهٔ نمایندگی‌ها به‌صورت خودکار و متقابل وضعیت ریسک مشتریان (فقط امتیاز، معوقات و سابقهٔ
@@ -376,7 +373,7 @@ export function AgenciesManagementPage() {
         )}
       </div>
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="text-[13px] font-bold text-(--ice)">ثبت‌نام خودکار نمایندگی</div>
         <div className="mt-1.5 text-[11.5px] leading-relaxed text-(--ice-3)">
           با فعال‌سازی، لینک «ثبت‌نام نمایندگی جدید» در صفحهٔ ورود باز می‌شود و نمایندهٔ بیمه می‌تواند خودش
@@ -421,7 +418,7 @@ export function AgenciesManagementPage() {
         )}
       </div>
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <input
             value={search}
@@ -472,7 +469,7 @@ export function AgenciesManagementPage() {
         </div>
 
         {listError ? (
-          <div className="rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">{listError}</div>
+          <ErrorBanner message={listError} className="text-[12.5px]" />
         ) : pageData === null ? (
           <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>
         ) : pageData.rows.length === 0 ? (
@@ -488,7 +485,7 @@ export function AgenciesManagementPage() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="table-scroll overflow-x-auto">
               <table className="w-full border-collapse">
                 <thead>
                   <tr>
@@ -568,7 +565,7 @@ export function AgenciesManagementPage() {
         </div>
       )}
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">نمایندگی جدید</div>
         <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="کد نمایندگی" className={inputClass} />
@@ -583,7 +580,7 @@ export function AgenciesManagementPage() {
           <input value={newInsurer} onChange={(e) => setNewInsurer(e.target.value)} placeholder="شرکت بیمهٔ طرف قرارداد (اختیاری)" className={inputClass} />
         </div>
         <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">اولین کاربر (مدیر نمایندگی)</div>
-        <div className="mb-3 grid grid-cols-3 gap-3">
+        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <input value={managerFullName} onChange={(e) => setManagerFullName(e.target.value)} placeholder="نام کامل" className={inputClass} />
           <input value={managerMobile} onChange={(e) => setManagerMobile(e.target.value)} placeholder="شمارهٔ همراه" className={inputClass} />
           <input value={managerPassword} onChange={(e) => setManagerPassword(e.target.value)} type="password" placeholder="رمز عبور" className={inputClass} />

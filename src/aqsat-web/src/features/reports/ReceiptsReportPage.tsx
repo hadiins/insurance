@@ -6,6 +6,7 @@ import { JalaliDateField } from "../../components/JalaliDateField";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { MoneyIcon, ReceiptIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface ReceiptRow {
   paymentId: string;
@@ -87,11 +88,7 @@ export function ReceiptsReportPage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">دریافتی‌های صندوق، بانک و چک در بازهٔ زمانی</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
         <div className="mb-3.5 grid grid-cols-2 gap-3">
@@ -137,17 +134,19 @@ export function ReceiptsReportPage() {
             ) : (
               <div className="overflow-hidden rounded-(--r-lg) border border-(--edge) bg-(--pane)">
                 <div className="border-b border-(--edge) px-3 py-2.5 text-[12.5px] font-semibold text-(--ice-2)">به‌تفکیک روش دریافت</div>
-                <table className="w-full border-collapse">
-                  <tbody>
-                    {report.byMethod.map((m) => (
-                      <Tr key={m.methodType}>
-                        <Td className="py-2.5 text-(--ice-3)">{METHOD_LABEL[m.methodType] ?? m.methodType}</Td>
-                        <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{fa(m.count)} رسید</Td>
-                        <Td className="py-2.5 text-end font-bold text-(--ice)">{money(m.amount)}</Td>
-                      </Tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="table-scroll overflow-x-auto">
+                                  <table className="w-full border-collapse">
+                                    <tbody>
+                                      {report.byMethod.map((m) => (
+                                        <Tr key={m.methodType}>
+                                          <Td className="py-2.5 text-(--ice-3)">{METHOD_LABEL[m.methodType] ?? m.methodType}</Td>
+                                          <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{fa(m.count)} رسید</Td>
+                                          <Td className="py-2.5 text-end font-bold text-(--ice)">{money(m.amount)}</Td>
+                                        </Tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                </div>
               </div>
             )}
 
@@ -160,17 +159,19 @@ export function ReceiptsReportPage() {
             ) : (
               <div className="overflow-hidden rounded-(--r-lg) border border-(--edge) bg-(--pane)">
                 <div className="border-b border-(--edge) px-3 py-2.5 text-[12.5px] font-semibold text-(--ice-2)">به‌تفکیک وضعیت چک</div>
-                <table className="w-full border-collapse">
-                  <tbody>
-                    {report.byChequeStatus.map((c) => (
-                      <Tr key={c.status}>
-                        <Td className="py-2.5 text-(--ice-3)">{CHEQUE_STATUS_LABEL[c.status] ?? c.status}</Td>
-                        <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{fa(c.count)} چک</Td>
-                        <Td className="py-2.5 text-end font-bold text-(--ice)">{money(c.amount)}</Td>
-                      </Tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="table-scroll overflow-x-auto">
+                                  <table className="w-full border-collapse">
+                                    <tbody>
+                                      {report.byChequeStatus.map((c) => (
+                                        <Tr key={c.status}>
+                                          <Td className="py-2.5 text-(--ice-3)">{CHEQUE_STATUS_LABEL[c.status] ?? c.status}</Td>
+                                          <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{fa(c.count)} چک</Td>
+                                          <Td className="py-2.5 text-end font-bold text-(--ice)">{money(c.amount)}</Td>
+                                        </Tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                </div>
               </div>
             )}
           </div>

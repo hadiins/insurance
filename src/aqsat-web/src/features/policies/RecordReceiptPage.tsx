@@ -8,6 +8,8 @@ import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { RecordPaymentDialog } from "../today/RecordPaymentDialog";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
+import { RequiredMark } from "../../components/form";
 
 interface PolicyListItemDto {
   id: string;
@@ -116,11 +118,7 @@ export function RecordReceiptPage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">جستجوی بیمه‌نامه یا بیمه‌گذار و ثبت دریافت وجه</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       <div className="mb-4.5 flex gap-2">
         <input
@@ -314,7 +312,9 @@ function DownPaymentBox({
         </select>
       </div>
       {methodType === "Cash" && (
-        <select value={cashBoxId} onChange={(e) => setCashBoxId(e.target.value)} className="mb-2 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 py-1.5 text-[12.5px] text-(--ice)">
+        <>
+          <span className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">صندوق<RequiredMark /></span>
+          <select value={cashBoxId} onChange={(e) => setCashBoxId(e.target.value)} className="mb-2 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 py-1.5 text-[12.5px] text-(--ice)">
           <option value="">انتخاب صندوق…</option>
           {cashBoxes.filter((b) => b.isActive).map((b) => (
             <option key={b.id} value={b.id}>
@@ -322,9 +322,12 @@ function DownPaymentBox({
             </option>
           ))}
         </select>
+        </>
       )}
       {methodType === "BankTransfer" && (
-        <select value={bankAccountId} onChange={(e) => setBankAccountId(e.target.value)} className="mb-2 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 py-1.5 text-[12.5px] text-(--ice)">
+        <>
+          <span className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">حساب بانکی<RequiredMark /></span>
+          <select value={bankAccountId} onChange={(e) => setBankAccountId(e.target.value)} className="mb-2 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 py-1.5 text-[12.5px] text-(--ice)">
           <option value="">انتخاب حساب بانکی…</option>
           {bankAccounts.filter((a) => a.isActive).map((a) => (
             <option key={a.id} value={a.id}>
@@ -332,6 +335,7 @@ function DownPaymentBox({
             </option>
           ))}
         </select>
+        </>
       )}
       <button
         type="button"
@@ -420,7 +424,9 @@ function FullPaymentBox({
         <option value="PosDirect">پوز مستقیم بیمه‌گر</option>
       </select>
       {methodType === "Cash" && (
-        <select value={cashBoxId} onChange={(e) => setCashBoxId(e.target.value)} className="mb-2 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 py-1.5 text-[12.5px] text-(--ice)">
+        <>
+          <span className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">صندوق<RequiredMark /></span>
+          <select value={cashBoxId} onChange={(e) => setCashBoxId(e.target.value)} className="mb-2 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 py-1.5 text-[12.5px] text-(--ice)">
           <option value="">انتخاب صندوق…</option>
           {cashBoxes.filter((b) => b.isActive).map((b) => (
             <option key={b.id} value={b.id}>
@@ -428,9 +434,12 @@ function FullPaymentBox({
             </option>
           ))}
         </select>
+        </>
       )}
       {methodType === "BankTransfer" && (
-        <select value={bankAccountId} onChange={(e) => setBankAccountId(e.target.value)} className="mb-2 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 py-1.5 text-[12.5px] text-(--ice)">
+        <>
+          <span className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">حساب بانکی<RequiredMark /></span>
+          <select value={bankAccountId} onChange={(e) => setBankAccountId(e.target.value)} className="mb-2 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 py-1.5 text-[12.5px] text-(--ice)">
           <option value="">انتخاب حساب بانکی…</option>
           {bankAccounts.filter((a) => a.isActive).map((a) => (
             <option key={a.id} value={a.id}>
@@ -438,6 +447,7 @@ function FullPaymentBox({
             </option>
           ))}
         </select>
+        </>
       )}
       <button
         type="button"

@@ -1,7 +1,7 @@
 {
   "name": "aqsat-web",
   "private": true,
-  "version": "1.25.0",
+  "version": "1.36.4",
   "type": "module",
   "scripts": {
     "dev": "vite",

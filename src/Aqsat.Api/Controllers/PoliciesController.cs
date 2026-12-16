@@ -2,6 +2,7 @@ using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Commission;
 using Aqsat.Application.Common;
+using Aqsat.Application.Endorsements;
 using Aqsat.Application.Numbering;
 using Aqsat.Application.Schedule;
 using Aqsat.Domain;
@@ -40,6 +41,11 @@ public sealed partial class PoliciesController(
     /// <summary>Reason is mandatory on a correction (owner decision): the number is already printed
     /// on documents the customer holds, so "why it changed" must be answerable later.</summary>
     public sealed record UpdatePolicyNumberRequest(string PolicyNumber, string? Reason = null);
+
+    /// <summary>Reason is mandatory on cancel and reopen for the same audit reason.</summary>
+    public sealed record CancelPolicyRequest(string? Reason = null);
+
+    public sealed record ReopenPolicyRequest(string? Reason = null);
 
     /// <summary>docs/POLICY-NUMBER.md §2/§3 — backs the issuance form's locked
     /// line/agency/year display and its serial suggestion.</summary>
@@ -144,6 +150,15 @@ public sealed partial class PoliciesController(
         if (request.ServiceFee < 0 || request.ServiceFee > request.NetPremium)
         {
             return ValidationProblem("کارمزد خدمات نمی‌تواند منفی یا بیش از مبلغ حق بیمه باشد.");
+        }
+
+        // عوارض already lives inside the premium the agency was quoted, so it can never exceed
+        // it — and it must never be negative, since TotalReceivable adds it straight through.
+        // The marketer commission base is NetPremium alone, exactly so this money never carries
+        // commission (Policy.Levies).
+        if (request.Levies < 0 || request.Levies > request.NetPremium)
+        {
+            return ValidationProblem("عوارض نمی‌تواند منفی یا بیش از مبلغ حق بیمه باشد.");
         }
 
         if (request.AgencyCommissionPercent is { } commissionPct && (commissionPct < 0 || commissionPct > 100m))
@@ -348,6 +363,17 @@ public sealed partial class PoliciesController(
                 .Select(r => (decimal?)r.RatePercent)
                 .FirstOrDefaultAsync(ct);
 
+        // مالیات بر ارزش افزوده on the agency's own fee — the dated rate effective on the ISSUE
+        // date, never a hardcoded percentage (VatRate explains why: 9% before 1400, 10% since, and
+        // the budget law can change it). No rate configured → zero, and this issuance is unchanged.
+        // The amount is locked into Policy.VatAmount here so a later rate change cannot rewrite it.
+        var vatRatePercent = await dbContext.VatRates
+            .AsNoTracking()
+            .Where(r => r.EffectiveFrom <= request.IssueDate && (r.EffectiveTo == null || r.EffectiveTo >= request.IssueDate))
+            .OrderByDescending(r => r.EffectiveFrom)
+            .Select(r => (decimal?)r.RatePercent)
+            .FirstOrDefaultAsync(ct);
+
         // docs/TASK-24-POLICY-NUMBER.md §5 — parsing never blocks issuance; a failed parse just
         // leaves PnIsParsed=false with a note while PolicyNumber itself is still saved verbatim.
         // Ensures the format/line-code defaults exist even if this agency's very first action is
@@ -433,6 +459,8 @@ public sealed partial class PoliciesController(
             EndDate = request.EndDate,
             NetPremium = request.NetPremium,
             ServiceFee = request.ServiceFee,
+            Levies = request.Levies,
+            VatAmount = VatCalculator.Amount(request.ServiceFee, vatRatePercent),
             DownPayment = 0,
             InstallmentCount = 0,
             MarketerId = request.MarketerId,
@@ -475,9 +503,33 @@ public sealed partial class PoliciesController(
             throw;
         }
 
+        // Atomic issuance (owner decision 2026-12-13). The wizard confirms a schedule PREVIEW and
+        // this call lands the policy, its installments and both commission ledgers in the SAME
+        // transaction. Nothing exists server-side before that click, so steps 1 and 2 stay freely
+        // revisitable — before this, the policy row was born at the step-2 transition and going back
+        // left an orphan behind. Omitting InstallmentCount keeps the old two-step path.
+        ScheduleResultDto? schedule = null;
+        if (request.InstallmentCount is { } scheduledCount)
+        {
+            if (!isInstallment)
+            {
+                return ValidationProblem("بیمه‌نامهٔ نقدی اقساط ندارد.");
+            }
+
+            var (plan, scheduleError) = await PlanScheduleAsync(
+                agencyId, policy.TotalReceivable, policy.StartDate, policy.EndDate,
+                request.DownPayment ?? 0, scheduledCount, ct);
+            if (scheduleError is not null)
+            {
+                return ValidationProblem(scheduleError);
+            }
+
+            schedule = await ApplyScheduleAsync(policy, plan!, request.DownPayment ?? 0, request.DownPaymentDueDate, ct);
+        }
+
         await tx.CommitAsync(ct);
 
-        return Ok(new CreatePolicyResultDto(policy.Id, policy.PolicyNumber, customerId));
+        return Ok(new CreatePolicyResultDto(policy.Id, policy.PolicyNumber, customerId, schedule));
     }
 
     /// <summary>A live duplicate links to the policy so the agent can inspect it; a soft-deleted
@@ -721,10 +773,42 @@ public sealed partial class PoliciesController(
     /// a cancelled policy (the established Cancelled-status contract: countdown, Today, reminders,
     /// worklists and the DP report all exclude Status == Cancelled). The policy itself stays
     /// visible in its file with the «باطل‌شده» badge — soft status, never a hard delete (rule 7).
+    ///
+    /// Cancel is reversible through /reopen (owner decision 2026-12-08): the reason, the moment
+    /// and the status to restore are persisted, and pending commission slices are forfeited so the
+    /// marketer panel never shows money waiting on a cancelled policy. Verification rejection also
+    /// sets Cancelled but leaves those columns null, which keeps it terminal.
     /// </summary>
+    /// <summary>What the cancellation form shows before the operator confirms: whether a direct
+    /// cancel is allowed (no payment on file) and the debt the customer will owe — the elapsed
+    /// coverage share minus what was actually collected. Uses the same calculator as the cancel
+    /// itself so the preview can never disagree with the stored receivable.</summary>
+    [HttpGet("{id:guid}/cancel-preview")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
+    public async Task<ActionResult<CancelPreviewDto>> CancelPreview(Guid id, CancellationToken ct)
+    {
+        var policy = await dbContext.Policies.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (policy is null)
+        {
+            return NotFound();
+        }
+
+        var today = IranClock.Today();
+        var collected = await PolicyCollectedAsync(id, ct);
+        var (_, elapsedMonths, totalMonths, elapsedPremium) = CancellationRefundCalculator.Suggest(
+            policy.TotalReceivable, collected, policy.StartDate, policy.EndDate, today);
+        var debt = CancellationDebtCalculator.Debt(elapsedPremium, collected);
+        var blocker = policy.Status == PolicyStatus.Cancelled
+            ? "این بیمه‌نامه قبلاً ابطال شده است."
+            : await CancellationBlockerAsync(id, ct);
+
+        return Ok(new CancelPreviewDto(
+            blocker is null, blocker, collected, elapsedMonths, totalMonths, elapsedPremium, debt));
+    }
+
     [HttpPut("{id:guid}/cancel")]
     [Authorize(Policy = Permissions.PolicyWrite)]
-    public async Task<ActionResult> Cancel(Guid id, CancellationToken ct)
+    public async Task<ActionResult> Cancel(Guid id, [FromBody] CancelPolicyRequest request, CancellationToken ct)
     {
         var policy = await dbContext.Policies.FirstOrDefaultAsync(p => p.Id == id, ct);
         if (policy is null)
@@ -737,33 +821,198 @@ public sealed partial class PoliciesController(
             return ValidationProblem("این بیمه‌نامه قبلاً لغو شده است.");
         }
 
+        var reason = NormalizeStatusReason(request.Reason);
+        if (reason is null)
+        {
+            return ValidationProblem("ثبت دلیل ابطال بیمه‌نامه الزامی است.");
+        }
+
+        var blocker = await CancellationBlockerAsync(id, ct);
+        if (blocker is not null)
+        {
+            return ValidationProblem(
+                $"{blocker} و قابل لغو نیست. برای ابطال باید از مسیر اصلاحیهٔ بیمه استفاده شود.");
+        }
+
+        policy.StatusBeforeCancellation = policy.Status;
+        policy.Status = PolicyStatus.Cancelled;
+        policy.CancelledAt = DateTimeOffset.UtcNow;
+        policy.CancellationReason = reason;
+        policy.StatusChangeAction = "cancel";
+        policy.StatusChangeReason = reason;
+
+        await ForfeitPendingCommissionsAsync(id, ct);
+
+        // Direct cancel is only allowed with no payment on file, so collected is zero.
+        AddCancellationReceivable(policy, IranClock.Today());
+
+        await dbContext.SaveChangesAsync(ct);
+        policy.StatusChangeAction = null;
+        policy.StatusChangeReason = null;
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Reverses an operator cancellation. Terminal paths are refused: a policy the credit chain
+    /// rejected has no CancellationReason, so it cannot be reopened into Active and bypass
+    /// verification. The payment/settlement guard runs again because cancel and reopen are not
+    /// the only writers of policy status (imports, background work). Pending commission slices
+    /// forfeited at cancel are restored; paid slices are never touched.
+    /// </summary>
+    [HttpPut("{id:guid}/reopen")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
+    public async Task<ActionResult> Reopen(Guid id, [FromBody] ReopenPolicyRequest request, CancellationToken ct)
+    {
+        var policy = await dbContext.Policies.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (policy is null)
+        {
+            return NotFound();
+        }
+
+        if (policy.Status != PolicyStatus.Cancelled)
+        {
+            return ValidationProblem("فقط بیمه‌نامهٔ باطل‌شده قابل برگشت است.");
+        }
+
+        if (policy.CancellationReason is null || policy.StatusBeforeCancellation is null)
+        {
+            return ValidationProblem(
+                "این بیمه‌نامه از مسیر رد اعتبارسنجی باطل شده و قابل برگشت نیست؛ برای صدور مجدد از ویزارد استفاده کنید.");
+        }
+
+        var reason = NormalizeStatusReason(request.Reason);
+        if (reason is null)
+        {
+            return ValidationProblem("ثبت دلیل برگشت از ابطال الزامی است.");
+        }
+
+        var blocker = await CancellationBlockerAsync(id, ct);
+        if (blocker is not null)
+        {
+            return ValidationProblem($"{blocker} و قابل برگشت نیست.");
+        }
+
+        var target = policy.StatusBeforeCancellation.Value;
+        policy.Status = target == PolicyStatus.Cancelled ? PolicyStatus.Active : target;
+        policy.StatusChangeAction = "reopen";
+        policy.StatusChangeReason = reason;
+
+        await RestoreForfeitedCommissionsAsync(id, ct);
+
+        // Reopening undoes the cancellation and its debt claim; a later cancel creates it again.
+        var openReceivables = await dbContext.CustomerReceivables
+            .Where(r => r.PolicyId == id && r.Status == CustomerReceivableStatus.Open)
+            .ToListAsync(ct);
+        foreach (var receivable in openReceivables)
+        {
+            receivable.Status = CustomerReceivableStatus.Cancelled;
+        }
+
+        await dbContext.SaveChangesAsync(ct);
+        policy.StatusChangeAction = null;
+        policy.StatusChangeReason = null;
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// مطالبه از مشتری — records the debt a cancellation leaves behind: the premium share for the
+    /// coverage that already elapsed (what the insurer keeps and the agency has paid) minus the
+    /// money actually collected from the customer. This receivable is where that debt stays for the
+    /// customer file and aging report once the policy is cancelled.
+    /// </summary>
+    private void AddCancellationReceivable(Policy policy, DateOnly cancelDate, decimal collected = 0m)
+    {
+        var debt = CancellationDebtCalculator.Debt(
+            policy.TotalReceivable, collected, policy.StartDate, policy.EndDate, cancelDate);
+        if (debt <= 0m)
+        {
+            return;
+        }
+
+        dbContext.CustomerReceivables.Add(new CustomerReceivable
+        {
+            AgencyId = policy.AgencyId,
+            CustomerId = policy.CustomerId,
+            PolicyId = policy.Id,
+            Amount = debt,
+            IssuedOn = cancelDate,
+        });
+    }
+
+    /// <summary>Shared guard for cancel/reopen. Returns what blocks the transition, or null.</summary>
+    private async Task<string?> CancellationBlockerAsync(Guid policyId, CancellationToken ct)
+    {
         // Any payment row against this policy — down payment / full payment (hint = policy.Id) or
-        // an installment payment (hint = installment.Id) — means money changed hands: no cancel.
+        // an installment payment (hint = installment.Id) — means money changed hands.
         var policyInstallmentIds = dbContext.Installments.AsNoTracking()
-            .Where(i => i.PolicyId == id)
+            .Where(i => i.PolicyId == policyId)
             .Select(i => i.Id);
         var anyPayment = await dbContext.Payments.AsNoTracking()
             .AnyAsync(p => !p.IsDeleted
-                && (p.InstallmentIdHint == policy.Id || policyInstallmentIds.Contains(p.InstallmentIdHint)), ct);
+                && (p.InstallmentIdHint == policyId || policyInstallmentIds.Contains(p.InstallmentIdHint)), ct);
         if (anyPayment)
         {
-            return ValidationProblem(
-                "این بیمه‌نامه پرداخت ثبت‌شده دارد و قابل لغو نیست. برای ابطال باید از مسیر اصلاحیهٔ بیمه استفاده شود.");
+            return "این بیمه‌نامه پرداخت ثبت‌شده دارد";
         }
 
         // Belt-and-suspenders: a settled installment without a visible payment row (manual
-        // settlement edge case) also blocks cancellation.
+        // settlement edge case) also blocks.
         var settledInstallmentExists = await dbContext.Installments.AsNoTracking()
-            .AnyAsync(i => i.PolicyId == id && i.Status == InstallmentStatus.Settled, ct);
-        if (settledInstallmentExists)
+            .AnyAsync(i => i.PolicyId == policyId && i.Status == InstallmentStatus.Settled, ct);
+        return settledInstallmentExists ? "این بیمه‌نامه اقساط تسویه‌شده دارد" : null;
+    }
+
+    private async Task ForfeitPendingCommissionsAsync(Guid policyId, CancellationToken ct)
+    {
+        var marketerSlices = await dbContext.CommissionEntries
+            .Where(c => c.PolicyId == policyId && c.Status == CommissionStatus.Pending)
+            .ToListAsync(ct);
+        foreach (var slice in marketerSlices)
         {
-            return ValidationProblem(
-                "این بیمه‌نامه اقساط تسویه‌شده دارد و قابل لغو نیست. برای ابطال باید از مسیر اصلاحیهٔ بیمه استفاده شود.");
+            slice.Status = CommissionStatus.Forfeited;
         }
 
-        policy.Status = PolicyStatus.Cancelled;
-        await dbContext.SaveChangesAsync(ct);
-        return NoContent();
+        var agencySlices = await dbContext.AgencyCommissionEntries
+            .Where(c => c.PolicyId == policyId && c.Status == CommissionStatus.Pending)
+            .ToListAsync(ct);
+        foreach (var slice in agencySlices)
+        {
+            slice.Status = CommissionStatus.Forfeited;
+        }
+    }
+
+    private async Task RestoreForfeitedCommissionsAsync(Guid policyId, CancellationToken ct)
+    {
+        var marketerSlices = await dbContext.CommissionEntries
+            .Where(c => c.PolicyId == policyId && c.Status == CommissionStatus.Forfeited)
+            .ToListAsync(ct);
+        foreach (var slice in marketerSlices)
+        {
+            slice.Status = CommissionStatus.Pending;
+        }
+
+        var agencySlices = await dbContext.AgencyCommissionEntries
+            .Where(c => c.PolicyId == policyId && c.Status == CommissionStatus.Forfeited)
+            .ToListAsync(ct);
+        foreach (var slice in agencySlices)
+        {
+            slice.Status = CommissionStatus.Pending;
+        }
+    }
+
+    /// <summary>Trim, reject blank, and cap to the 300-char column. Null means the caller must
+    /// return a validation problem (reason is mandatory).</summary>
+    private static string? NormalizeStatusReason(string? reason)
+    {
+        var trimmed = reason?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return null;
+        }
+
+        return trimmed.Length > 300 ? trimmed[..300] : trimmed;
     }
 
     /// <summary>CLAUDE.md rule 11 — a cheque's CashBoxId must point at a real cash box inside the

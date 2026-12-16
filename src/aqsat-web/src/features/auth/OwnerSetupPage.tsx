@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, setActiveOrgId, setToken } from "../../lib/api";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface BootstrapStatusDto {
   available: boolean;
@@ -77,37 +78,33 @@ export function OwnerSetupPage() {
         <h1 className="mb-1 text-xl font-extrabold text-(--ice)">راه‌اندازی حساب مالک</h1>
         <div className="mb-4.5 text-[12.5px] text-(--ice-3)">این فرم فقط یک‌بار قابل استفاده است</div>
 
-        {error && (
-          <div className="mb-3.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-            {error}
-          </div>
-        )}
+        <ErrorBanner message={error} className="mb-3.5 text-[12.5px]" />
 
         <div className="space-y-2.5">
           <input
             value={secret}
             onChange={(e) => setSecret(e.target.value)}
             type="password"
-            placeholder="کد راه‌اندازی"
+            placeholder="کد راه‌اندازی *"
             className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
           />
           <input
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            placeholder="نام کامل"
+            placeholder="نام کامل *"
             className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
           />
           <input
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
-            placeholder="شمارهٔ همراه"
+            placeholder="شمارهٔ همراه *"
             className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
           />
           <input
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             type="password"
-            placeholder="رمز عبور"
+            placeholder="رمز عبور *"
             className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
           />
         </div>

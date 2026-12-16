@@ -52,7 +52,8 @@ public sealed class RenewalWatchJob(AppDbContext dbContext, ISmsSender smsSender
             .ToDictionaryAsync(t => t.Key, t => t.Body, ct);
 
         var candidates = await dbContext.RenewalWatches
-            .Where(w => w.Status == RenewalWatchStatus.Watching || w.Status == RenewalWatchStatus.Notified)
+            .Where(w => (w.Status == RenewalWatchStatus.Watching || w.Status == RenewalWatchStatus.Notified)
+                && (w.PolicyId == null || w.Policy!.Status != PolicyStatus.Cancelled))
             .Include(w => w.Customer)
             .Include(w => w.Marketer)
             .Include(w => w.InsuranceLine)

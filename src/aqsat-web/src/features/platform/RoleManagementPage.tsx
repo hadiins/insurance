@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa } from "../../lib/persian";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface PermissionCatalogItemDto {
   key: string;
@@ -101,11 +102,7 @@ export function RoleManagementPage() {
         نقش‌ها بین تمام نمایندگی‌ها مشترک‌اند — تغییر اینجا روی هر کاربری که آن نقش را دارد بلافاصله اثر می‌گذارد
       </div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {editingId ? (
         <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
@@ -113,7 +110,7 @@ export function RoleManagementPage() {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="نام نقش"
+            placeholder="نام نقش *"
             className="mb-3 w-full max-w-sm rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
           />
           <div className="mb-3 grid grid-cols-2 gap-2">

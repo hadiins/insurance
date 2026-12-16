@@ -71,6 +71,10 @@ namespace Aqsat.Infrastructure.Migrations
                         .HasPrecision(9, 4)
                         .HasColumnType("decimal(9,4)");
 
+                    b.Property<decimal>("ReleasedAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -1645,6 +1649,74 @@ namespace Aqsat.Infrastructure.Migrations
                     b.ToTable("CustomerPortalInvitations");
                 });
 
+            modelBuilder.Entity("Aqsat.Domain.CustomerReceivable", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+                    b.Property<Guid>("AgencyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<long>("BizId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("BizId"));
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateOnly>("IssuedOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("PolicyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("Id");
+
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id"), false);
+
+                    b.HasIndex("AgencyId");
+
+                    b.HasIndex("BizId")
+                        .IsUnique();
+
+                    SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("BizId"));
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("PolicyId");
+
+                    b.HasIndex("AgencyId", "CustomerId");
+
+                    b.HasIndex("AgencyId", "PolicyId");
+
+                    b.HasIndex("AgencyId", "Status");
+
+                    b.ToTable("CustomerReceivables");
+                });
+
             modelBuilder.Entity("Aqsat.Domain.Endorsement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1664,6 +1736,10 @@ namespace Aqsat.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("BizId"));
 
+                    b.Property<decimal?>("CollectibleAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -1682,12 +1758,23 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<DateOnly>("IssueDate")
                         .HasColumnType("date");
 
+                    b.Property<decimal>("LeviesDelta")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<Guid>("PolicyId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("PremiumDelta")
                         .HasPrecision(18)
                         .HasColumnType("decimal(18,0)");
+
+                    b.Property<decimal?>("RefundAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
+                    b.Property<DateOnly?>("RefundPaidOn")
+                        .HasColumnType("date");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -1716,6 +1803,9 @@ namespace Aqsat.Infrastructure.Migrations
                     SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("BizId"));
 
                     b.HasIndex("PolicyId");
+
+                    b.HasIndex("AgencyId", "EndorsementNo")
+                        .IsUnique();
 
                     b.HasIndex("AgencyId", "PolicyId");
 
@@ -3495,6 +3585,9 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<Guid?>("EndorsementId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("InstallmentIdHint")
                         .HasColumnType("uniqueidentifier");
 
@@ -3544,6 +3637,8 @@ namespace Aqsat.Infrastructure.Migrations
 
                     b.HasIndex("CustomerId");
 
+                    b.HasIndex("EndorsementId");
+
                     b.HasIndex("AgencyId", "BankAccountId");
 
                     b.HasIndex("AgencyId", "CashBoxId");
@@ -3553,6 +3648,8 @@ namespace Aqsat.Infrastructure.Migrations
                         .HasFilter("[ClientRequestId] IS NOT NULL AND [IsDeleted] = 0");
 
                     b.HasIndex("AgencyId", "CustomerId");
+
+                    b.HasIndex("AgencyId", "EndorsementId");
 
                     b.HasIndex("AgencyId", "PaidOn");
 
@@ -3879,6 +3976,13 @@ namespace Aqsat.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("BizId"));
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("ContractName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -3994,6 +4098,9 @@ namespace Aqsat.Infrastructure.Migrations
                         .HasColumnType("date");
 
                     b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte?>("StatusBeforeCancellation")
                         .HasColumnType("tinyint");
 
                     b.Property<decimal>("VatAmount")
@@ -5658,6 +5765,25 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Navigation("Policy");
                 });
 
+            modelBuilder.Entity("Aqsat.Domain.CustomerReceivable", b =>
+                {
+                    b.HasOne("Aqsat.Domain.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Aqsat.Domain.Policy", "Policy")
+                        .WithMany()
+                        .HasForeignKey("PolicyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("Policy");
+                });
+
             modelBuilder.Entity("Aqsat.Domain.Endorsement", b =>
                 {
                     b.HasOne("Aqsat.Domain.Policy", "Policy")
@@ -5977,11 +6103,18 @@ namespace Aqsat.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Aqsat.Domain.Endorsement", "Endorsement")
+                        .WithMany()
+                        .HasForeignKey("EndorsementId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("BankAccount");
 
                     b.Navigation("CashBox");
 
                     b.Navigation("Customer");
+
+                    b.Navigation("Endorsement");
                 });
 
             modelBuilder.Entity("Aqsat.Domain.PaymentAllocation", b =>

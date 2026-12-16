@@ -8,6 +8,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { CreditCardIcon, FileTextIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 type Mode = "payments" | "statement";
 
@@ -117,11 +118,7 @@ export function CustomerLookupPage() {
       <h2 className="mb-1 text-xl font-extrabold tracking-tight text-(--ice)">{title}</h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">{sub}</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       <div className="mb-4.5 flex gap-2">
         <input

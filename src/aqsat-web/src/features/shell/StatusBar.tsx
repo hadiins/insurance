@@ -72,7 +72,7 @@ export function StatusBar() {
   }, []);
 
   return (
-    <div className="flex flex-none items-center gap-4 overflow-hidden border-t border-(--edge) bg-(--slate) px-4 py-1.5 text-[11px] text-(--ice-3)">
+    <div className="flex min-h-9 flex-none items-center gap-2 overflow-hidden border-t border-(--edge) bg-(--slate) px-2 py-1.5 text-[10px] text-(--ice-3) sm:gap-4 sm:px-4 sm:text-[11px]">
       <span className="flex flex-none items-center gap-1.5" title={connected ? "اتصال زنده برقرار است" : "اتصال زنده برقرار نیست"}>
         <span
           className={`inline-block h-1.5 w-1.5 rounded-full ${

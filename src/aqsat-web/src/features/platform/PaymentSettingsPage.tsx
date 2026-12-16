@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa } from "../../lib/persian";
 import { MoneyInput } from "../../components/MoneyInput";
+import { ErrorBanner } from "../../components/ErrorState";
 
 /** Mirrors PlatformPaymentSettingsDto — the owner-side gateway that collects the customer's
  * inquiry fee (کارمزد استعلام), docs/CUSTOMER-PORTAL-SPEC.md §3. The merchant ID is write-only:
@@ -88,11 +89,7 @@ export function PaymentSettingsPage() {
     <div className="mx-auto max-w-3xl">
       <h1 className="mb-4.5 text-[20px] font-extrabold text-(--ice)">درگاه پرداخت مالک</h1>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
       {message && (
         <div className="mb-4.5 rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-3 py-2 text-[12.5px] text-(--mint)">
           {message}

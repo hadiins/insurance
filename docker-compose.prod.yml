@@ -2,7 +2,7 @@ services:
   # Only this short-lived initializer runs as root. It mounts the backup volume only,
   # never the database volume or Docker socket. Existing backup contents are not changed.
   backup-init:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: mcr.microsoft.com/mssql/server:2025-latest
     user: "0:0"
     restart: "no"
     network_mode: none
@@ -13,7 +13,7 @@ services:
       - sqlserver-backup:/var/opt/mssql/backup
 
   sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: mcr.microsoft.com/mssql/server:2025-latest
     restart: unless-stopped
     group_add: ["20001"]
     depends_on:
@@ -88,6 +88,11 @@ services:
       # correct when Docker re-addresses the container. Override Deployment__KnownNetworks if your
       # proxy sits on a different subnet.
       Deployment__KnownNetworks__0: "172.16.0.0/12"
+      # Public HTTPS URL the monitoring panel probes for the "اتصال امن HTTPS" factor. Set to the
+      # TLS-terminated address users actually reach (e.g. https://example.com). Leave blank and the
+      # panel reports "آدرس عمومی تنظیم نشده است". The app itself serves plain HTTP on 8080; TLS is
+      # terminated by the reverse proxy in front of it (Runta/nginx/Caddy), not by this container.
+      Deployment__PublicUrl: ${DEPLOYMENT_PUBLIC_URL:-}
       # Offline seat only. See docs/UPDATE-SYSTEM.md §1 — the updater exists specifically so the
       # internet-facing "api" container never has Docker socket access.
       Updater__BaseUrl: http://aqsat-updater:8081

@@ -14,7 +14,11 @@ export function Table({
   const chrome = plain ? "" : "overflow-hidden rounded-(--r-lg) border border-(--edge) bg-(--pane)";
   return (
     <div className={`${chrome} ${className}`}>
-      <table className="w-full border-collapse">{children}</table>
+      {/* A phone cannot show ten money columns at once, and the card clips at its rounded
+          corners: the table scrolls inside the card and its first (identity) column stays put. */}
+      <div className="table-scroll overflow-x-auto">
+        <table className="w-full border-collapse">{children}</table>
+      </div>
     </div>
   );
 }

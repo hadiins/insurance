@@ -37,33 +37,37 @@ export const BTN_SECONDARY_SM =
 export const BTN_DANGER =
   "rounded-(--r) border border-(--ember)/60 bg-(--ember)/10 px-3.5 py-1.5 text-[11.5px] font-semibold text-(--ember) transition-colors hover:bg-(--ember)/20 disabled:cursor-not-allowed disabled:opacity-50";
 
+/** The star that marks a field the user must fill in. Same look everywhere: one red asterisk
+ * after the label text. It is decoration only — the browser and the server still do the real
+ * required check. */
+export const REQUIRED_MARK_CLASS = "text-(--ember)";
+
+export function RequiredMark() {
+  return <span className={REQUIRED_MARK_CLASS}> *</span>;
+}
+
 /** Standard labelled-control wrapper: the label styling every form field shares. */
 export function Field({
   label,
   htmlFor,
   className = "",
+  required = false,
   children,
 }: {
   label: string;
   htmlFor?: string;
   className?: string;
+  required?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className={className}>
       <label htmlFor={htmlFor} className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">
         {label}
+        {required && <RequiredMark />}
       </label>
       {children}
     </div>
   );
 }
 
-/** The shared ember error box (role=alert so screen readers announce it). */
-export function ErrorNote({ children }: { children: React.ReactNode }) {
-  return (
-    <div role="alert" className="rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-      {children}
-    </div>
-  );
-}

@@ -244,6 +244,9 @@ public sealed class PaymentsController(AppDbContext dbContext, ICurrentUserConte
                 {
                     agencyCommissionEntry.Status = CommissionStatus.Payable;
                     agencyCommissionEntry.EligibleAt = occurredAt;
+                    // A settled installment releases its whole slice — the proportional rule only
+                    // divides the full-policy slice, this one is already an exact share.
+                    agencyCommissionEntry.ReleasedAmount = agencyCommissionEntry.Amount;
                 }
             }
 

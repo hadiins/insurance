@@ -61,12 +61,14 @@ public sealed class KpiController(AppDbContext dbContext, TimeProvider timeProvi
 
         var policies = await dbContext.Policies.AsNoTracking()
             .Where(p => p.IssueDate >= start && p.IssueDate <= end && p.Status != PolicyStatus.Cancelled)
-            .Select(p => new { p.MarketerId, MarketerName = p.Marketer != null ? p.Marketer.FullName : null, p.NetPremium, p.ServiceFee })
+            .Select(p => new { p.MarketerId, MarketerName = p.Marketer != null ? p.Marketer.FullName : null, p.NetPremium, p.Levies, p.ServiceFee })
             .ToListAsync(ct);
 
         var marketers = policies
             .GroupBy(p => new { p.MarketerId, p.MarketerName })
-            .Select(g => new KpiMarketerRow(g.Key.MarketerId, g.Key.MarketerName ?? "بدون بازاریاب", g.Count(), g.Sum(p => p.NetPremium + p.ServiceFee)))
+            // The issued volume the customer actually owes — premium + statutory levies + the
+            // agency's fee — so this KPI matches TotalReceivable and the installment schedule.
+            .Select(g => new KpiMarketerRow(g.Key.MarketerId, g.Key.MarketerName ?? "بدون بازاریاب", g.Count(), g.Sum(p => p.NetPremium + p.Levies + p.ServiceFee)))
             .OrderByDescending(r => r.TotalReceivable)
             .ToList();
 
@@ -75,7 +77,7 @@ public sealed class KpiController(AppDbContext dbContext, TimeProvider timeProvi
             dueTotal, collected, dueTotal == 0 ? null : Math.Round(collected * 100 / dueTotal, 1),
             overdue.Sum(), overdue.Count,
             converted, lost, renewals.Count == 0 ? null : Math.Round(converted * 100m / renewals.Count, 1),
-            policies.Count, policies.Sum(p => p.NetPremium + p.ServiceFee),
+            policies.Count, policies.Sum(p => p.NetPremium + p.Levies + p.ServiceFee),
             marketers));
     }
 }

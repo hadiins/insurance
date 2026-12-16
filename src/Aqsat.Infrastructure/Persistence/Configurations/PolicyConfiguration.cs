@@ -28,6 +28,7 @@ public sealed class PolicyConfiguration : AqsatEntityConfiguration<Policy>
         builder.Property(p => p.PnAgencyCode).HasMaxLength(20);
         builder.Property(p => p.PnSerial).HasMaxLength(20);
         builder.Property(p => p.PnParseNote).HasMaxLength(200);
+        builder.Property(p => p.CancellationReason).HasMaxLength(300);
 
         builder.HasOne(p => p.InsuranceLine).WithMany().HasForeignKey(p => p.InsuranceLineId);
         builder.HasOne(p => p.Customer).WithMany().HasForeignKey(p => p.CustomerId);

@@ -341,6 +341,10 @@ Two toggles the agent must control, because both are legitimate views:
 - **Accrual vs cash** — recognise at issuance, or at collection
 - **Default write-off threshold** — after how many days overdue an amount counts as burned
 
+سوخت نکول در همان دوره‌ای شناخته می‌شود که مهلت وصولش سپری شده است
+(`SettlementDeadline + threshold ∈ [from, to]`) — نه «تا امروز»، تا سود خالص یک ماهِ بسته
+هر بار که گزارش دوباره اجرا می‌شود تغییر نکند و هر قسطِ سوخته دقیقاً یک بار هزینه شود.
+
 Break down by line, by marketer, by month. Compare periods.
 
 ## 3.7 Reminders — read rule 25 in CLAUDE.md

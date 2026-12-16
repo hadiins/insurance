@@ -3,7 +3,9 @@ import { api, ApiError } from "../../lib/api";
 import { fa } from "../../lib/persian";
 import { MoneyInput } from "../../components/MoneyInput";
 import { Field, INPUT_CLASS } from "../../components/form";
+import { CollapsibleSection } from "../../components/CollapsibleSection";
 import { LockIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface AgencySettingsDto {
   code: string;
@@ -122,20 +124,16 @@ export function AgencySettingsPage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">کد نمایندگی: {fa(form.code)}</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
       {saved && (
         <div className="mb-4.5 rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-3 py-2 text-[12.5px] text-(--mint)">
           تنظیمات ذخیره شد.
         </div>
       )}
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">هویت نمایندگی</div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="نام نمایندگی">
             <input value={form.name} onChange={(e) => update("name", e.target.value)} className={inputClass} />
           </Field>
@@ -189,9 +187,9 @@ export function AgencySettingsPage() {
         </div>
       </div>
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">شمارش‌معکوس تسویه</div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="مهلت تسویه (روز)">
             <input
               value={form.settlementDeadlineDays}
@@ -225,9 +223,9 @@ export function AgencySettingsPage() {
         </div>
       </div>
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">اقساط و یادآوری</div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="سقف تعداد اقساط">
             <input value={form.maxInstallments} onChange={(e) => update("maxInstallments", Number(e.target.value) as never)} className={inputClass} />
           </Field>
@@ -240,9 +238,12 @@ export function AgencySettingsPage() {
         </div>
       </div>
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
-        <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">کارمزد خدمات و سود و زیان</div>
-        <div className="grid grid-cols-4 gap-3">
+      <CollapsibleSection
+        className="mb-4.5"
+        title="کارمزد خدمات و سود و زیان"
+        description="کارمزد پیش‌فرض، آستانهٔ سوخت نکول و پیش‌آگهی تمدید — پارامترهای مالی؛ تغییرشان روی اسناد گذشته اثری ندارد."
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="کارمزد خدمات پیش‌فرض">
             <MoneyInput
               value={String(form.defaultServiceFee)}
@@ -263,11 +264,15 @@ export function AgencySettingsPage() {
             <input value={form.renewalAutoWatchLeadDays} onChange={(e) => update("renewalAutoWatchLeadDays", Number(e.target.value) as never)} className={inputClass} />
           </Field>
         </div>
-      </div>
+      </CollapsibleSection>
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
-        <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">هدف وصول ماهانه</div>
-        <div className="grid grid-cols-3 gap-3">
+      <CollapsibleSection
+        className="mb-4.5"
+        title="هدف وصول ماهانه"
+        description="کاملاً اختیاری — خالی گذاشتن یعنی بدون هدف."
+        defaultOpen={form.monthlyCollectionGoal !== null}
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="هدف ماهانه (تومان)">
             <MoneyInput
               value={form.monthlyCollectionGoal === null ? "" : String(form.monthlyCollectionGoal)}
@@ -280,13 +285,14 @@ export function AgencySettingsPage() {
             مبنای نوار هدف و نمودار وصول در صفحهٔ «امروز» است؛ هدف روزانه از همین عدد و روزهای ماه شمسی محاسبه می‌شود. خالی گذاشتن = بدون هدف.
           </div>
         </div>
-      </div>
+      </CollapsibleSection>
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
-        <div className="mb-1 text-[12.5px] font-semibold text-(--ice-2)">متن قرارداد اقساط</div>
-        <div className="mb-3 text-[11.5px] leading-relaxed text-(--ice-3)">
-          متنی که مشتری هنگام تأیید قرارداد در پورتال می‌بیند و می‌پذیرد. خالی گذاشتن = بازگشت به متن پیش‌فرض سیستم.
-        </div>
+      <CollapsibleSection
+        className="mb-4.5"
+        title="متن قرارداد اقساط"
+        description="متنی که مشتری هنگام تأیید قرارداد در پورتال می‌بیند و می‌پذیرد. خالی گذاشتن = بازگشت به متن پیش‌فرض سیستم."
+        defaultOpen={Boolean(form.installmentContractText)}
+      >
         <textarea
           value={form.installmentContractText ?? ""}
           onChange={(e) => {
@@ -298,7 +304,7 @@ export function AgencySettingsPage() {
           placeholder="متن پیش‌فرض سیستم فعال است — برای ویرایش، متن دلخواه را بنویسید."
           className={`${inputClass} min-h-36 resize-y leading-relaxed`}
         />
-      </div>
+      </CollapsibleSection>
 
       <button
         type="button"
@@ -361,9 +367,7 @@ function DangerZone({ code }: { code: string }) {
       <div className="mb-3 text-[11.5px] text-(--ice-3)">
         پاک‌کردن کامل داده‌های این نمایندگی — همهٔ بیمه‌نامه‌ها، اقساط، پرداخت‌ها و وثیقه‌ها. مشتریان و کاربران دست‌نخورده می‌مانند. غیرقابل بازگشت از داخل برنامه. برای انجام، یک کد تأیید پیامکی به موبایل مدیر نمایندگی (در تنظیمات بالا) ارسال می‌شود.
       </div>
-      {error && (
-        <div className="mb-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">{error}</div>
-      )}
+      <ErrorBanner message={error} className="mb-3 text-[12.5px]" />
       {done && (
         <div className="mb-3 rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-3 py-2 text-[12.5px] text-(--mint)">داده‌ها پاک شدند.</div>
       )}

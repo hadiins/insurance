@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
 import { localTimeDisplay } from "../../lib/jalali";
 import { useEditLockStore } from "./editLockStore";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface PresenceEntry {
   userId: string;
@@ -159,9 +160,7 @@ export function PresenceLockBar({ entityType, entityId }: { entityType: string; 
           دسترسی ویرایش شما توسط <b>{revoked.by}</b> لغو شد. دلیل: «{revoked.reason}»
         </div>
       )}
-      {error && (
-        <div className="mb-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-(--ember)">{error}</div>
-      )}
+      <ErrorBanner message={error} className="mb-3" />
 
       <div className="mb-2.5 flex flex-wrap items-center gap-2 text-(--ice-3)">
         <span className={`inline-block h-1.5 w-1.5 rounded-full ${connected ? "bg-(--mint)" : "bg-(--ice-3)"}`} />

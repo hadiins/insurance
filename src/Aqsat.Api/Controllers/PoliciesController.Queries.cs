@@ -180,7 +180,7 @@ public sealed partial class PoliciesController
         var endorsements = await dbContext.Endorsements.AsNoTracking()
             .Where(e => e.PolicyId == id)
             .OrderByDescending(e => e.IssueDate)
-            .Select(e => new PolicyEndorsementDto(e.Id, e.EndorsementNo, e.Type, e.IssueDate, e.PremiumDelta, e.ServiceFeeDelta, e.Description))
+            .Select(e => new PolicyEndorsementDto(e.Id, e.EndorsementNo, e.Type, e.IssueDate, e.PremiumDelta, e.ServiceFeeDelta, e.LeviesDelta, e.Description))
             .ToListAsync(ct);
 
         var commissions = await dbContext.CommissionEntries.AsNoTracking()
@@ -206,6 +206,7 @@ public sealed partial class PoliciesController
             policy.Id, policy.PolicyNumber, policy.CustomerId, policy.Customer.FullName, policy.InsuranceLine.NameFa, policy.Status.ToString(),
             policy.NetPremium, policy.ServiceFee, policy.Levies, policy.VatAmount, policy.TotalReceivable, policy.DownPayment,
             policy.DownPaymentDueDate, downPaymentReceived, policy.Marketer?.FullName, policy.MarketerId,
-            installments, endorsements, commissions, timeline));
+            installments, endorsements, commissions, timeline,
+            policy.CancellationReason, policy.CancelledAt, Convert.ToBase64String(policy.RowVersion)));
     }
 }

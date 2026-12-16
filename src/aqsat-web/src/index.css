@@ -370,7 +370,51 @@ select option {
 
 #root {
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
+}
+
+html,
+body {
+  width: 100%;
+  min-width: 320px;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  overscroll-behavior: none;
+}
+
+/* The app shell owns vertical scrolling; prevent browser zoom from leaving a stale
+   viewport height on mobile address-bar changes. */
+@supports (height: 100svh) {
+  #root { min-height: 100svh; }
+}
+
+/* Wide list tables: a phone cannot show ten money columns at once, and the card that frames
+ * them clips at its rounded corners. Such a table scrolls inside the card instead, and its first
+ * column — the row's identity, a policy number or a customer name — stays put while the amounts
+ * scroll. The stuck cell repeats the card/hover background (the same translucent --hov over
+ * --pane), or the row would highlight with a gap where the stuck cell covers it. */
+.table-scroll th:first-child,
+.table-scroll td:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background-color: var(--pane);
+}
+.table-scroll tr:hover > td:first-child,
+.table-scroll tr[aria-current] > td:first-child {
+  background-image: linear-gradient(var(--hov), var(--hov));
+}
+/* A stuck cell paints above the collapsed row borders, so the separators would stop at the
+ * frozen column. It repeats them on itself instead. */
+.table-scroll thead th:first-child {
+  border-bottom: 1px solid var(--edge);
+}
+.table-scroll tbody tr:not(:first-child) > td:first-child {
+  border-top: 1px solid var(--edge);
 }
 
 /* Brand wordmark: navy original for light, white monochrome for dark. data-theme is

@@ -65,6 +65,7 @@ public sealed class AgencyDataExportController(AppDbContext dbContext, TimeProvi
             await Add("commission-entries", dbContext.CommissionEntries);
             await Add("commission-payouts", dbContext.CommissionPayouts);
             await Add("agency-commission-rates", dbContext.AgencyCommissionRates);
+            await Add("vat-rates", dbContext.VatRates);
             await Add("collection-contacts", dbContext.CollectionContacts);
             await Add("renewal-watches", dbContext.RenewalWatches);
             await Add("reminder-logs", dbContext.ReminderLogs);

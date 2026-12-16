@@ -6,6 +6,8 @@ import { JalaliDateField } from "../../components/JalaliDateField";
 import { EmptyState } from "../../components/EmptyState";
 import { Td, Th, Tr } from "../../components/Table";
 import { BankIcon, CheckCircleIcon, ReceiptIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
+import { RequiredMark } from "../../components/form";
 
 interface PendingRemittanceRow {
   policyId: string;
@@ -152,11 +154,7 @@ export function InsurerRemittancePage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">واریز اقساط و حق بیمهٔ جمع‌آوری‌شده به حساب بیمه‌گر</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {byInsurer !== null && byInsurer.length === 0 ? (
         <div className="mb-4.5">
@@ -169,40 +167,42 @@ export function InsurerRemittancePage() {
       ) : (
         <div className="mb-4.5 overflow-hidden rounded-(--r-lg) border border-(--edge) bg-(--pane)">
           <div className="border-b border-(--edge) px-3 py-2.5 text-[12.5px] font-semibold text-(--ice-2)">بدهی به بیمه‌گران به تفکیک بیمه</div>
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                {["بیمه‌گر", "تعداد موارد واریزنشده", "مبلغ واریزنشده", "قدیمی‌ترین دریافتی", "جمع واریز‌شده تا امروز", "سررسید بعدی"].map((h) => (
-                  <Th key={h}>{h}</Th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {byInsurer?.map((r) => (
-                <Tr key={r.insurerName}>
-                  <Td className="py-2.5 font-semibold">{r.insurerName}</Td>
-                  <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-3)">{fa(r.pendingCount)}</Td>
-                  <Td className="py-2.5 font-bold text-(--ember)">{money(r.pendingAmount)}</Td>
-                  <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-3)">
-                    {r.oldestCollectedOn ? toJalaliDisplay(r.oldestCollectedOn) : "—"}
-                  </Td>
-                  <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-2)">{money(r.remittedTotal)}</Td>
-                  <Td
-                    className={`py-2.5 !text-[12.5px] tabular-nums ${
-                      r.nextDueDate && r.nextDueDate < todayIsoLocal() ? "font-bold text-(--ember)" : "text-(--ice-2)"
-                    }`}
-                  >
-                    {r.nextDueDate ? toJalaliDisplay(r.nextDueDate) : "—"}
-                  </Td>
-                </Tr>
-              ))}
-              {byInsurer === null && (
-                <tr>
-                  <td colSpan={5} className="px-3 py-6 text-center text-[12.5px] text-(--ice-3)">در حال بارگذاری…</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+          <div className="table-scroll overflow-x-auto">
+                      <table className="w-full min-w-[700px] border-collapse">
+                        <thead>
+                          <tr>
+                            {["بیمه‌گر", "تعداد موارد واریزنشده", "مبلغ واریزنشده", "قدیمی‌ترین دریافتی", "جمع واریز‌شده تا امروز", "سررسید بعدی"].map((h) => (
+                              <Th key={h}>{h}</Th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {byInsurer?.map((r) => (
+                            <Tr key={r.insurerName}>
+                              <Td className="py-2.5 font-semibold">{r.insurerName}</Td>
+                              <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-3)">{fa(r.pendingCount)}</Td>
+                              <Td className="py-2.5 font-bold text-(--ember)">{money(r.pendingAmount)}</Td>
+                              <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-3)">
+                                {r.oldestCollectedOn ? toJalaliDisplay(r.oldestCollectedOn) : "—"}
+                              </Td>
+                              <Td className="py-2.5 !text-[12.5px] tabular-nums text-(--ice-2)">{money(r.remittedTotal)}</Td>
+                              <Td
+                                className={`py-2.5 !text-[12.5px] tabular-nums ${
+                                  r.nextDueDate && r.nextDueDate < todayIsoLocal() ? "font-bold text-(--ember)" : "text-(--ice-2)"
+                                }`}
+                              >
+                                {r.nextDueDate ? toJalaliDisplay(r.nextDueDate) : "—"}
+                              </Td>
+                            </Tr>
+                          ))}
+                          {byInsurer === null && (
+                            <tr>
+                              <td colSpan={5} className="px-3 py-6 text-center text-[12.5px] text-(--ice-3)">در حال بارگذاری…</td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+          </div>
         </div>
       )}
 
@@ -217,30 +217,32 @@ export function InsurerRemittancePage() {
       ) : (
         <div className="mb-4.5 overflow-hidden rounded-(--r-lg) border border-(--edge) bg-(--pane)">
           <div className="border-b border-(--edge) px-3 py-2.5 text-[12.5px] font-semibold text-(--ice-2)">دریافتی‌های واریزنشده به بیمه‌گر</div>
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                {["", "بیمه‌نامه", "بیمه‌گذار", "رشته", "قسط", "تاریخ دریافت", "مبلغ"].map((h) => (
-                  <Th key={h}>{h}</Th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {pending?.map((r) => (
-                <Tr key={rowKey(r)}>
-                  <Td>
-                    <input type="checkbox" checked={selectedKeys.has(rowKey(r))} onChange={() => toggle(r)} />
-                  </Td>
-                  <Td className="font-semibold">{r.policyNumber}</Td>
-                  <Td className="text-(--ice-3)">{r.customerFullName}</Td>
-                  <Td className="!text-[12.5px] text-(--ice-3)">{r.insuranceLineNameFa}</Td>
-                  <Td className="!text-[12.5px] text-(--ice-3)">{r.seqNo ? `قسط ${fa(r.seqNo)}` : "پیش‌پرداخت/کامل"}</Td>
-                  <Td className="!text-[12.5px] tabular-nums">{toJalaliDisplay(r.collectedOn)}</Td>
-                  <Td className="font-bold">{money(r.amount)}</Td>
-                </Tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-scroll overflow-x-auto">
+                      <table className="w-full min-w-[700px] border-collapse">
+                        <thead>
+                          <tr>
+                            {["", "بیمه‌نامه", "بیمه‌گذار", "رشته", "قسط", "تاریخ دریافت", "مبلغ"].map((h) => (
+                              <Th key={h}>{h}</Th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {pending?.map((r) => (
+                            <Tr key={rowKey(r)}>
+                              <Td>
+                                <input type="checkbox" checked={selectedKeys.has(rowKey(r))} onChange={() => toggle(r)} />
+                              </Td>
+                              <Td className="font-semibold">{r.policyNumber}</Td>
+                              <Td className="text-(--ice-3)">{r.customerFullName}</Td>
+                              <Td className="!text-[12.5px] text-(--ice-3)">{r.insuranceLineNameFa}</Td>
+                              <Td className="!text-[12.5px] text-(--ice-3)">{r.seqNo ? `قسط ${fa(r.seqNo)}` : "پیش‌پرداخت/کامل"}</Td>
+                              <Td className="!text-[12.5px] tabular-nums">{toJalaliDisplay(r.collectedOn)}</Td>
+                              <Td className="font-bold">{money(r.amount)}</Td>
+                            </Tr>
+                          ))}
+                        </tbody>
+                      </table>
+          </div>
         </div>
       )}
 
@@ -249,7 +251,7 @@ export function InsurerRemittancePage() {
           <div className="mb-3.5 text-[13.5px] font-semibold text-(--ice)">
             ثبت پرداخت — {fa(selectedRows.length)} مورد — جمع {money(selectedTotal)} تومان
           </div>
-          <div className="mb-3 grid grid-cols-3 gap-3">
+          <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <div>
               <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">تاریخ پرداخت</label>
               <JalaliDateField value={date} onChange={setDate} className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice)" />
@@ -277,7 +279,7 @@ export function InsurerRemittancePage() {
           </div>
           {methodType === "Cash" ? (
             <div className="mb-3">
-              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">صندوق</label>
+              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">صندوق<RequiredMark /></label>
               <select
                 value={cashBoxId}
                 onChange={(e) => setCashBoxId(e.target.value)}
@@ -293,7 +295,7 @@ export function InsurerRemittancePage() {
             </div>
           ) : (
             <div className="mb-3">
-              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">حساب بانکی</label>
+              <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">حساب بانکی<RequiredMark /></label>
               <select
                 value={bankAccountId}
                 onChange={(e) => setBankAccountId(e.target.value)}
@@ -328,27 +330,29 @@ export function InsurerRemittancePage() {
       ) : (
         <div className="overflow-hidden rounded-(--r-lg) border border-(--edge) bg-(--pane)">
           <div className="border-b border-(--edge) px-3 py-2.5 text-[12.5px] font-semibold text-(--ice-2)">تاریخچهٔ پرداخت‌ها</div>
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                {["تاریخ", "مبلغ", "روش", "محل پرداخت", "شمارهٔ پیگیری", "تعداد ردیف"].map((h) => (
-                  <Th key={h}>{h}</Th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {past?.map((r) => (
-                <Tr key={r.id}>
-                  <Td className="py-2.5 tabular-nums">{toJalaliDisplay(r.date)}</Td>
-                  <Td className="py-2.5 font-bold">{money(r.amount)}</Td>
-                  <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{METHOD_LABEL[r.methodType] ?? r.methodType}</Td>
-                  <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{r.cashBoxName ?? r.bankAccountLabel ?? "—"}</Td>
-                  <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{r.referenceNo ?? "—"}</Td>
-                  <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{fa(r.lines.length)}</Td>
-                </Tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-scroll overflow-x-auto">
+                      <table className="w-full min-w-[700px] border-collapse">
+                        <thead>
+                          <tr>
+                            {["تاریخ", "مبلغ", "روش", "محل پرداخت", "شمارهٔ پیگیری", "تعداد ردیف"].map((h) => (
+                              <Th key={h}>{h}</Th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {past?.map((r) => (
+                            <Tr key={r.id}>
+                              <Td className="py-2.5 tabular-nums">{toJalaliDisplay(r.date)}</Td>
+                              <Td className="py-2.5 font-bold">{money(r.amount)}</Td>
+                              <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{METHOD_LABEL[r.methodType] ?? r.methodType}</Td>
+                              <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{r.cashBoxName ?? r.bankAccountLabel ?? "—"}</Td>
+                              <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{r.referenceNo ?? "—"}</Td>
+                              <Td className="py-2.5 !text-[12.5px] text-(--ice-3)">{fa(r.lines.length)}</Td>
+                            </Tr>
+                          ))}
+                        </tbody>
+                      </table>
+          </div>
         </div>
       )}
     </div>

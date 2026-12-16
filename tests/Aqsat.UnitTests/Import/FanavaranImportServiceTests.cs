@@ -161,6 +161,134 @@ public class FanavaranImportServiceTests
         Assert.Equal("تجارت آفرینان تسنیم", policy.ContractName);
         Assert.True(policy.IsInstallment);
         Assert.Equal(9_000_000m, policy.NetPremium);
+        // The levy column is optional: an unmapped export imports exactly as before, with the
+        // levy still folded into the premium and Levies at zero (Policy.Levies).
+        Assert.Equal(0m, policy.Levies);
+    }
+
+    /// <summary>
+    /// The import half of the statutory-levy fix: when the export does print the levies and the
+    /// operator maps the column, the levy is carved out of the premium BEFORE the commission base
+    /// is formed, so neither the marketer commission nor the agency commission earns a percentage
+    /// on money that belongs to the statutory funds. The customer's bill is unchanged — the levy
+    /// moves out of the commission base, not out of what is owed.
+    /// </summary>
+    [Fact]
+    public async Task A_mapped_levy_column_keeps_the_statutory_levy_out_of_the_commission_base()
+    {
+        await using var context = TestDbContextFactory.Create();
+        var (agencyA, _) = await DevSeeder.SeedTwoAgenciesAsync(context);
+        AgencyContext.Current = agencyA.AgencyId;
+
+        string[] headers =
+        [
+            "شماره بیمه نامه", "نام و کد بیمه گذار", "پلاک",
+            "تاریخ صدور", "تاریخ شروع", "حق بیمه با عوارض", "عوارض", "نام قرارداد",
+        ];
+
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add(FanavaranImportFields.SheetName);
+        for (var i = 0; i < headers.Length; i++)
+        {
+            sheet.Cell(1, i + 1).Value = headers[i];
+        }
+
+        var suffix = Guid.NewGuid().ToString("N")[..6];
+        sheet.Cell(2, 1).Value = $"POL-{suffix}";
+        sheet.Cell(2, 2).Value = $"مشتری آزمایشی کد {suffix}-L";
+        sheet.Cell(2, 3).Value = "11الف111";
+        sheet.Cell(2, 4).Value = "1404/05/01";
+        sheet.Cell(2, 5).Value = "1404/05/01";
+        sheet.Cell(2, 6).Value = "90000000"; // rials -> 9,000,000 toman, levy included
+        sheet.Cell(2, 7).Value = "9000000";  // rials -> 900,000 toman of statutory levy
+        sheet.Cell(2, 8).Value = "نقدی";
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+
+        var mapping = new Dictionary<string, string>
+        {
+            [FanavaranImportFields.PolicyNumber] = headers[0],
+            [FanavaranImportFields.InsuredNameAndCode] = headers[1],
+            [FanavaranImportFields.Plate] = headers[2],
+            [FanavaranImportFields.IssueDate] = headers[3],
+            [FanavaranImportFields.StartDate] = headers[4],
+            [FanavaranImportFields.TotalPremiumWithTaxRials] = headers[5],
+            [FanavaranImportFields.LeviesRials] = headers[6],
+            [FanavaranImportFields.ContractName] = headers[7],
+        };
+
+        var service = new ImportService(context, new ClosedXmlWorkbookReader(), BuildFieldEncryptor(), TimeProvider.System);
+        await service.SaveMappingAsync(FanavaranImportFields.ImportType, agencyA.AgencyId, mapping, CancellationToken.None);
+
+        var report = await service.CommitFanavaranPolicyReportAsync(
+            stream.ToArray(), "policy-report.xlsx", agencyA.AgencyId, CancellationToken.None);
+
+        Assert.Equal(1, report.NewCount);
+        Assert.Equal(0, report.FailedCount);
+
+        var policy = await context.Policies.AsNoTracking().SingleAsync(p => p.PolicyNumber == $"POL-{suffix}");
+
+        Assert.Equal(8_100_000m, policy.NetPremium);
+        Assert.Equal(900_000m, policy.Levies);
+        // What the customer owes is the source total, unchanged.
+        Assert.Equal(9_000_000m, policy.TotalReceivable);
+    }
+
+    [Fact]
+    public async Task A_levy_larger_than_the_premium_fails_the_row_instead_of_importing_a_negative_base()
+    {
+        await using var context = TestDbContextFactory.Create();
+        var (agencyA, _) = await DevSeeder.SeedTwoAgenciesAsync(context);
+        AgencyContext.Current = agencyA.AgencyId;
+
+        string[] headers =
+        [
+            "شماره بیمه نامه", "نام و کد بیمه گذار", "پلاک",
+            "تاریخ صدور", "تاریخ شروع", "حق بیمه با عوارض", "عوارض", "نام قرارداد",
+        ];
+
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add(FanavaranImportFields.SheetName);
+        for (var i = 0; i < headers.Length; i++)
+        {
+            sheet.Cell(1, i + 1).Value = headers[i];
+        }
+
+        var suffix = Guid.NewGuid().ToString("N")[..6];
+        sheet.Cell(2, 1).Value = $"POL-{suffix}";
+        sheet.Cell(2, 2).Value = $"مشتری آزمایشی کد {suffix}-N";
+        sheet.Cell(2, 3).Value = "11الف111";
+        sheet.Cell(2, 4).Value = "1404/05/01";
+        sheet.Cell(2, 5).Value = "1404/05/01";
+        sheet.Cell(2, 6).Value = "90000000";
+        sheet.Cell(2, 7).Value = "900000000"; // levy larger than the premium — a unit/mapping error
+        sheet.Cell(2, 8).Value = "نقدی";
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+
+        var mapping = new Dictionary<string, string>
+        {
+            [FanavaranImportFields.PolicyNumber] = headers[0],
+            [FanavaranImportFields.InsuredNameAndCode] = headers[1],
+            [FanavaranImportFields.Plate] = headers[2],
+            [FanavaranImportFields.IssueDate] = headers[3],
+            [FanavaranImportFields.StartDate] = headers[4],
+            [FanavaranImportFields.TotalPremiumWithTaxRials] = headers[5],
+            [FanavaranImportFields.LeviesRials] = headers[6],
+            [FanavaranImportFields.ContractName] = headers[7],
+        };
+
+        var service = new ImportService(context, new ClosedXmlWorkbookReader(), BuildFieldEncryptor(), TimeProvider.System);
+        await service.SaveMappingAsync(FanavaranImportFields.ImportType, agencyA.AgencyId, mapping, CancellationToken.None);
+
+        var report = await service.CommitFanavaranPolicyReportAsync(
+            stream.ToArray(), "policy-report.xlsx", agencyA.AgencyId, CancellationToken.None);
+
+        Assert.Equal(0, report.NewCount);
+        Assert.Equal(1, report.FailedCount);
+        Assert.False(await context.Policies.AsNoTracking().AnyAsync(p => p.PolicyNumber == $"POL-{suffix}"));
     }
 
     /// <summary>

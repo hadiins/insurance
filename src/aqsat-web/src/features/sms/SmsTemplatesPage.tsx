@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface SmsTemplateDto {
   key: string;
@@ -58,11 +59,7 @@ export function SmsTemplatesPage() {
       <h2 className="mb-1 text-xl font-extrabold tracking-tight text-(--ice)">قالب پیامک‌ها</h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">متن هر پیامک یادآوری را می‌توانید سفارشی کنید</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {templates === null ? (
         <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>

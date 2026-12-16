@@ -8,7 +8,7 @@ import { JalaliDateField } from "../../components/JalaliDateField";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { EmptyState } from "../../components/EmptyState";
-import { ErrorState } from "../../components/ErrorState";
+import { ErrorBanner, ErrorState } from "../../components/ErrorState";
 import { INPUT_INLINE_SM } from "../../components/form";
 import { AlarmIcon } from "@phosphor-icons/react";
 import { useTabsStore } from "../../app/store/tabsStore";
@@ -174,25 +174,21 @@ export function RenewalWatchesPage() {
         مشتریان احتمالی و بیمه‌نامه‌های در حال انقضا — یادآوری خودکار به مشتری و بازاریاب
       </div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">ثبت مشتری احتمالی (واکینگ)</div>
-        <div className="mb-3 grid grid-cols-5 gap-3">
+        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <input
             value={prospectName}
             onChange={(e) => setProspectForm({ ...prospectForm, prospectName: e.target.value })}
-            placeholder="نام مشتری احتمالی"
+            placeholder="نام مشتری احتمالی *"
             className={INPUT_INLINE_SM}
           />
           <input
             value={prospectMobile}
             onChange={(e) => setProspectForm({ ...prospectForm, prospectMobile: e.target.value })}
-            placeholder="۰۹۱۲۳۴۵۶۷۸۹"
+            placeholder="۰۹۱۲۳۴۵۶۷۸۹ *"
             className={INPUT_INLINE_SM}
           />
           <select
@@ -200,7 +196,7 @@ export function RenewalWatchesPage() {
             onChange={(e) => setProspectForm({ ...prospectForm, lineId: e.target.value })}
             className={INPUT_INLINE_SM}
           >
-            <option value="">رشتهٔ بیمه…</option>
+            <option value="">رشتهٔ بیمه… *</option>
             {lines?.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.nameFa}

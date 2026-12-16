@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { toLatinDigits, fa } from "../../lib/persian";
+import { RequiredMark } from "../../components/form";
 
 export interface PlateParts {
   plateType: number;
@@ -46,7 +47,8 @@ export function PlateField({
   value,
   onChange,
   inline = false,
-}: { value: PlateParts; onChange: (v: PlateParts) => void; inline?: boolean }) {
+  required = false,
+}: { value: PlateParts; onChange: (v: PlateParts) => void; inline?: boolean; required?: boolean }) {
   const letterRef = useRef<HTMLSelectElement>(null);
   const threeRef = useRef<HTMLInputElement>(null);
   const iranRef = useRef<HTMLInputElement>(null);
@@ -164,7 +166,10 @@ export function PlateField({
         </div>
       ) : (
         <>
-          <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">شماره پلاک</label>
+          <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">
+            شماره پلاک
+            {required && <RequiredMark />}
+          </label>
           <div className="mb-1.5">
             <select
               value={value.plateType}

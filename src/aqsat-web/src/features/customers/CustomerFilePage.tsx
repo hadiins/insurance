@@ -12,6 +12,7 @@ import { CreditReportCard, type CreditReportDto } from "../../components/CreditR
 import { CustomerRiskPanel } from "../risk/CustomerRiskPanel";
 import { CustomerNameDialog, type CustomerNameDto } from "./CustomerNameDialog";
 import { CreditCardIcon, FileTextIcon, LinkIcon, LockIcon, PencilSimpleIcon, ReceiptIcon } from "@phosphor-icons/react";
+import { ErrorBanner, ErrorState } from "../../components/ErrorState";
 
 interface CustomerFilePayload {
   customerId: string;
@@ -56,6 +57,14 @@ interface CustomerCollateralDto {
   status: string;
 }
 
+interface CustomerReceivableDto {
+  id: string;
+  policyNumber: string;
+  amount: number;
+  issuedOn: string;
+  status: "Open" | "Cancelled";
+}
+
 interface TimelineEntryDto {
   actorDisplayName: string;
   occurredAt: string;
@@ -97,6 +106,7 @@ interface CustomerFileDto {
   installments: CustomerInstallmentDto[] | null;
   payments: CustomerPaymentDto[];
   collateral: CustomerCollateralDto[];
+  receivables: CustomerReceivableDto[];
   timeline: TimelineEntryDto[];
   kind: CustomerKind;
   passportNumber: string | null;
@@ -165,7 +175,7 @@ export function CustomerFilePage() {
     else window.open(url, "_blank");
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
-  const [section, setSection] = useState<"policies" | "installments" | "payments" | "collateral" | "risk" | "portal" | "timeline">("policies");
+  const [section, setSection] = useState<"policies" | "installments" | "payments" | "collateral" | "receivables" | "risk" | "portal" | "timeline">("policies");
 
   const [invitations, setInvitations] = useState<PortalInvitationDto[] | null>(null);
   const [invitationsError, setInvitationsError] = useState<string | null>(null);
@@ -298,11 +308,7 @@ export function CustomerFilePage() {
 
   return (
     <div>
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {!error && file === null && <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>}
 
@@ -368,7 +374,7 @@ export function CustomerFilePage() {
             )}
           </div>
 
-          <div className="mb-4.5 grid grid-cols-4 gap-3">
+          <div className="mb-4.5 grid grid-cols-2 gap-3 xl:grid-cols-4">
             <div className="rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5">
               <div className="mb-1 text-[10.5px] tracking-[0.16em] text-(--ice-3)">مانده کل</div>
               <div className={`text-[20px] font-extrabold tracking-tight ${file.aggregateBalance > 0 ? "text-(--ember)" : "text-(--moss)"}`}>
@@ -396,6 +402,7 @@ export function CustomerFilePage() {
                 ["installments", `اقساط (${fa(file.installments?.length ?? 0)})`],
                 ["payments", `پرداخت‌ها (${fa(file.payments.length)})`],
                 ["collateral", `وثیقه (${fa(file.collateral.length)})`],
+                ["receivables", `مطالبات (${fa(file.receivables.length)})`],
                 ["risk", "اعتبار و ریسک"],
                 ["portal", `پورتال (${fa(invitations?.length ?? 0)})`],
                 ["timeline", `تاریخچه (${fa(file.timeline.length)})`],
@@ -425,7 +432,7 @@ export function CustomerFilePage() {
               <Table>
                 <thead>
                   <tr>
-                    {["بیمه‌نامه", "رشته", "وضعیت", "جمع دریافتی", "مانده"].map((h) => (
+                    {["بیمه‌نامه", "رشته", "وضعیت", "جمع قابل دریافت", "مانده"].map((h) => (
                       <Th key={h}>{h}</Th>
                     ))}
                   </tr>
@@ -547,15 +554,51 @@ export function CustomerFilePage() {
               </Table>
             ))}
 
+          {section === "receivables" &&
+            (file.receivables.length === 0 ? (
+              <EmptyState
+                icon={ReceiptIcon}
+                title="مطالبه‌ای ثبت نشده."
+                description="هنگام ابطال بیمه‌نامه، سهم حق بیمهٔ مدت سپری‌شده منهای پول وصول‌شده به‌عنوان بدهی باز مشتری ثبت می‌شود."
+              />
+            ) : (
+              <>
+                <div className="mb-2 text-[12px] text-(--ice-3)">
+                  بدهی باز از ابطال بیمه‌نامه: سهم حق بیمهٔ مدت سپری‌شده منهای مبلغ وصول‌شده.
+                </div>
+                <Table>
+                  <thead>
+                    <tr>
+                      {["بیمه‌نامه", "تاریخ ثبت", "مبلغ", "وضعیت"].map((h) => (
+                        <Th key={h}>{h}</Th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {file.receivables.map((r) => (
+                      <Tr key={r.id}>
+                        <Td className="whitespace-nowrap py-2.75 font-semibold">{fa(r.policyNumber)}</Td>
+                        <Td className="whitespace-nowrap py-2.75">{toJalaliDisplay(r.issuedOn)}</Td>
+                        <Td className={`whitespace-nowrap py-2.75 font-bold tabular-nums ${r.status === "Open" ? "text-(--ember)" : "text-(--ice-3)"}`}>
+                          {money(r.amount)}
+                        </Td>
+                        <Td className="whitespace-nowrap py-2.75">
+                          <StatusBadge tone={r.status === "Open" ? "ember" : "neutral"}>
+                            {r.status === "Open" ? "باز" : "لغوشده"}
+                          </StatusBadge>
+                        </Td>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </>
+            ))}
+
           {section === "risk" && <CustomerRiskPanel customerId={payload!.customerId} />}
 
           {section === "portal" && (
             <div>
-              {issueError && (
-                <div className="mb-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] leading-relaxed text-(--ember)">
-                  {issueError}
-                </div>
-              )}
+              <ErrorBanner message={issueError} className="mb-3 text-[12.5px] leading-relaxed" />
               {issueMessage && (
                 <div className="mb-3 rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-3 py-2 text-[12.5px] leading-relaxed text-(--mint)">
                   {issueMessage}
@@ -572,16 +615,11 @@ export function CustomerFilePage() {
 
               <div className="mb-2.5 text-[13px] font-bold text-(--ice)">گزارش اعتباری</div>
               {creditReportError ? (
-                <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] leading-relaxed text-(--ember)">
-                  {creditReportError}
-                  <button
-                    type="button"
-                    onClick={loadCreditReport}
-                    className="ms-2 rounded-(--r) border border-(--ember)/50 px-2.5 py-1 text-[11.5px] font-semibold text-(--ember) transition-colors hover:bg-(--ember)/10"
-                  >
-                    تلاش مجدد
-                  </button>
-                </div>
+                <ErrorBanner
+                  message={creditReportError}
+                  className="mb-4.5 text-[12.5px] leading-relaxed"
+                  onRetry={loadCreditReport}
+                />
               ) : creditReport === null ? (
                 <div className="mb-4.5 text-[12.5px] text-(--ice-3)">در حال بارگذاری گزارش اعتباری…</div>
               ) : creditReport.report ? (
@@ -623,11 +661,7 @@ export function CustomerFilePage() {
                 </div>
               )}
 
-              {invitationsError && (
-                <div className="rounded-(--r-lg) border border-(--ember)/30 bg-(--ember)/10 p-4 text-[13.5px] text-(--ember)">
-                  {invitationsError}
-                </div>
-              )}
+              <ErrorState description={invitationsError} />
               {!invitationsError && invitations === null && (
                 <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>
               )}

@@ -278,6 +278,29 @@ public sealed class AgenciesManagementController(
         return Ok(new AgencyCreditBalanceDto(dto.Balance, dto.LastGrantQuantity, dto.EverGranted));
     }
 
+    /// <summary>Owner reads one agency's credit ledger — every grant, consumed inquiry and refund
+    /// with the running balance after it — so a sale can be audited from the platform panel without
+    /// leaving it. Same service the agency's own history endpoint uses: the rows are keyed on
+    /// OrganizationId (outside RLS), which is what lets the owner read across tenants.
+    /// Platform.Owner only (class-level).</summary>
+    [HttpGet("{id:guid}/credits/history")]
+    public async Task<ActionResult<AgencyCreditHistoryDto>> GetCreditHistory(
+        Guid id, [FromQuery] int take, CancellationToken ct)
+    {
+        var agencyExists = await dbContext.Organizations.AsNoTracking()
+            .AnyAsync(o => o.Id == id && o.Level == OrganizationLevel.Agency && !o.IsDeleted, ct);
+        if (!agencyExists)
+        {
+            return NotFoundProblem("نمایندگی یافت نشد.");
+        }
+
+        var (balance, items) = await creditService.GetHistoryAsync(id, take, ct);
+        var rows = items.Select(t => new AgencyCreditTransactionDto(
+            t.BizId, t.Kind.ToString(), t.Delta, t.BalanceAfter, t.Note,
+            t.PolicyId, t.CustomerId, t.GrantedByUserId, t.OccurredAtUtc.ToString("yyyy-MM-dd HH:mm"))).ToList();
+        return Ok(new AgencyCreditHistoryDto(balance, rows));
+    }
+
     [HttpPost]
     public async Task<ActionResult<CreateAgencyResultDto>> Create(CreateAgencyRequest request, CancellationToken ct)
     {

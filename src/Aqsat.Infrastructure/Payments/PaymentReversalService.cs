@@ -1,3 +1,4 @@
+using Aqsat.Application.Commission;
 using Aqsat.Domain;
 using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Auth;
@@ -55,6 +56,7 @@ public sealed class PaymentReversalService(AppDbContext dbContext)
                 {
                     agencyCommissionEntry.Status = CommissionStatus.Pending;
                     agencyCommissionEntry.EligibleAt = null;
+                    agencyCommissionEntry.ReleasedAmount = 0m;
                 }
             }
 
@@ -97,16 +99,30 @@ public sealed class PaymentReversalService(AppDbContext dbContext)
                     {
                         downAgencyEntry.Status = CommissionStatus.Pending;
                         downAgencyEntry.EligibleAt = null;
+                        downAgencyEntry.ReleasedAmount = 0m;
                     }
                 }
                 else
                 {
+                    // The full-policy slice releases proportionally to what has been collected, so
+                    // unwinding one receipt must lower the released figure — not merely flip a flag.
+                    // Paid/Forfeited slices are settled history and are never rewritten.
                     var fullPolicyEntry = await dbContext.AgencyCommissionEntries
                         .FirstOrDefaultAsync(c => c.PolicyId == policy.Id && c.IsFullPolicySlice, ct);
-                    if (fullPolicyEntry is { Status: CommissionStatus.Payable })
+                    if (fullPolicyEntry is { Status: not (CommissionStatus.Paid or CommissionStatus.Forfeited) })
                     {
-                        fullPolicyEntry.Status = CommissionStatus.Pending;
-                        fullPolicyEntry.EligibleAt = null;
+                        var stillCollected = await dbContext.Payments
+                            .Where(p => p.InstallmentIdHint == policy.Id && p.Id != payment.Id && !p.IsDeleted)
+                            .SumAsync(p => p.Amount, ct);
+
+                        fullPolicyEntry.ReleasedAmount = CommissionRelease.Released(
+                            fullPolicyEntry.Amount, policy.TotalReceivable, stillCollected);
+
+                        if (fullPolicyEntry.ReleasedAmount <= 0m)
+                        {
+                            fullPolicyEntry.Status = CommissionStatus.Pending;
+                            fullPolicyEntry.EligibleAt = null;
+                        }
                     }
                 }
 

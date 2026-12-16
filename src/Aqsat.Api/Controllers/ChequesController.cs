@@ -84,6 +84,62 @@ public sealed class ChequesController(AppDbContext dbContext, ICurrentUserContex
         return Ok(rows);
     }
 
+    /// <summary>نمای سریع یک چک — the whole row plus its audit history, so the list can open a
+    /// slide-over instead of navigating away (AGENTS.md §1.4). `source` disambiguates when the two
+    /// tables happen to hold the same Guid, which is legal (they are separate keys): without it a
+    /// payment cheque and a guarantee cheque could not be told apart by id alone.</summary>
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<ChequeDetailDto>> Detail(
+        Guid id, [FromQuery] string? source, CancellationToken ct)
+    {
+        var wanted = source?.Trim();
+        var isCollateral = !string.Equals(wanted, "Payment", StringComparison.OrdinalIgnoreCase);
+
+        UnifiedChequeRowDto? row = null;
+        if (isCollateral)
+        {
+            row = await dbContext.Collaterals.AsNoTracking()
+                .Where(c => c.Id == id && c.Type == CollateralType.ChequeSayadi)
+                .Select(c => new UnifiedChequeRowDto(
+                    "Collateral", c.Id, c.PolicyId, c.Policy.PolicyNumber, c.Policy.Customer.FullName,
+                    c.ChequeSerial, c.SayadId, c.BankName ?? "", c.Amount, c.DueDate, c.Status.ToString(), null, null))
+                .FirstOrDefaultAsync(ct);
+        }
+
+        if (row is null)
+        {
+            // Same IgnoreQueryFilters reasoning as List(): a bounced payment cheque looks soft-deleted
+            // through the reversed Payment, yet its own row is still live and must stay inspectable.
+            row = await dbContext.PaymentCheques.AsNoTracking()
+                .IgnoreQueryFilters()
+                .Where(c => c.Id == id && !c.IsDeleted)
+                .Where(c => c.AgencyId == currentUser.ActiveOrganizationId)
+                .Select(c => new UnifiedChequeRowDto(
+                    "Payment", c.Id, c.PolicyId, c.Policy.PolicyNumber, c.Payment.Customer.FullName,
+                    c.ChequeNumber, null, c.BankName, c.Payment.Amount, c.DueDate, c.Status.ToString(),
+                    c.PresenterName, c.CashBox.Name))
+                .FirstOrDefaultAsync(ct);
+        }
+
+        if (row is null)
+        {
+            return NotFound(new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "چکی با این شناسه یافت نشد.",
+            });
+        }
+
+        var timeline = await dbContext.AuditEntries.AsNoTracking()
+            .Where(a => a.AgencyId == currentUser.ActiveOrganizationId && a.EntityId == id)
+            .OrderByDescending(a => a.OccurredAt)
+            .Take(20)
+            .Select(a => new TimelineEntryDto(a.UserDisplayName, a.OccurredAt, a.Description))
+            .ToListAsync(ct);
+
+        return Ok(new ChequeDetailDto(row, timeline));
+    }
+
     private ActionResult ValidationProblem(string message) => BadRequest(new ProblemDetails
     {
         Status = StatusCodes.Status400BadRequest,

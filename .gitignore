@@ -56,7 +56,10 @@ deploy-ftp*.ps1
 /test.log*
 /web.config.stdout
 /-w
+# Real production settings with plain-text secrets — server-side only, never committed.
 /server-web.config
+/prod-web.config
+
 /check-*.ps1
 /deploy-monsterasp*.ps1
 /ef-add.bat

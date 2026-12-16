@@ -89,7 +89,7 @@ export function CreditChip() {
   return (
     <span
       title={LEVEL_TITLE[level]}
-      className="flex flex-none items-center gap-1 rounded-(--r) border border-(--edge) px-2 py-1 text-[11.5px] font-semibold"
+      className="flex flex-none items-center gap-1 rounded-(--r) border border-(--edge) px-1.5 py-1 text-[10.5px] font-semibold sm:px-2 sm:text-[11.5px]"
     >
       {critical ? (
         <BatteryWarningIcon size={15} weight="bold" className={countClass} />

@@ -6,6 +6,7 @@ import { toJalaliDateTimeDisplay } from "../../lib/jalali";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { ArrowsClockwiseIcon, ClockIcon, PackageIcon, RecordIcon, WarningIcon, XCircleIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface PlatformStatusDto {
   currentVersion: string;
@@ -204,11 +205,7 @@ export function PlatformUpdatesPage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">این صفحه فقط برای مالک پلتفرم است — نمایندگی‌ها آن را نمی‌بینند</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {status && (
         <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
@@ -315,9 +312,7 @@ export function PlatformUpdatesPage() {
             <b className="mb-3 block text-[14px] text-(--ice)">تأیید دومرحله‌ای — به‌روزرسانی به {otpPackage.version}</b>
             {otpError ? (
               <>
-                <div className="mb-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-                  {otpError}
-                </div>
+                <ErrorBanner message={otpError} className="mb-3 text-[12.5px]" />
                 <div className="mb-1">
                   <button
                     type="button"

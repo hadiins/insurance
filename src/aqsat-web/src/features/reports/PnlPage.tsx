@@ -8,6 +8,7 @@ import { TrendBars } from "../../components/TrendBars";
 import { MoneyIcon, TrendDownIcon, TrendUpIcon } from "@phosphor-icons/react";
 import { Breadcrumb } from "../../components/Breadcrumb";
 import { useUrlParam } from "../../lib/useUrlParam";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface PnlBreakdownRow {
   groupKey: string;
@@ -111,14 +112,10 @@ export function PnlPage() {
 
       <Breadcrumb items={[{ label: "گزارش‌ها" }, { label: "سود و زیان" }]} />
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
-        <div className="mb-3.5 grid grid-cols-4 gap-3">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
+        <div className="mb-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div>
             <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">از تاریخ</label>
             <JalaliDateField value={from} onChange={setFrom} className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice)" />
@@ -171,7 +168,7 @@ export function PnlPage() {
 
       {result && compareBasis && (
         <>
-          <div className="mb-4.5 grid grid-cols-3 gap-4">
+          <div className="mb-4.5 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
             <MetricCard
               icon={MoneyIcon}
               label="درآمد کل"
@@ -195,7 +192,7 @@ export function PnlPage() {
             />
           </div>
 
-          <div className="mb-4.5 grid grid-cols-2 gap-4">
+          <div className="mb-4.5 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
             <PnlSummaryCard title={basis === "Accrual" ? "تعهدی" : "نقدی"} result={result} highlight />
             <PnlSummaryCard title={basis === "Accrual" ? "نقدی" : "تعهدی"} result={compareBasis} />
           </div>
@@ -208,7 +205,7 @@ export function PnlPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
             <BreakdownTable title="به‌تفکیک رشته" rows={result.byLine} />
             <BreakdownTable title="به‌تفکیک بازاریاب" rows={result.byMarketer} />
           </div>

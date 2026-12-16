@@ -44,11 +44,13 @@ public sealed record UpdateAgencyPaymentGatewayRequest(
     string PaymentProvider, bool CustomerPortalEnabled, string? AgentMerchantId, int PortalInvitationTtlHours,
     int PaymentLinkTtlDays = 60);
 
-/// <summary>«تنظیمات پنل پیامکی» — the agency's own api.ir key for sending SMS. SmsApiKey is only
-/// returned masked, and null/whitespace on PUT keeps the stored one (the same write-only contract
-/// as every other credential panel).</summary>
+/// <summary>«تنظیمات پنل پیامکی» — the agency's own SMS-panel credential. Which panel it belongs to
+/// is the installation-wide Sms:Provider (ApiIr or ParsGreen), reported here only so the page can
+/// label the field correctly; switching panels is a configuration change, not an agency action.
+/// SmsApiKey is only returned masked, and null/whitespace on PUT keeps the stored one (the same
+/// write-only contract as every other credential panel).</summary>
 public sealed record AgencySmsPanelDto(
-    string Name, string Code, bool HasSmsApiKey, string? SmsApiKeyMasked);
+    string Name, string Code, bool HasSmsApiKey, string? SmsApiKeyMasked, string Provider = "ApiIr");
 
 public sealed record UpdateAgencySmsPanelRequest(string? SmsApiKey);
 

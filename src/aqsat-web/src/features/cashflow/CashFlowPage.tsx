@@ -7,6 +7,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { Td, Th, Tr } from "../../components/Table";
 import { ArrowsClockwiseIcon, BankIcon } from "@phosphor-icons/react";
 import { CashFlowForecast } from "./CashFlowForecast";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface FundBalanceDto {
   id: string;
@@ -147,11 +148,7 @@ export function CashFlowPage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">ماندهٔ زندهٔ هر صندوق و حساب — جمع ماندهٔ ابتدای دوره، دریافتی‌ها و پرداخت‌ها</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       <CashFlowForecast />
 
@@ -169,32 +166,34 @@ export function CashFlowPage() {
             موجودی‌ها
             {balances && <span className="ms-2 text-[11.5px] font-normal text-(--ice-3)">{allFunds.length} صندوق و حساب</span>}
           </div>
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                {["عنوان", "ماندهٔ ابتدای دوره", "جمع دریافتی", "جمع پرداختی", "ماندهٔ فعلی", ""].map((h) => (
-                  <Th key={h}>{h}</Th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {boxes.map((b) => (
-                <BalanceRow key={b.id} fund={b} selectedId={selected?.id} onOpen={() => loadMovements({ id: b.id, isBankAccount: false, label: b.label })} />
-              ))}
-              {accounts.map((a) => (
-                <BalanceRow key={a.id} fund={a} selectedId={selected?.id} onOpen={() => loadMovements({ id: a.id, isBankAccount: true, label: a.label })} />
-              ))}
-            </tbody>
-          </table>
+          <div className="table-scroll overflow-x-auto">
+                      <table className="w-full border-collapse">
+                        <thead>
+                          <tr>
+                            {["عنوان", "ماندهٔ ابتدای دوره", "جمع دریافتی", "جمع پرداختی", "ماندهٔ فعلی", ""].map((h) => (
+                              <Th key={h}>{h}</Th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {boxes.map((b) => (
+                            <BalanceRow key={b.id} fund={b} selectedId={selected?.id} onOpen={() => loadMovements({ id: b.id, isBankAccount: false, label: b.label })} />
+                          ))}
+                          {accounts.map((a) => (
+                            <BalanceRow key={a.id} fund={a} selectedId={selected?.id} onOpen={() => loadMovements({ id: a.id, isBankAccount: true, label: a.label })} />
+                          ))}
+                        </tbody>
+                      </table>
+          </div>
           {balances === null && !error && (
             <div className="p-4 text-center text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>
           )}
         </div>
       )}
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3.5 text-[13.5px] font-semibold text-(--ice)">انتقال وجه بین صندوق و حساب‌ها</div>
-        <div className="mb-3 grid grid-cols-4 gap-3">
+        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div>
             <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">تاریخ</label>
             <JalaliDateField value={transferDate} onChange={setTransferDate} className={inputClass} />
@@ -277,32 +276,34 @@ export function CashFlowPage() {
               description="برای این صندوق یا حساب در بازهٔ انتخابی دریافتی یا پرداختی‌ای ثبت نشده است."
             />
           ) : (
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  {["تاریخ", "نوع", "شرح", "وارده", "خارج‌شده", "شمارهٔ پیگیری"].map((h) => (
-                    <Th key={h}>{h}</Th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {movements?.rows.map((r, i) => (
-                  <Tr key={i}>
-                    <Td className="!text-[12.5px] tabular-nums">{toJalaliDisplay(r.date)}</Td>
-                    <Td className="!text-[12.5px] font-semibold text-(--ice-2)">{r.kind}</Td>
-                    <Td className="!text-[12.5px] text-(--ice-3)">{r.label}</Td>
-                    <Td className="!text-[12.5px] font-bold text-(--mint)">{r.amountIn !== null ? money(r.amountIn) : "—"}</Td>
-                    <Td className="!text-[12.5px] font-bold text-(--ember)">{r.amountOut !== null ? money(r.amountOut) : "—"}</Td>
-                    <Td className="!text-[12.5px] text-(--ice-3)" ltr>{r.referenceNo ?? "—"}</Td>
-                  </Tr>
-                ))}
-                {movements === null && (
-                  <tr>
-                    <td colSpan={6} className="px-3 py-6 text-center text-[12.5px] text-(--ice-3)">در حال بارگذاری…</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+            <div className="table-scroll overflow-x-auto">
+                          <table className="w-full border-collapse">
+                            <thead>
+                              <tr>
+                                {["تاریخ", "نوع", "شرح", "وارده", "خارج‌شده", "شمارهٔ پیگیری"].map((h) => (
+                                  <Th key={h}>{h}</Th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {movements?.rows.map((r, i) => (
+                                <Tr key={i}>
+                                  <Td className="!text-[12.5px] tabular-nums">{toJalaliDisplay(r.date)}</Td>
+                                  <Td className="!text-[12.5px] font-semibold text-(--ice-2)">{r.kind}</Td>
+                                  <Td className="!text-[12.5px] text-(--ice-3)">{r.label}</Td>
+                                  <Td className="!text-[12.5px] font-bold text-(--mint)">{r.amountIn !== null ? money(r.amountIn) : "—"}</Td>
+                                  <Td className="!text-[12.5px] font-bold text-(--ember)">{r.amountOut !== null ? money(r.amountOut) : "—"}</Td>
+                                  <Td className="!text-[12.5px] text-(--ice-3)" ltr>{r.referenceNo ?? "—"}</Td>
+                                </Tr>
+                              ))}
+                              {movements === null && (
+                                <tr>
+                                  <td colSpan={6} className="px-3 py-6 text-center text-[12.5px] text-(--ice-3)">در حال بارگذاری…</td>
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+            </div>
           )}
         </div>
       )}

@@ -10,9 +10,10 @@ import {
   toLatinDigits,
   type CustomerKind,
 } from "../../lib/persian";
-import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS } from "../../components/form";
+import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS, RequiredMark } from "../../components/form";
 import { IdentityKindPicker } from "../../components/IdentityKindPicker";
 import { JalaliDateField } from "../../components/JalaliDateField";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface CustomerLookupProfileDto {
   id: string;
@@ -229,11 +230,7 @@ export function NewCustomerPage() {
         ثبت مشتری قبل از صدور بیمه‌نامه — برای ارسال لینک اعتبارسنجی در نخستین مراجعه
       </div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       <div className="max-w-2xl rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
         <div className="mb-4">
@@ -243,18 +240,18 @@ export function NewCustomerPage() {
 
         <div className="grid grid-cols-2 gap-3.5">
           <label className="block">
-            <span className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">نام</span>
+            <span className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">نام<RequiredMark /></span>
             <input value={form.firstName} onChange={(e) => update("firstName", e.target.value)} className={INPUT_CLASS} />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">نام خانوادگی</span>
+            <span className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">نام خانوادگی<RequiredMark /></span>
             <input value={form.lastName} onChange={(e) => update("lastName", e.target.value)} className={INPUT_CLASS} />
           </label>
 
           {isPassportKind ? (
             <>
               <label className="block">
-                <span className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">شمارهٔ پاسپورت</span>
+                <span className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">شمارهٔ پاسپورت<RequiredMark /></span>
                 <input
                   value={form.passportNumber}
                   onChange={(e) =>
@@ -272,7 +269,7 @@ export function NewCustomerPage() {
             </>
           ) : form.kind === "ForeignResident" ? (
             <label className="block">
-              <span className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">کد ملی اتباع (سری ۹۹۶)</span>
+              <span className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">کد ملی اتباع (سری ۹۹۶)<RequiredMark /></span>
               <input
                 value={form.nationalId}
                 onChange={(e) => update("nationalId", toLatinDigits(e.target.value).replace(/\D/g, "").slice(0, 10))}
@@ -283,7 +280,7 @@ export function NewCustomerPage() {
             </label>
           ) : (
             <label className="block">
-              <span className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">کد ملی</span>
+              <span className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">کد ملی<RequiredMark /></span>
               <input
                 value={form.nationalId}
                 onChange={(e) => update("nationalId", toLatinDigits(e.target.value).replace(/\D/g, "").slice(0, 10))}
@@ -295,7 +292,7 @@ export function NewCustomerPage() {
           )}
 
           <label className="block">
-            <span className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">شمارهٔ همراه</span>
+            <span className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">شمارهٔ همراه<RequiredMark /></span>
             <input
               value={form.mobile}
               onChange={(e) => update("mobile", toLatinDigits(e.target.value).replace(/\D/g, "").slice(0, 11))}

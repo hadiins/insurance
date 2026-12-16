@@ -5,6 +5,7 @@ import { fa, toLatinDigits } from "../../lib/persian";
 import { EmptyState } from "../../components/EmptyState";
 import { CustomerRiskPanel } from "./CustomerRiskPanel";
 import { ChartBarIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface CustomerListItemDto {
   id: string;
@@ -42,11 +43,7 @@ export function CreditAssessmentPage() {
         استعلام امتیاز اعتباری مشتری قبل از صدور بیمه‌نامهٔ اقساطی — سابقهٔ پرداخت، معوقات، چک برگشتی و سقف اعتبار
       </div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       <div className="mb-4.5 flex gap-2">
         <input

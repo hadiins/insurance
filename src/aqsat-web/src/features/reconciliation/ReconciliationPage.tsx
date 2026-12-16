@@ -8,6 +8,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { CheckCircleIcon, UploadSimpleIcon, WarningIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface ReceiptRowDto {
   paymentId: string;
@@ -225,11 +226,7 @@ export function ReconciliationPage() {
 
       <Breadcrumb items={[{ label: "دریافت و پرداخت" }, { label: "تطبیق واریزهای بانکی" }]} />
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       <div className="mb-4.5 flex flex-wrap items-end gap-2.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-4">
         <div>
@@ -275,7 +272,7 @@ export function ReconciliationPage() {
         />
       ) : (
         <>
-          <div className="mb-4.5 grid grid-cols-4 gap-3">
+          <div className="mb-4.5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="تطبیق‌خورده" value={fa(matches.length)} hint={`${money(matchedAmount)} تومان`} tone="mint" />
             <StatCard label="واریز بدون پرداخت" value={fa(unmatchedLines.length)} hint={`${money(unmatchedAmount)} تومان`} tone="amber" />
             <StatCard label="پرداخت بدون واریز" value={fa(unmatchedReceipts.length)} hint="در همین بازه" tone="neutral" />

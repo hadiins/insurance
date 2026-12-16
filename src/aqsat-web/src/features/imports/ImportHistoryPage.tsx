@@ -5,6 +5,7 @@ import { fa } from "../../lib/persian";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { FoldersIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface ImportBatchDto {
   id: string;
@@ -41,11 +42,7 @@ export function ImportHistoryPage() {
       <h2 className="mb-1 text-xl font-extrabold tracking-tight text-(--ice)">تاریخچهٔ ورود داده</h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">هر ورود اطلاعاتی که تاکنون انجام شده، جدیدترین در بالا</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {!error && batches === null && <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>}
 

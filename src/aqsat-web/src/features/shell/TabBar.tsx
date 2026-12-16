@@ -8,8 +8,8 @@ export function TabBar() {
   const closeTab = useTabsStore((s) => s.closeTab);
 
   return (
-    <div className="flex flex-none items-stretch gap-0.5 border-b border-(--edge) bg-(--tabbar) ps-3 pt-1.5">
-      <div className="flex flex-1 items-stretch gap-0.5 overflow-x-auto" style={{ scrollbarWidth: "thin" }}>
+    <div className="flex min-w-0 flex-none items-stretch gap-0.5 border-b border-(--edge) bg-(--tabbar) ps-1 pt-1 sm:ps-3 sm:pt-1.5">
+      <div className="flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto" style={{ scrollbarWidth: "thin" }}>
         {tabs.map((tab) => {
           const isActive = tab.key === activeKey;
           return (
@@ -18,7 +18,7 @@ export function TabBar() {
               type="button"
               data-testid={`tab-${tab.key}`}
               onClick={() => setActive(tab.key)}
-              className={`relative flex max-w-[230px] flex-none items-center gap-2 rounded-t-[10px] border border-transparent px-3 py-2 text-[12.5px] whitespace-nowrap transition-colors ${
+              className={`relative flex max-w-[160px] flex-none items-center gap-1.5 rounded-t-[10px] border border-transparent px-2 py-2 text-[11.5px] whitespace-nowrap transition-colors sm:max-w-[230px] sm:gap-2 sm:px-3 sm:text-[12.5px] ${
                 isActive
                   ? "border-(--edge) border-b-0 bg-(--void) font-semibold text-(--ice)"
                   : "text-(--ice-3) hover:bg-(--hov) hover:text-(--ice-2)"

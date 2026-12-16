@@ -35,6 +35,11 @@ public enum PaymentMethod : byte
         /// recorded automatically by InstallmentPaymentLinkService, never chosen by an operator.</summary>
         public const string OnlineInstallment = "قسط (پورتال)";
 
+        /// <summary>برگشت پول ابطال بیمه‌نامه: پرداخت خروجی واقعی (Amount منفی) که از صندوق/حساب
+        /// بیمه‌نامهٔ لغوشده به مشتری برمی‌گردد. چون جهت جدا روی Payment نیست، این رشته و علامت
+        /// منفی مبلغ شناسهٔ آن است؛ جمع‌های «وصول‌شده» باید آن را از جمع مثبت‌ها جدا حساب کنند.</summary>
+        public const string CancellationRefund = "برگشت ابطال";
+
         /// <summary>The only free-text Method values an operator's receipt form may send — one label
         /// per PaymentMethod choice. Reports group on this column, so a foreign/legacy client string
         /// would silently corrupt every method breakdown.</summary>

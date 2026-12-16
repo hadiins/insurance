@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { MoneyInput } from "../../components/MoneyInput";
+import { ErrorBanner } from "../../components/ErrorState";
 
 export interface EditInstallmentTarget {
   installmentId: string;
@@ -105,11 +106,7 @@ export function EditInstallmentDialog({
           </>
         )}
 
-        {error && (
-          <div className="mb-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-            {error}
-          </div>
-        )}
+        <ErrorBanner message={error} className="mb-3 text-[12.5px]" />
 
         <div className="flex justify-end gap-2">
           <button

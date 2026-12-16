@@ -32,7 +32,9 @@ public sealed partial class PoliciesController
             .Where(p => p.IsInstallment && p.InstallmentCount == 0)
             .Include(p => p.Customer)
             .OrderBy(p => p.PolicyNumber)
-            .Select(p => new PendingSchedulePolicyDto(p.Id, p.PolicyNumber, p.Customer.FullName, p.ContractName, p.NetPremium + p.ServiceFee))
+            // TotalReceivable is [NotMapped], so its parts are summed explicitly here — the
+            // levies belong on the amount still to be scheduled (Policy.Levies).
+            .Select(p => new PendingSchedulePolicyDto(p.Id, p.PolicyNumber, p.Customer.FullName, p.ContractName, p.NetPremium + p.Levies + p.ServiceFee))
             .ToListAsync(ct);
 
         return Ok(policies);
@@ -268,6 +270,7 @@ public sealed partial class PoliciesController
         {
             downAgencyEntry.Status = CommissionStatus.Payable;
             downAgencyEntry.EligibleAt = occurredAt;
+            downAgencyEntry.ReleasedAmount = downAgencyEntry.Amount;
         }
 
         try
@@ -295,81 +298,124 @@ public sealed partial class PoliciesController
         return Ok(new ReceiveDownPaymentResultDto(payment.Id, payment.Amount));
     }
 
-    private async Task<(ScheduleResultDto? Result, string? Error)> GenerateScheduleAsync(
-        Guid policyId, decimal downPayment, int installmentCount, DateOnly? downPaymentDueDate, CancellationToken ct)
+    /// <summary>Dry-run for the issuance wizard's step 3 (owner decision 2026-12-13): the operator
+    /// sees the exact installments before ANY policy row exists. Same validation and same math as
+    /// POST /{id}/schedule — and deliberately not a single write.</summary>
+    [HttpPost("schedule-preview")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
+    public async Task<ActionResult<SchedulePreviewDto>> SchedulePreview(SchedulePreviewRequest request, CancellationToken ct)
     {
-        var policy = await dbContext.Policies.FirstOrDefaultAsync(p => p.Id == policyId, ct);
-        if (policy is null)
+        var totalReceivable = request.NetPremium + request.Levies + request.ServiceFee;
+        if (totalReceivable <= 0)
         {
-            return (null, "بیمه‌نامه یافت نشد.");
+            return ValidationProblem("مبلغ کل باید مثبت باشد.");
         }
 
-        // Schedule rows and both commission ledgers form one financial unit of work. A partial
-        // save used to leave a scheduled policy with no commission (and no way to retry, because
-        // InstallmentCount was already set), so the database transaction is now the boundary.
-        await using var tx = await dbContext.Database.BeginTransactionAsync(ct);
-
-        if (policy.InstallmentCount > 0)
+        var (plan, error) = await PlanScheduleAsync(
+            currentUser.ActiveOrganizationId, totalReceivable, request.StartDate, request.EndDate,
+            request.DownPayment, request.InstallmentCount, ct);
+        if (error is not null)
         {
-            return (null, "این بیمه‌نامه قبلاً زمان‌بندی شده است.");
+            return ValidationProblem(error);
         }
 
-        if (!policy.IsInstallment)
+        return Ok(new SchedulePreviewDto(
+            plan!.ExceedsMaxInstallments,
+            totalReceivable,
+            request.DownPayment,
+            plan.Rows.Sum(r => r.Amount),
+            plan.Rows.Select(r => new InstallmentDto(r.SeqNo, r.DueDate, r.Amount)).ToList()));
+    }
+
+    /// <summary>Same DownPaymentSuggester as /{id}/suggest-down-payment, but for a policy the wizard
+    /// has NOT created yet — the numbers come straight from the form.</summary>
+    [HttpGet("schedule-suggest-down-payment")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
+    public ActionResult<decimal> SuggestDownPaymentPreview([FromQuery] decimal totalReceivable, [FromQuery] int installmentCount)
+    {
+        if (installmentCount <= 0)
         {
-            return (null, "بیمه‌نامه نقدی اقساط ندارد و قابل زمان‌بندی نیست.");
+            return ValidationProblem("تعداد اقساط باید مثبت باشد.");
         }
 
-        if (policy.Status is not (PolicyStatus.Active or PolicyStatus.PendingConfirmation))
+        if (totalReceivable <= 0)
         {
-            return (null, "بیمه‌نامه لغوشده یا نهایی‌نشده قابل زمان‌بندی نیست.");
+            return ValidationProblem("مبلغ کل باید مثبت باشد.");
         }
 
+        return Ok(DownPaymentSuggester.Suggest(totalReceivable, installmentCount));
+    }
+
+    private sealed record SchedulePlanRow(int SeqNo, DateOnly DueDate, DateOnly SettlementDeadline, decimal Amount);
+
+    private sealed record SchedulePlan(IReadOnlyList<SchedulePlanRow> Rows, bool ExceedsMaxInstallments);
+
+    /// <summary>Validation, due dates and amounts without a single write. Shared by the wizard's
+    /// preview, the atomic issuance (POST /policies carrying InstallmentCount) and /{id}/schedule, so
+    /// the three can never disagree about a due date or a rounding remainder.</summary>
+    private async Task<(SchedulePlan? Plan, string? Error)> PlanScheduleAsync(
+        Guid agencyId, decimal totalReceivable, DateOnly startDate, DateOnly endDate,
+        decimal downPayment, int installmentCount, CancellationToken ct)
+    {
         if (installmentCount <= 0 || installmentCount > 120)
         {
             return (null, "تعداد اقساط باید بین ۱ و ۱۲۰ باشد.");
         }
 
-        if (downPayment < 0 || downPayment >= policy.TotalReceivable)
+        if (downPayment < 0 || downPayment >= totalReceivable)
         {
             return (null, "پیش‌پرداخت نامعتبر است.");
         }
 
-        if (policy.EndDate < DueDateCalculator.CalculateDueDate(policy.StartDate, installmentCount))
+        if (endDate < DueDateCalculator.CalculateDueDate(startDate, installmentCount))
         {
             return (null, "تاریخ سررسید آخرین قسط نمی‌تواند بعد از تاریخ پایان بیمه‌نامه باشد.");
         }
 
         var orgSettings = await dbContext.OrgSettings.AsNoTracking()
-            .FirstOrDefaultAsync(s => s.OrganizationId == policy.AgencyId, ct);
+            .FirstOrDefaultAsync(s => s.OrganizationId == agencyId, ct);
         // OrgSettings may not exist yet for every agency — the entity's own defaults (rule: never
         // hard-coded constants in business logic) apply when it doesn't.
         var maxInstallments = orgSettings?.MaxInstallments ?? 9;
         var shiftOnHoliday = orgSettings?.ShiftOnHoliday ?? true;
         var deadlineDays = orgSettings?.SettlementDeadlineDays ?? 3;
 
-        var amounts = InstallmentAmountCalculator.CalculateAmounts(policy.TotalReceivable, downPayment, installmentCount);
+        var amounts = InstallmentAmountCalculator.CalculateAmounts(totalReceivable, downPayment, installmentCount);
 
-        var installments = new List<Installment>(installmentCount);
+        var rows = new List<SchedulePlanRow>(installmentCount);
         for (var seq = 1; seq <= installmentCount; seq++)
         {
-            var dueDate = DueDateCalculator.CalculateDueDate(policy.StartDate, seq);
+            var dueDate = DueDateCalculator.CalculateDueDate(startDate, seq);
             var deadline = await DueDateCalculator.CalculateSettlementDeadlineAsync(dueDate, deadlineDays, shiftOnHoliday, holidayChecker, ct);
+            rows.Add(new SchedulePlanRow(seq, dueDate, deadline, amounts[seq - 1]));
+        }
 
+        return (new SchedulePlan(rows, installmentCount > maxInstallments), null);
+    }
+
+    /// <summary>Writes a planned schedule: the installment rows plus both commission ledgers, exactly
+    /// as /{id}/schedule always did. The caller owns the surrounding transaction.</summary>
+    private async Task<ScheduleResultDto> ApplyScheduleAsync(
+        Policy policy, SchedulePlan plan, decimal downPayment, DateOnly? downPaymentDueDate, CancellationToken ct)
+    {
+        var installments = new List<Installment>(plan.Rows.Count);
+        foreach (var row in plan.Rows)
+        {
             installments.Add(new Installment
             {
                 AgencyId = policy.AgencyId,
                 PolicyId = policy.Id,
-                SeqNo = seq,
-                DueDate = dueDate,
-                SettlementDeadline = deadline,
-                Amount = amounts[seq - 1],
+                SeqNo = row.SeqNo,
+                DueDate = row.DueDate,
+                SettlementDeadline = row.SettlementDeadline,
+                Amount = row.Amount,
                 Status = InstallmentStatus.Unpaid,
             });
         }
 
         dbContext.Installments.AddRange(installments);
         policy.DownPayment = downPayment;
-        policy.InstallmentCount = installmentCount;
+        policy.InstallmentCount = plan.Rows.Count;
         policy.DownPaymentDueDate = downPaymentDueDate;
 
         await dbContext.SaveChangesAsync(ct);
@@ -425,12 +471,52 @@ public sealed partial class PoliciesController
             await dbContext.SaveChangesAsync(ct);
         }
 
-        var dto = new ScheduleResultDto(
+        return new ScheduleResultDto(
             policy.Id,
-            installmentCount > maxInstallments,
+            plan.ExceedsMaxInstallments,
             installments.Select(i => new InstallmentDto(i.SeqNo, i.DueDate, i.Amount)).ToList());
+    }
+
+    private async Task<(ScheduleResultDto? Result, string? Error)> GenerateScheduleAsync(
+        Guid policyId, decimal downPayment, int installmentCount, DateOnly? downPaymentDueDate, CancellationToken ct)
+    {
+        var policy = await dbContext.Policies.FirstOrDefaultAsync(p => p.Id == policyId, ct);
+        if (policy is null)
+        {
+            return (null, "بیمه‌نامه یافت نشد.");
+        }
+
+        // Schedule rows and both commission ledgers form one financial unit of work. A partial
+        // save used to leave a scheduled policy with no commission (and no way to retry, because
+        // InstallmentCount was already set), so the database transaction is now the boundary.
+        await using var tx = await dbContext.Database.BeginTransactionAsync(ct);
+
+        if (policy.InstallmentCount > 0)
+        {
+            return (null, "این بیمه‌نامه قبلاً زمان‌بندی شده است.");
+        }
+
+        if (!policy.IsInstallment)
+        {
+            return (null, "بیمه‌نامه نقدی اقساط ندارد و قابل زمان‌بندی نیست.");
+        }
+
+        if (policy.Status is not (PolicyStatus.Active or PolicyStatus.PendingConfirmation))
+        {
+            return (null, "بیمه‌نامه لغوشده یا نهایی‌نشده قابل زمان‌بندی نیست.");
+        }
+
+        var (plan, error) = await PlanScheduleAsync(
+            policy.AgencyId, policy.TotalReceivable, policy.StartDate, policy.EndDate,
+            downPayment, installmentCount, ct);
+        if (error is not null)
+        {
+            return (null, error);
+        }
+
+        var schedule = await ApplyScheduleAsync(policy, plan!, downPayment, downPaymentDueDate, ct);
 
         await tx.CommitAsync(ct);
-        return (dto, null);
+        return (schedule, null);
     }
 }

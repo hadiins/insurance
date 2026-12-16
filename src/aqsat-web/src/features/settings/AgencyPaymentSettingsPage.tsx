@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa } from "../../lib/persian";
 import { Field, INPUT_CLASS as inputClass } from "../../components/form";
+import { ErrorBanner } from "../../components/ErrorState";
 
 /** Mirrors AgencyPaymentGatewayDto — the agency's own gateway, receiving ONLY its customers'
  * down payments and installments into the agency's own account. Inquiry fees are collected
@@ -85,9 +86,7 @@ export function AgencyPaymentSettingsPage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">{fa(form.name)} — کد {fa(form.code)}</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">{error}</div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
       {saved && (
         <div className="mb-4.5 rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-3 py-2 text-[12.5px] text-(--mint)">تنظیمات ذخیره شد.</div>
       )}

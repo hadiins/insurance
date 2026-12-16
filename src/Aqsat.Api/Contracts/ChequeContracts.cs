@@ -18,3 +18,11 @@ public sealed record UnifiedChequeRowDto(
     string Status,
     string? PresenterName,
     string? CashBoxName);
+
+/// <summary>The slide-over quick view (AGENTS.md §1.4): the row itself plus its own history from
+/// the single append-only audit table — no second history table and no second source of truth.
+/// A cheque written to the audit trail under its own EntityId (Collateral / PaymentCheque) is what
+/// makes this one indexed lookup.</summary>
+public sealed record ChequeDetailDto(
+    UnifiedChequeRowDto Cheque,
+    IReadOnlyList<TimelineEntryDto> Timeline);

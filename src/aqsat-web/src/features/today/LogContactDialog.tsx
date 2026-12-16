@@ -1,7 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useState } from "react";
 import { api, ApiError } from "../../lib/api";
-import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS, ErrorNote } from "../../components/form";
+import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS } from "../../components/form";
+import { ErrorBanner } from "../../components/ErrorState";
 import { todayIsoLocal } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { MoneyInput } from "../../components/MoneyInput";
@@ -90,11 +91,7 @@ export function LogContactDialog({
             <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ثبت تماس</Dialog.Title>
             <Dialog.Description className="mb-4.5 text-[13.5px] text-(--ice-2)">{customerFullName}</Dialog.Description>
 
-            {error && (
-              <div className="mb-3">
-                <ErrorNote>{error}</ErrorNote>
-              </div>
-            )}
+            <ErrorBanner message={error} className="mb-3 text-[12.5px]" />
 
             <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">روش تماس</label>
             <select

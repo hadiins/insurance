@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, ApiError } from "../../lib/api";
+import { ErrorBanner } from "../../components/ErrorState";
 
 export function ChangePasswordPage() {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -41,11 +42,7 @@ export function ChangePasswordPage() {
       <h2 className="mb-1 text-xl font-extrabold tracking-tight text-(--ice)">تغییر رمز عبور</h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">رمز عبور حساب خودتان را عوض کنید</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
       {success && (
         <div className="mb-4.5 rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-3 py-2 text-[12.5px] text-(--mint)">
           رمز عبور با موفقیت تغییر کرد.

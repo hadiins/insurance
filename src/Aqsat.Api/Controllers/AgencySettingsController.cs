@@ -6,9 +6,11 @@ using Aqsat.Domain;
 using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Auth;
 using Aqsat.Infrastructure.Persistence;
+using Aqsat.Infrastructure.Sms;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Aqsat.Api.Controllers;
 
@@ -24,7 +26,8 @@ namespace Aqsat.Api.Controllers;
 [ApiController]
 [Route("api/settings/agency")]
 public sealed class AgencySettingsController(
-    AppDbContext dbContext, ICurrentUserContext currentUser, IAgencyOtpService agencyOtpService) : ControllerBase
+    AppDbContext dbContext, ICurrentUserContext currentUser, IAgencyOtpService agencyOtpService,
+    IOptions<SmsOptions> smsOptions) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = Permissions.PolicyReadOrSettingsWrite)]
@@ -298,7 +301,8 @@ public sealed class AgencySettingsController(
         return Ok(new AgencySmsPanelDto(
             organization.Name, organization.Code,
             !string.IsNullOrWhiteSpace(settings?.SmsApiKey),
-            Mask(settings?.SmsApiKey)));
+            Mask(settings?.SmsApiKey),
+            smsOptions.Value.Provider.ToString()));
     }
 
     [HttpPut("sms-panel")]

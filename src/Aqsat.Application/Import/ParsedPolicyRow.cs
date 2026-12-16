@@ -20,5 +20,11 @@ public sealed record ParsedPolicyRow(
     DateOnly IssueDate,
     DateOnly StartDate,
     DateOnly EndDate,
-    decimal TotalPremium,
+    /// <summary>حق بیمهٔ خالص — the commission base. When the source file prints only
+    /// «حق بیمه با عوارض», this is <c>TotalPremium − Levies</c>, never the total: see
+    /// Policy.Levies for why the levies must not carry commission.</summary>
+    decimal NetPremium,
+    /// <summary>عوارض قانونی — carved out of the source total, part of the customer's bill,
+    /// never the commission base. Zero when the source states no levy separately.</summary>
+    decimal Levies,
     string ContractName);

@@ -23,7 +23,7 @@ namespace Aqsat.Api.Controllers;
 [ApiController]
 [Route("api/reports/pnl")]
 [Authorize(Policy = Permissions.FinanceRead)]
-public sealed class ReportsController(AppDbContext dbContext, TimeProvider timeProvider, ICurrentUserContext currentUser) : ControllerBase
+public sealed class ReportsController(AppDbContext dbContext, ICurrentUserContext currentUser) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<PnlResultDto>> Get(
@@ -72,7 +72,13 @@ public sealed class ReportsController(AppDbContext dbContext, TimeProvider timeP
         using var workbook = new XLWorkbook();
         var summary = workbook.Worksheets.Add("سود و زیان");
         summary.RightToLeft = true;
-        var row = 1;
+        // The unit belongs in the sheet itself, not in its name: every amount below is in toman.
+        // The header occupies row 1, so the first figure starts on row 2.
+        summary.Cell(1, 1).Value = "سرفصل";
+        summary.Cell(1, 2).Value = "مبلغ (تومان)";
+        summary.Cell(1, 1).Style.Font.Bold = true;
+        summary.Cell(1, 2).Style.Font.Bold = true;
+        var row = 2;
         void WriteRow(string label, decimal amount)
         {
             summary.Cell(row, 1).Value = label;
@@ -111,10 +117,12 @@ public sealed class ReportsController(AppDbContext dbContext, TimeProvider timeP
 
     private static void WriteBreakdownSheet(IXLWorksheet sheet, IReadOnlyList<PnlBreakdownRow> rows)
     {
+        // CLAUDE.md money rules: a number without its unit is ambiguous (rials or toman?) — every
+        // money column carries the currency, exactly as the on-screen tables do.
         sheet.Cell(1, 1).Value = "برچسب";
-        sheet.Cell(1, 2).Value = "درآمد";
-        sheet.Cell(1, 3).Value = "هزینه";
-        sheet.Cell(1, 4).Value = "سود خالص";
+        sheet.Cell(1, 2).Value = "درآمد (تومان)";
+        sheet.Cell(1, 3).Value = "هزینه (تومان)";
+        sheet.Cell(1, 4).Value = "سود خالص (تومان)";
         for (var i = 0; i < rows.Count; i++)
         {
             sheet.Cell(i + 2, 1).Value = rows[i].GroupLabel;
@@ -123,6 +131,12 @@ public sealed class ReportsController(AppDbContext dbContext, TimeProvider timeP
             sheet.Cell(i + 2, 4).Value = rows[i].NetProfit;
         }
     }
+
+    /// <summary>Cash-basis recognition is a ratio (paid / total receivable) times a stored amount,
+    /// which lands on a repeating decimal — 1,196,999.9999999999999999999999 in the API response.
+    /// Rounding at the line-item level, before any grouping or totalling, keeps every money value at
+    /// two decimals AND keeps the rows adding up to the totals.</summary>
+    private static decimal Money(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
 
     private async Task<(PnlTotals Totals, List<LineItem> Items)> ComputeAsync(
         DateOnly from, DateOnly to, PnlBasis basis, int? writeOffThresholdDaysOverride, CancellationToken ct)
@@ -150,7 +164,10 @@ public sealed class ReportsController(AppDbContext dbContext, TimeProvider timeP
             var allocations = await dbContext.PaymentAllocations
                 .AsNoTracking()
                 .Where(a => a.Payment.PaidOn >= from && a.Payment.PaidOn <= to)
-                .Where(a => !a.Payment.IsDeleted && a.Installment.Policy.Status != PolicyStatus.Cancelled)
+                // Soft-deleted allocations and payments (a reversal marks both) are already hidden
+                // by the global query filter in AppDbContext.OnModelCreating — no IsDeleted test
+                // here, or it would be dead code that no test could ever fail.
+                .Where(a => a.Payment.EndorsementId == null && a.Installment.Policy.Status != PolicyStatus.Cancelled)
                 .Include(a => a.Payment)
                 .Include(a => a.Installment).ThenInclude(i => i.Policy).ThenInclude(p => p.InsuranceLine)
                 .Include(a => a.Installment).ThenInclude(i => i.Policy).ThenInclude(p => p.Marketer)
@@ -162,23 +179,30 @@ public sealed class ReportsController(AppDbContext dbContext, TimeProvider timeP
                 var ratio = policy.TotalReceivable > 0 ? a.Amount / policy.TotalReceivable : 0;
                 return new LineItem(
                     policy.InsuranceLineId, policy.InsuranceLine.NameFa, policy.MarketerId, policy.Marketer?.FullName ?? "بدون بازاریاب",
-                    a.Payment.PaidOn, new PnlTotals((policy.AgencyCommissionAmount ?? 0) * ratio, policy.ServiceFee * ratio, 0, 0));
+                    a.Payment.PaidOn, new PnlTotals(Money((policy.AgencyCommissionAmount ?? 0) * ratio), Money(policy.ServiceFee * ratio), 0, 0));
             }));
 
-            // Down payments are recorded as their own Payment (PoliciesController.GenerateScheduleAsync)
-            // but deliberately carry no PaymentAllocation — they aren't collected against any specific
-            // installment, since they were already subtracted from FinancedAmount before the
-            // installments were sized. Recognized here the same proportional way as an installment
-            // payment, keyed off the policy the down-payment sentinel (InstallmentIdHint) points at.
-            var downPayments = await dbContext.Payments
+            // Policy-level receipts (down payments AND full payments on non-installment policies)
+            // are recorded as their own Payment with no PaymentAllocation — they aren't collected
+            // against any specific installment. Recognized here the same proportional way as an
+            // installment payment, keyed off the policy the sentinel (InstallmentIdHint) points at.
+            // Endorsement receipts (EndorsementId != null) are excluded: they collect against an
+            // endorsement receivable, not premium income.
+            var policyLevelPayments = await dbContext.Payments
                 .AsNoTracking()
-                .Where(p => p.Method == PoliciesController.DownPaymentMethod && p.PaidOn >= from && p.PaidOn <= to)
-                .Where(p => !p.IsDeleted)
+                .Where(p => p.PaidOn >= from && p.PaidOn <= to)
+                .Where(p => p.EndorsementId == null)
+                .Include(p => p.Allocations)
                 .ToListAsync(ct);
 
-            if (downPayments.Count > 0)
+            // Same reason: the global filter empties Allocations of its soft-deleted rows, so a
+            // receipt whose allocation was deleted reads as bare here and takes the policy-level
+            // path below instead of vanishing from income.
+            var barePayments = policyLevelPayments.Where(p => p.Allocations.Count == 0).ToList();
+
+            if (barePayments.Count > 0)
             {
-                var policyIds = downPayments.Select(p => p.InstallmentIdHint).ToList();
+                var policyIds = barePayments.Select(p => p.InstallmentIdHint).ToList();
                 var policiesById = await dbContext.Policies
                     .AsNoTracking()
                     .Where(p => policyIds.Contains(p.Id) && p.Status != PolicyStatus.Cancelled)
@@ -186,7 +210,7 @@ public sealed class ReportsController(AppDbContext dbContext, TimeProvider timeP
                     .Include(p => p.Marketer)
                     .ToDictionaryAsync(p => p.Id, ct);
 
-                items.AddRange(downPayments
+                items.AddRange(barePayments
                     .Where(p => policiesById.ContainsKey(p.InstallmentIdHint))
                     .Select(p =>
                     {
@@ -194,7 +218,7 @@ public sealed class ReportsController(AppDbContext dbContext, TimeProvider timeP
                         var ratio = policy.TotalReceivable > 0 ? p.Amount / policy.TotalReceivable : 0;
                         return new LineItem(
                             policy.InsuranceLineId, policy.InsuranceLine.NameFa, policy.MarketerId, policy.Marketer?.FullName ?? "بدون بازاریاب",
-                            p.PaidOn, new PnlTotals((policy.AgencyCommissionAmount ?? 0) * ratio, policy.ServiceFee * ratio, 0, 0));
+                            p.PaidOn, new PnlTotals(Money((policy.AgencyCommissionAmount ?? 0) * ratio), Money(policy.ServiceFee * ratio), 0, 0));
                     }));
             }
         }
@@ -220,21 +244,66 @@ public sealed class ReportsController(AppDbContext dbContext, TimeProvider timeP
         var orgSettings = await dbContext.OrgSettings.AsNoTracking()
             .FirstOrDefaultAsync(s => s.OrganizationId == currentUser.ActiveOrganizationId, ct);
         var writeOffThresholdDays = writeOffThresholdDaysOverride ?? orgSettings?.DefaultWriteOffDays ?? 30;
-        var today = IranClock.Today(timeProvider);
 
-        var overdueInstallments = await dbContext.Installments
+        // «ذخیرهٔ پله‌ای» instead of a single write-off: each rung's slice is its own expense at
+        // its own recognition date (deadline + that rung's days) and measures the balance
+        // outstanding *then*, so a closed month never moves again and a payment made later in the
+        // year never erases an expense that was already real. Both the recognition date and the
+        // ladder version come from the calculator; no ladder configured means the classic single
+        // 100% step, i.e. exactly the old numbers (AllowanceCalculator explains the rules).
+        var allowanceLadder = (await dbContext.AllowanceTiers
             .AsNoTracking()
-            .Where(i => i.Status != InstallmentStatus.Settled && i.SettlementDeadline >= from && i.SettlementDeadline <= to)
+            .Select(t => new { t.MinDaysOverdue, t.Percent, t.EffectiveFrom })
+            .ToListAsync(ct))
+            .Select(t => new AllowanceTierStep(t.MinDaysOverdue, t.Percent, t.EffectiveFrom))
+            .ToList();
+
+        // A recognition date is at most `deadline + the largest rung` days away, so shifting the
+        // period back by that many days keeps the filter a plain indexed range on
+        // SettlementDeadline; the exact per-slice test happens in memory below.
+        var largestRung = allowanceLadder.Count == 0
+            ? writeOffThresholdDays
+            : Math.Max(writeOffThresholdDays, allowanceLadder.Max(t => t.MinDaysOverdue));
+        var allowanceDeadlineFrom = from.AddDays(-largestRung);
+
+        var allowanceInstallments = await dbContext.Installments
+            .AsNoTracking()
+            .Where(i => i.SettlementDeadline >= allowanceDeadlineFrom && i.SettlementDeadline <= to)
             .Where(i => i.Policy.Status != PolicyStatus.Cancelled)
             .Include(i => i.Policy).ThenInclude(p => p.InsuranceLine)
             .Include(i => i.Policy).ThenInclude(p => p.Marketer)
             .ToListAsync(ct);
 
-        items.AddRange(overdueInstallments
-            .Where(i => today.DayNumber - i.SettlementDeadline.DayNumber >= writeOffThresholdDays)
-            .Select(i => new LineItem(
-                i.Policy.InsuranceLineId, i.Policy.InsuranceLine.NameFa, i.Policy.MarketerId, i.Policy.Marketer?.FullName ?? "بدون بازاریاب",
-                i.SettlementDeadline, new PnlTotals(0, 0, 0, i.Balance))));
+        var allowanceInstallmentIds = allowanceInstallments.Select(i => i.Id).ToList();
+        var allowanceAllocations = await dbContext.PaymentAllocations
+            .AsNoTracking()
+            // No IsDeleted test: a reversal soft-deletes the allocation together with its payment,
+            // and the global query filter already hides soft-deleted allocations — same reasoning
+            // as the cash-basis query above.
+            .Where(a => allowanceInstallmentIds.Contains(a.InstallmentId))
+            .Select(a => new { a.InstallmentId, a.Amount, a.Payment.PaidOn })
+            .ToListAsync(ct);
+        var allocationsByInstallment = allowanceAllocations
+            .GroupBy(a => a.InstallmentId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<(DateOnly PaidOn, decimal Amount)>)g
+                    .Select(a => (a.PaidOn, a.Amount))
+                    .ToList());
+
+        foreach (var installment in allowanceInstallments)
+        {
+            var paid = allocationsByInstallment.GetValueOrDefault(installment.Id) ?? [];
+            foreach (var (date, amount) in AllowanceCalculator.RecognizedIn(
+                installment.SettlementDeadline, installment.Amount, paid, writeOffThresholdDays,
+                allowanceLadder, from, to))
+            {
+                items.Add(new LineItem(
+                    installment.Policy.InsuranceLineId, installment.Policy.InsuranceLine.NameFa,
+                    installment.Policy.MarketerId, installment.Policy.Marketer?.FullName ?? "بدون بازاریاب",
+                    date, new PnlTotals(0, 0, 0, amount)));
+            }
+        }
 
         // Stage 7/7 — the agency's own operating costs, a real third expense line (never derived,
         // unlike default write-off). Not tied to any InsuranceLine/Marketer, so both fall back to
@@ -250,9 +319,11 @@ public sealed class ReportsController(AppDbContext dbContext, TimeProvider timeP
         // Informational, not an expense — the expense itself is already recognized at EligibleAt
         // above; this is the cash actually handed over (CommissionPayout) within the period, so the
         // two lines can legitimately differ when a batch is paid late/early.
+        // Soft-deleted payouts are already excluded by the global IsDeleted query filter
+        // (CommissionPayout : AgencyOwnedEntity : SoftDeletableEntity — AppDbContext.OnModelCreating).
         var payouts = await dbContext.CommissionPayouts
             .AsNoTracking()
-            .Where(p => !p.IsDeleted && p.PaidOn >= from && p.PaidOn <= to)
+            .Where(p => p.PaidOn >= from && p.PaidOn <= to)
             .ToListAsync(ct);
 
         items.AddRange(payouts.Select(p => new LineItem(

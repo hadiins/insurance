@@ -4,6 +4,7 @@ import { fa, money } from "../../lib/persian";
 import { toJalaliDateTimeDisplay, toJalaliDisplay } from "../../lib/jalali";
 import { CreditReportCard, type CreditReportDto } from "../../components/CreditReportCard";
 import { WaiverNotice } from "../../components/WaiverNotice";
+import { ErrorBanner } from "../../components/ErrorState";
 
 /// Wizard step 3.5 (owner decision 2026-09-01, funding reworked by 2026-10-13 change 1) — the
 /// operator side of the issuance-verification chain: starting it fires the api.ir credit inquiries
@@ -128,11 +129,7 @@ export function PolicyVerificationStep({
 
   return (
     <div>
-      {error && (
-        <div className="mb-3.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] leading-relaxed text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-3.5 text-[12.5px] leading-relaxed" />
 
       {/* Loading / empty / error are all distinct (rule 16): loading above, error above, and the
           "no chain yet" empty state is the start button below. */}

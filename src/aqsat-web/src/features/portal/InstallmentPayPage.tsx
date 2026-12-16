@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { toJalaliDateTimeDisplay, toJalaliDisplay } from "../../lib/jalali";
+import { ErrorBanner } from "../../components/ErrorState";
 
 /// The PUBLIC installment-payment page (/pay/{token}) — standalone like /portal/, mounted before
 /// any auth check in App.tsx; the 43-char token in the URL is the credential. The SMS reminder
@@ -135,11 +136,7 @@ export function InstallmentPayPage() {
         <h1 className="mb-1 text-xl font-extrabold text-(--ice)">پرداخت آنلاین قسط</h1>
         <div className="mb-4.5 text-[12.5px] text-(--ice-3)">{info.agencyName}</div>
 
-        {error && (
-          <div className="mb-3.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] leading-relaxed text-(--ember)">
-            {error}
-          </div>
-        )}
+        <ErrorBanner message={error} className="mb-3.5 text-[12.5px] leading-relaxed" />
 
         {callbackState === "ok" && (
           <div className="mb-4.5 rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-3 py-3 text-center text-[13px] font-semibold text-(--mint)">

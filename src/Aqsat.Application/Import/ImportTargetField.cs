@@ -33,6 +33,12 @@ public static class ImportTargetFields
     public const string StartDate = "StartDate";
     public const string EndDate = "EndDate";
     public const string TotalPremium = "TotalPremium";
+
+    /// <summary>عوارض قانونی — optional: a file that splits the levies out of the premium
+    /// column lets the importer keep them out of the marketer commission base (Policy.Levies).
+    /// Left unmapped, the row imports exactly as before, with Levies = 0.</summary>
+    public const string Levies = "Levies";
+
     public const string ContractName = "ContractName";
 
     public static readonly IReadOnlyList<ImportTargetField> All =
@@ -52,6 +58,7 @@ public static class ImportTargetFields
         new(StartDate, "تاریخ شروع", Required: true, ImportFieldType.Date),
         new(EndDate, "تاریخ پایان", Required: true, ImportFieldType.Date),
         new(TotalPremium, "حق بیمه کل", Required: true, ImportFieldType.Money),
+        new(Levies, "عوارض قانونی (جدا از حق بیمه)", Required: false, ImportFieldType.Money),
         new(ContractName, "نام قرارداد", Required: true, ImportFieldType.Text),
     ];
 }

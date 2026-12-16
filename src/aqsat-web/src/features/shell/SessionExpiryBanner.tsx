@@ -25,7 +25,7 @@ export function SessionExpiryBanner() {
   }
 
   return (
-    <div className="flex flex-none items-center justify-between gap-3 bg-(--amber) px-4 py-2 text-[12.5px] font-semibold text-(--void)">
+    <div className="flex flex-none items-start justify-between gap-2 bg-(--amber) px-2.5 py-2 text-[11px] font-semibold text-(--void) sm:items-center sm:gap-3 sm:px-4 sm:text-[12.5px]">
       <span>
         نشست شما در کمتر از {fa(Math.ceil(remainingMs / 60_000))} دقیقه منقضی می‌شود — برای ادامهٔ کار بدون از
         دست رفتن پیش‌نویس‌ها، اکنون دوباره وارد شوید.

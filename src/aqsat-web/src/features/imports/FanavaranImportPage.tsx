@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { fa } from "../../lib/persian";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface ImportTargetFieldDto {
   key: string;
@@ -110,13 +111,9 @@ export function FanavaranImportPage() {
         گزارش بیمه‌نامه (شیت CarSalesBNVer) — نگاشت ستون‌ها را یک‌بار تنظیم کنید، بعد فایل را آپلود کنید
       </div>
 
-      {error && (
-        <div className="mb-4 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4 text-[12.5px]" />
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
         <div className="mb-3 flex items-center justify-between">
           <b className="text-[13.5px] text-(--ice)">نگاشت ستون‌ها</b>
           {mappingSaved && <span className="text-[11.5px] text-(--mint)">ذخیره شده</span>}
@@ -193,7 +190,7 @@ export function FanavaranImportPage() {
         {dryRows && <DryRunTable rows={dryRows} />}
 
         {report && (
-          <div className="mt-4 grid grid-cols-3 gap-3">
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <ReportStat label="جدید" value={report.newCount} color="var(--mint)" />
             <ReportStat label="تکراری" value={report.duplicateCount} color="var(--amber)" />
             <ReportStat label="ناموفق" value={report.failedCount} color="var(--ember)" />
@@ -216,7 +213,7 @@ function DryRunTable({ rows }: { rows: ImportDryRunRow[] }) {
   const problems = rows.filter((r) => r.status !== "New");
   return (
     <div className="mt-4">
-      <div className="mb-3 grid grid-cols-3 gap-3">
+      <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <ReportStat label="جدید" value={count("New")} color="var(--mint)" />
         <ReportStat label="تکراری" value={count("Duplicate")} color="var(--amber)" />
         <ReportStat label="خطا" value={count("Failed")} color="var(--ember)" />

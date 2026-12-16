@@ -89,10 +89,18 @@ public sealed class CollateralController(AppDbContext dbContext, IApiIrClient ap
             resolvedPolicyId = byNumber;
         }
 
-        var policyExists = await dbContext.Policies.AsNoTracking().AnyAsync(p => p.Id == resolvedPolicyId, ct);
-        if (!policyExists)
+        var policyStatus = await dbContext.Policies.AsNoTracking()
+            .Where(p => p.Id == resolvedPolicyId)
+            .Select(p => (PolicyStatus?)p.Status)
+            .FirstOrDefaultAsync(ct);
+        if (policyStatus is null)
         {
             return ValidationProblem("بیمه‌نامه یافت نشد.");
+        }
+
+        if (policyStatus == PolicyStatus.Cancelled)
+        {
+            return ValidationProblem("ثبت وثیقه برای بیمه‌نامهٔ باطل‌شده مجاز نیست.");
         }
 
         if (type == CollateralType.ChequeSayadi && string.IsNullOrWhiteSpace(request.SayadId))

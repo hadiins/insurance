@@ -22,6 +22,14 @@ public class Payment : AgencyOwnedEntity
     /// index; actual distribution lives in PaymentAllocation.</summary>
     public Guid InstallmentIdHint { get; set; }
 
+    /// <summary>
+    /// الحاقیه‌ای که این دریافت بابت آن ثبت شده است — null means an ordinary policy/installment
+    /// receipt. Exists so the endorsement's receivable cap is a stored relationship, not a guess from
+    /// dates: the sum of receipts carrying this id is what has been collected against that document.
+    /// </summary>
+    public Guid? EndorsementId { get; set; }
+    public Endorsement? Endorsement { get; set; }
+
     /// <summary>Client-supplied idempotency key for this submission. Retries and double-clicks
     /// reuse it; one submission that happens to match an earlier payment does not.</summary>
     public Guid? ClientRequestId { get; set; }

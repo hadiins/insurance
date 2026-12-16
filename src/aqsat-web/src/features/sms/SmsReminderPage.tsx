@@ -3,6 +3,7 @@ import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { INPUT_CLASS } from "../../components/form";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface InsuranceLineDto {
   id: string;
@@ -129,14 +130,10 @@ export function SmsReminderPage() {
       </h2>
       <div className="mb-4.5 text-[12.5px] text-(--ice-3)">فیلتر کنید، تعداد و هزینه را ببینید، بعد ارسال کنید</div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
-      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
-        <div className="mb-3.5 grid grid-cols-3 gap-3">
+      <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
+        <div className="mb-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">سررسید از</label>
             <JalaliDateField

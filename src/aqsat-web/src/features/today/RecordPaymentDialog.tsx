@@ -1,12 +1,14 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, createRequestId } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { todayIsoLocal } from "../../lib/jalali";
 import { MoneyInput } from "../../components/MoneyInput";
 import { JalaliDateField } from "../../components/JalaliDateField";
-import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS } from "../../components/form";
+import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS, RequiredMark } from "../../components/form";
 import { ErrorBanner } from "../../components/ErrorState";
+import { KeyboardHint } from "../../components/KeyboardHint";
+import { focusFirstField, useEnterNavigation } from "../../lib/enterNavigation";
 
 interface CashBoxDto {
   id: string;
@@ -99,7 +101,13 @@ export function RecordPaymentDialog({
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-        <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
+        <Dialog.Content
+          className="fixed inset-0 z-[60] grid place-items-center p-5"
+          onOpenAutoFocus={(event) => {
+            // اولین Enter باید در فیلد مبلغ کار کند، نه روی دکمهٔ بستن/انصراف.
+            if (focusFirstField(event.currentTarget as HTMLElement)) event.preventDefault();
+          }}
+        >
           <div className="w-full max-w-[380px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
             <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ثبت پرداخت</Dialog.Title>
             <Dialog.Description className="mb-4.5 text-[13.5px] text-(--ice-2)">{customerFullName}</Dialog.Description>
@@ -146,7 +154,8 @@ function PaymentForm({
   const [result, setResult] = useState<PaymentResultDto | null>(null);
   // Stability across a retry is the whole point: a failed/timed-out submit must reuse the same
   // key, while the next payment gets a new one.
-  const clientRequestId = useRef(crypto.randomUUID());
+  const clientRequestId = useRef(createRequestId());
+  const onKeyDown = useEnterNavigation();
 
   const [referenceNo, setReferenceNo] = useState("");
   const [note, setNote] = useState("");
@@ -156,7 +165,7 @@ function PaymentForm({
   const [chequePresenterName, setChequePresenterName] = useState("");
 
   useEffect(() => {
-    clientRequestId.current = crypto.randomUUID();
+    clientRequestId.current = createRequestId();
   }, [installmentId]);
 
   useEffect(() => {
@@ -235,7 +244,7 @@ function PaymentForm({
         note: note.trim() || null,
         clientRequestId: clientRequestId.current,
       });
-      clientRequestId.current = crypto.randomUUID();
+      clientRequestId.current = createRequestId();
       setResult(recorded);
       onRecorded();
     } catch (err) {
@@ -247,7 +256,7 @@ function PaymentForm({
 
   if (result) {
     return (
-      <>
+      <div onKeyDown={onKeyDown}>
         <div className="mb-4 space-y-2">
           {result.allocations.map((line) => (
             <div
@@ -271,15 +280,15 @@ function PaymentForm({
         >
           بستن
         </button>
-      </>
+      </div>
     );
   }
 
   return (
-    <>
+    <div onKeyDown={onKeyDown}>
       <ErrorBanner message={error} className="mb-3 text-[12.5px]" />
 
-      <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">مبلغ (تومان)</label>
+      <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">مبلغ (تومان)<RequiredMark /></label>
       {lockedAllocations ? (
         <>
           <div className={`mb-1.5 ${INPUT_CLASS} tabular-nums bg-(--slate) text-(--ice-3)`}>
@@ -313,7 +322,7 @@ function PaymentForm({
 
       {methodType === "BankTransfer" && (
         <>
-          <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">حساب بانکی</label>
+          <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">حساب بانکی<RequiredMark /></label>
           <select
             value={bankAccountId}
             onChange={(e) => setBankAccountId(e.target.value)}
@@ -333,6 +342,7 @@ function PaymentForm({
         <>
           <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">
             صندوق {methodType === "Cheque" && "(محل نگهداری چک)"}
+            <RequiredMark />
           </label>
           <select
             value={cashBoxId}
@@ -367,11 +377,11 @@ function PaymentForm({
       {methodType === "Cheque" && (
         <div className="mb-4.5 grid grid-cols-2 gap-2 rounded-(--r) border border-(--edge-2) bg-(--fld)/50 p-2.5">
           <div>
-            <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">شمارهٔ چک</label>
+            <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">شمارهٔ چک<RequiredMark /></label>
             <input value={chequeNumber} onChange={(e) => setChequeNumber(e.target.value)} dir="ltr" className={INPUT_CLASS} />
           </div>
           <div>
-            <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">بانک عامل</label>
+            <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">بانک عامل<RequiredMark /></label>
             <select value={chequeBankName} onChange={(e) => setChequeBankName(e.target.value)} className={INPUT_CLASS}>
               <option value="">انتخاب کنید…</option>
               {banks.filter((b) => b.isActive).map((b) => (
@@ -386,7 +396,7 @@ function PaymentForm({
             <JalaliDateField value={chequeDueDate} onChange={setChequeDueDate} />
           </div>
           <div>
-            <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">تحویل‌دهنده</label>
+            <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">تحویل‌دهنده<RequiredMark /></label>
             <input value={chequePresenterName} onChange={(e) => setChequePresenterName(e.target.value)} className={INPUT_CLASS} />
           </div>
         </div>
@@ -406,7 +416,11 @@ function PaymentForm({
         className={`mb-3.5 ${INPUT_CLASS}`}
       />
 
-      <div className="flex gap-2">
+      <KeyboardHint
+        items={["Enter = فیلد بعدی", "Shift+Enter = فیلد قبلی", "روش پرداخت را با کلیدهای جهت‌دار انتخاب کنید"]}
+      />
+
+      <div className="mt-3 flex gap-2">
         <button type="button" onClick={submit} disabled={submitting} className={BTN_PRIMARY}>
           {submitting ? "در حال ثبت…" : "ثبت پرداخت"}
         </button>
@@ -414,6 +428,6 @@ function PaymentForm({
           انصراف
         </button>
       </div>
-    </>
+    </div>
   );
 }

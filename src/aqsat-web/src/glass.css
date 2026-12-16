@@ -1,0 +1,221 @@
+/*
+ * Liquid glass — light and dark mode.
+ *
+ * Glass goes on: the menu panel (floating, rounded), the header, the tab strip,
+ * floating layers (dialogs, drawer, dropdowns, toasts), form fields, and accent
+ * buttons. Cards, page wrappers and the sticky first table column stay solid.
+ *
+ * Imported after index.css. Drop shadows are never overridden: the glass edge is
+ * an inset ring drawn inside the shadow.
+ *
+ * Tune with the three numbers in each mode block: --glass-panel / --glass-chrome
+ * (how much of the surface tone stays; lower = clearer) and --glass-blur.
+ */
+
+@supports ((backdrop-filter: blur(4px)) or (-webkit-backdrop-filter: blur(4px))) {
+  @media (prefers-reduced-transparency: no-preference) {
+    /* ── Tokens: light ─────────────────────────────────────────────────────── */
+    :root {
+      --glass-panel: 76%;
+      --glass-chrome: 46%;
+      --glass-blur: 34px;
+      --glass-sat: 170%;
+      --glass-sheen: linear-gradient(165deg, oklch(1 0 0 / 0.55), oklch(1 0 0 / 0.12) 42%, oklch(1 0 0 / 0) 62%);
+      --glass-head: inset 0 1px 0 oklch(1 0 0 / 0.85), inset 0 0 0 1px oklch(0.2 0.02 220 / 0.05);
+      --glass-line: oklch(0.2 0.02 220 / 0.06);
+      --glow-a: color-mix(in oklab, var(--mint) 46%, transparent);
+      --glow-b: color-mix(in oklab, var(--mint) 26%, transparent);
+      --glow-c: color-mix(in oklab, oklch(0.70 0.14 285) 22%, transparent);
+      /* Derived once: they read the per-mode blur/saturation, so they follow
+       * the theme on their own. */
+      --glass-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+      --glass-filter-strong: blur(calc(var(--glass-blur) + 8px)) saturate(200%);
+    }
+
+    /* ── Tokens: dark ──────────────────────────────────────────────────────── */
+    [data-theme="dark"] {
+      --glass-panel: 74%;
+      --glass-chrome: 38%;
+      --glass-blur: 44px;
+      --glass-sat: 180%;
+      --glass-sheen: linear-gradient(170deg, oklch(1 0 0 / 0.13), oklch(1 0 0 / 0.04) 38%, oklch(1 0 0 / 0) 60%);
+      --glass-head: inset 0 1px 0 oklch(1 0 0 / 0.14), inset 0 0 0 1px oklch(1 0 0 / 0.05);
+      --glass-line: oklch(1 0 0 / 0.10);
+      --glow-a: color-mix(in oklab, var(--mint) 42%, transparent);
+      --glow-b: color-mix(in oklab, var(--mint) 20%, transparent);
+      --glow-c: color-mix(in oklab, oklch(0.62 0.16 285) 30%, transparent);
+    }
+
+    /* Ambient glow: gives the frost something to lift. */
+    body {
+      background-color: var(--void);
+      background-image:
+        radial-gradient(75% 65% at 100% 0%, var(--glow-a), transparent 70%),
+        radial-gradient(60% 55% at 0% 0%, var(--glow-c), transparent 70%),
+        radial-gradient(70% 60% at 0% 100%, var(--glow-b), transparent 70%);
+      background-attachment: fixed;
+    }
+
+    /* The stage lets the glow through; cards stay solid. */
+    :where(div[class~="bg-(--void)"][class~="overflow-hidden"]) {
+      background-color: color-mix(in oklab, var(--void) 62%, transparent);
+    }
+
+    /* ── Chrome ───────────────────────────────────────────────────────────── */
+
+    /* Menu panel: floating rounded slab. */
+    :where(aside[class~="bg-(--slate)"]) {
+      border-color: transparent;
+      background-color: color-mix(in oklab, var(--slate) var(--glass-chrome), transparent);
+      background-image: var(--glass-sheen);
+      -webkit-backdrop-filter: var(--glass-filter);
+      backdrop-filter: var(--glass-filter);
+      box-shadow: var(--sh), var(--glass-head);
+    }
+    :where(aside[class~="bg-(--slate)"]):where([class*="w-[min(250px"]) {
+      margin: 10px;
+      border-radius: 20px;
+    }
+    :where(aside[class~="bg-(--slate)"]):not([class*="w-[min(250px"]) {
+      margin: 8px 6px;
+      border-radius: 14px;
+    }
+
+    /* Header bar keeps a stacking context so its popups paint above the stage. */
+    :where(div[class~="bg-(--slate)"][class~="border-b"]) {
+      position: relative;
+      z-index: 40;
+      background-color: color-mix(in oklab, var(--slate) var(--glass-chrome), transparent);
+      background-image: var(--glass-sheen);
+      -webkit-backdrop-filter: var(--glass-filter);
+      backdrop-filter: var(--glass-filter);
+      box-shadow: var(--glass-head);
+    }
+
+    /* Tab strip: a touch clearer than the header. */
+    :where(div[class~="bg-(--tabbar)"]) {
+      position: relative;
+      z-index: 20;
+      background-color: color-mix(in oklab, var(--tabbar) 68%, transparent);
+      -webkit-backdrop-filter: var(--glass-filter);
+      backdrop-filter: var(--glass-filter);
+      box-shadow: var(--glass-head);
+    }
+
+    /* Menu rows: a bright glass pill on hover. */
+    :where(aside, [class~="group-hover/nav:bg-(--slate)"]) [class~="hover:bg-(--hov)"]:hover {
+      background-color: oklch(1 0 0 / 0.16);
+      box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.18);
+    }
+    [data-theme="light"] :where(aside, [class~="group-hover/nav:bg-(--slate)"]) [class~="hover:bg-(--hov)"]:hover {
+      background-color: color-mix(in oklab, var(--mint) 20%, transparent);
+      box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.75);
+    }
+
+    /* ── Floating layers ──────────────────────────────────────────────────── */
+
+    /* Elevation panels (shadow-[var(--sh)]). */
+    :where([class~="shadow-[var(--sh)]"], [class~="shadow-(--sh)"]) {
+      -webkit-backdrop-filter: var(--glass-filter);
+      backdrop-filter: var(--glass-filter);
+    }
+    :where([class~="shadow-[var(--sh)]"], [class~="shadow-(--sh)"]):where([class~="bg-(--pane)"]) {
+      background-color: color-mix(in oklab, var(--pane) var(--glass-panel), transparent);
+      background-image: var(--glass-sheen);
+      outline: 1px solid var(--glass-line);
+      outline-offset: -1px;
+    }
+    :where([class~="shadow-[var(--sh)]"], [class~="shadow-(--sh)"]):where([class~="bg-(--slate)"]) {
+      background-color: color-mix(in oklab, var(--slate) var(--glass-panel), transparent);
+      background-image: var(--glass-sheen);
+      outline: 1px solid var(--glass-line);
+      outline-offset: -1px;
+    }
+    :where([class~="shadow-[var(--sh)]"], [class~="shadow-(--sh)"]):where([class~="bg-(--slate-2)"]) {
+      background-color: color-mix(in oklab, var(--slate-2) var(--glass-panel), transparent);
+      background-image: var(--glass-sheen);
+      outline: 1px solid var(--glass-line);
+      outline-offset: -1px;
+    }
+
+    /* Small popups (shadow-lg/xl/2xl): clearer and more blurred, scale in. */
+    :where(.shadow-lg, .shadow-xl, .shadow-2xl) {
+      -webkit-backdrop-filter: var(--glass-filter-strong);
+      backdrop-filter: var(--glass-filter-strong);
+      background-image: var(--glass-sheen);
+      border-radius: var(--r-lg);
+      outline: 1px solid var(--glass-line);
+      outline-offset: -1px;
+      animation: glass-pop 0.18s var(--ease) both;
+    }
+    :where(.shadow-lg, .shadow-xl, .shadow-2xl):where([class~="bg-(--pane)"]) {
+      background-color: color-mix(in oklab, var(--pane) 70%, transparent);
+    }
+    :where(.shadow-lg, .shadow-xl, .shadow-2xl):where([class~="bg-(--slate)"]) {
+      background-color: color-mix(in oklab, var(--slate) 70%, transparent);
+    }
+    :where(.shadow-lg, .shadow-xl, .shadow-2xl):where([class~="bg-(--slate-2)"]) {
+      background-color: color-mix(in oklab, var(--slate-2) 70%, transparent);
+    }
+
+    @keyframes glass-pop {
+      from { opacity: 0; transform: scale(0.98) translateY(-4px); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* ── Form fields ──────────────────────────────────────────────────────── */
+
+    :where([class~="bg-(--fld)"]) {
+      background-color: color-mix(in oklab, var(--slate) 62%, transparent);
+      -webkit-backdrop-filter: blur(10px) saturate(140%);
+      backdrop-filter: blur(10px) saturate(140%);
+      box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.55), inset 0 0 0 1px oklch(0.2 0.02 220 / 0.05);
+    }
+    [data-theme="dark"] :where([class~="bg-(--fld)"]) {
+      background-color: color-mix(in oklab, var(--slate) 40%, transparent);
+      box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.08), inset 0 0 0 1px oklch(1 0 0 / 0.04);
+    }
+    /* Re-declare the shared focus ring so the glass shadow never hides it. */
+    :where([class~="bg-(--fld)"]):focus-visible {
+      box-shadow: var(--ring);
+    }
+
+    /* ── Buttons ──────────────────────────────────────────────────────────── */
+
+    /* Gloss over accent fills; buttons only, never badges (badges are spans). */
+    :where(button, [role="button"]):is([class~="bg-(--mint)"], [class~="bg-(--ember)"], [class~="bg-(--amber)"], [class~="bg-(--rose)"]):not(:focus-visible) {
+      background-image: linear-gradient(180deg, oklch(1 0 0 / 0.38), oklch(1 0 0 / 0.08) 46%, oklch(0 0 0 / 0.14) 100%);
+      box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.5), inset 0 -1px 0 oklch(0 0 0 / 0.14);
+    }
+
+    /* Secondary (bordered) buttons become a small pane of glass. The base tone
+     * applies only away from hover/focus so the page hover colour and the shared
+     * focus ring (box-shadow, index.css) still show. */
+    :where(button)[class*="border-"]:not(:hover):not(:focus-visible):not([class~="bg-(--mint)"]):not([class~="bg-(--ember)"]):not([class~="bg-(--amber)"]):not([class~="bg-(--rose)"]) {
+      background-color: color-mix(in oklab, var(--slate) 55%, transparent);
+      background-image: var(--glass-sheen);
+      -webkit-backdrop-filter: blur(14px) saturate(170%);
+      backdrop-filter: blur(14px) saturate(170%);
+      box-shadow: var(--glass-head);
+    }
+    :where(button)[class*="border-"]:hover:not(:focus-visible):not([class~="bg-(--mint)"]):not([class~="bg-(--ember)"]):not([class~="bg-(--amber)"]):not([class~="bg-(--rose)"]) {
+      -webkit-backdrop-filter: blur(14px) saturate(180%);
+      backdrop-filter: blur(14px) saturate(180%);
+      box-shadow: var(--glass-head);
+    }
+    :where(button)[class*="border-"]:focus-visible:not([class~="bg-(--mint)"]):not([class~="bg-(--ember)"]):not([class~="bg-(--amber)"]):not([class~="bg-(--rose)"]) {
+      background-color: color-mix(in oklab, var(--slate) 55%, transparent);
+      background-image: var(--glass-sheen);
+      -webkit-backdrop-filter: blur(14px) saturate(180%);
+      backdrop-filter: blur(14px) saturate(180%);
+    }
+
+    /* Focused menu row: only the fill changes; the ring is drawn by index.css. */
+    :where(aside) [class~="hover:bg-(--hov)"]:focus-visible {
+      background-color: oklch(1 0 0 / 0.12);
+    }
+    [data-theme="light"] :where(aside) [class~="hover:bg-(--hov)"]:focus-visible {
+      background-color: color-mix(in oklab, var(--mint) 16%, transparent);
+    }
+  }
+}

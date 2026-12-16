@@ -1,6 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { XIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
+import { focusFirstField } from "../lib/enterNavigation";
 
 /** Reusable slide-over panel (AGENTS.md §1.4): a record's detail opens beside the list instead of
  * navigating away. Built on Radix Dialog, already a dependency, so focus trap, ESC and scroll lock
@@ -28,6 +29,13 @@ export function SlideOver({
         <Dialog.Overlay className="aqsat-fade fixed inset-0 z-[70] bg-black/45" />
         <Dialog.Content
           aria-describedby={undefined}
+          // Radix normally focuses the first tabbable element, which here is the «بستن» button in
+          // the header — so the very first Enter would close the panel the user just opened.
+          // Focusing the first form field instead keeps Enter meaning "next field". Read-only
+          // panels have no field, and then the default (close button) is the honest behaviour.
+          onOpenAutoFocus={(event) => {
+            if (focusFirstField(event.currentTarget as HTMLElement)) event.preventDefault();
+          }}
           className="aqsat-slide-in fixed inset-y-0 left-0 z-[70] flex w-[min(440px,100vw)] flex-col border-r border-(--edge-2) bg-(--pane) shadow-[var(--sh)] outline-none"
         >
           <div className="flex items-start gap-2 border-b border-(--edge) px-4 py-3.5">

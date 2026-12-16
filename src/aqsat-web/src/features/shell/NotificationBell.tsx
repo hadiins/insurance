@@ -85,7 +85,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute end-0 top-9 z-50 w-64 rounded-(--r) border border-(--edge-2) bg-(--pane) p-1.5 shadow-lg">
+        <div className="absolute end-0 top-9 z-50 w-[min(16rem,calc(100vw-5rem))] rounded-(--r) border border-(--edge-2) bg-(--pane) p-1.5 shadow-lg">
           <BellRow
             label="اقساط معوق"
             count={overdue}

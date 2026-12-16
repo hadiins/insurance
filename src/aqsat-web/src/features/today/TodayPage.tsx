@@ -16,7 +16,7 @@ import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { toJalaliDisplay, todayJalaliParts, todayIsoLocal, monthStartIsoLocal } from "../../lib/jalali";
 import { useLiveReload } from "../shell/useLiveReload";
-import { ErrorState } from "../../components/ErrorState";
+import { ErrorBanner, ErrorState } from "../../components/ErrorState";
 import { SkeletonBlock, SkeletonRail, SkeletonRows } from "../../components/Skeleton";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Table, Td, Th, Tr } from "../../components/Table";
@@ -24,6 +24,7 @@ import { BTN_PRIMARY_SM, BTN_SECONDARY_SM } from "../../components/form";
 import { GroupedTrendBars, type GroupedTrendDay } from "./GroupedTrendBars";
 import { RecordPaymentDialog, RECORD_PAYMENT_PANEL_ID } from "./RecordPaymentDialog";
 import { LogContactDialog } from "./LogContactDialog";
+import { OwnerTodayPage } from "./OwnerTodayPage";
 
 interface TodayFiguresDto {
   collectedToday: number;
@@ -207,7 +208,7 @@ const CHIP_LABEL: Record<string, string> = {
   overdue: "معوق",
   cheque: "چک‌دار",
   promise: "قول پرداخت",
-  brokenPromise: "قول عملنشده",
+  brokenPromise: "قول عمل نشده",
   noContact: "بدون تماس",
 };
 
@@ -248,7 +249,9 @@ function agoLabel(minutes: number | null): string {
   return `${fa(Math.floor(hours / 24))} روز پیش`;
 }
 
-export function TodayPage() {
+/** همان «امروز» برای کاربران نمایندگی. مسیر مالک پلتفرم از این صفحه رد نمی‌شود، چون ارقام
+ * این داشبورد در محدودهٔ RLS یک نمایندگی معنا دارند. */
+function AgencyTodayPage() {
   const openTab = useTabsStore((s) => s.openTab);
   const permissions = useAuthStore((s) => s.user?.permissions);
   const canWrite = permissions?.includes("Policy.Write") ?? false;
@@ -626,11 +629,7 @@ export function TodayPage() {
         </div>
       </div>
 
-      {exportError && (
-        <div className="mb-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3.5 py-2.5 text-[12.5px] text-(--ember)">
-          {exportError}
-        </div>
-      )}
+      <ErrorBanner message={exportError} className="mb-3 px-3.5 py-2.5 text-[12.5px]" />
 
       {failedPanels.length > 0 && (
         <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3.5 py-2.5">
@@ -870,7 +869,7 @@ export function TodayPage() {
               <InlineEmpty title="شمارش‌معکوس در دسترس نیست" description="این بخش بارگذاری نشد." />
             ) : (
               <>
-                <div className="mb-2.5 grid grid-cols-3 gap-2">
+                <div className="mb-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <MiniStat label="بدهی به بیمه‌گر" value={money(countdown.owed)} />
                   <MiniStat label="وصول‌شده" value={money(countdown.collected)} tone="moss" />
                   <MiniStat
@@ -1424,4 +1423,13 @@ function Fig({
       <div className="text-[11.5px] text-(--ice-3)">{caption}</div>
     </div>
   );
+}
+
+/// «امروز» تب پیش‌فرض هر نقش است، پس باید برای مالک پلتفرم هم معنای درست داشته باشد: داشبورد
+/// نمایندگی (وصول، سررسید، معوق) در سطح پلتفرم عددِ قابل اقدام ندارد. مالک بورد خودش را می‌بیند و
+/// بقیهٔ کاربران همان داشبورد نمایندگی را، بدون تغییر در رفتار.
+export function TodayPage() {
+  const permissions = useAuthStore((s) => s.user?.permissions);
+  const isPlatformOwner = permissions?.includes("Platform.Owner") ?? false;
+  return isPlatformOwner ? <OwnerTodayPage /> : <AgencyTodayPage />;
 }

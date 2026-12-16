@@ -12,15 +12,19 @@ public sealed record PnlResultDto(
     decimal OperatingExpense = 0, decimal MarketerCommissionPaid = 0);
 
 /// <summary>Aging of open installments by days past due — the standard collections tool. Buckets
-/// hold the remaining Balance, never the original Amount.</summary>
+/// hold the remaining Balance, never the original Amount. ProvisionedAmount (ذخیره‌شده) is the
+/// laddered allowance already expensed in the P&amp;L, so TotalOpen − ProvisionedAmount is the
+/// receivable still to be collected.</summary>
 public sealed record AgingReportRow(
     Guid CustomerId, string CustomerFullName, string? CustomerMobile,
     int OpenCount, decimal CurrentAmount, decimal Overdue1To30, decimal Overdue31To60, decimal Overdue60Plus,
-    decimal TotalOpen, DateOnly? OldestOverdueDueDate);
+    decimal TotalOpen, DateOnly? OldestOverdueDueDate, decimal ProvisionedAmount,
+    /// <summary>بخشی از جمع بدهی که از مطالبهٔ ابطال بیمه‌نامه آمده است (در ذخیرهٔ سود و زیان لحاظ نمی‌شود).</summary>
+    decimal ReceivableOpen = 0m);
 
 public sealed record AgingReportDto(
     decimal TotalCurrentAmount, decimal TotalOverdue1To30, decimal TotalOverdue31To60, decimal TotalOverdue60Plus,
-    decimal TotalOpen, IReadOnlyList<AgingReportRow> Rows);
+    decimal TotalOpen, IReadOnlyList<AgingReportRow> Rows, decimal TotalProvisioned);
 
 /// <summary>docs/TASKS.md Task 18 — filtered, server-side-paged collections report. Reads only
 /// indexed columns on Installment (AgencyId, Status, SettlementDeadline) — no heavy join on live

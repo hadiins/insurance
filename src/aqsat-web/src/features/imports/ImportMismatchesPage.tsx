@@ -6,6 +6,7 @@ import { fa } from "../../lib/persian";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { CheckCircleIcon } from "@phosphor-icons/react";
+import { ErrorBanner } from "../../components/ErrorState";
 
 interface ImportMismatchRowDto {
   id: string;
@@ -38,11 +39,7 @@ export function ImportMismatchesPage() {
         {batchId ? "ردیف‌های ناموفق همین ورود اطلاعاتی" : "ردیف‌های ناموفق در همهٔ ورودهای اطلاعاتی"}
       </div>
 
-      {error && (
-        <div className="mb-4.5 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-          {error}
-        </div>
-      )}
+      <ErrorBanner message={error} className="mb-4.5 text-[12.5px]" />
 
       {!error && rows === null && <div className="text-[12.5px] text-(--ice-3)">در حال بارگذاری…</div>}
 
