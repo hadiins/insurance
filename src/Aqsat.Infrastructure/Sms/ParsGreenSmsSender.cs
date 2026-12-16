@@ -37,8 +37,8 @@ public sealed class ParsGreenSmsSender(
     private const string SendAction = "http://ParsGreen.com/Send";
     private const int SuccessCode = 1;
 
-    public Task<bool> SendAsync(string mobile, string text, Guid agencyId, CancellationToken ct = default) =>
-        SendCoreAsync(mobile, text, agencyId, ct);
+    public async Task<bool> SendAsync(string mobile, string text, Guid agencyId, CancellationToken ct = default) =>
+        await SendWithOutcomeAsync(mobile, text, agencyId, ct) == SmsSendOutcome.Sent;
 
     /// <summary>
     /// ParsGreen's SendOtp method generates its own code against a pre-approved pattern, which would
@@ -46,14 +46,14 @@ public sealed class ParsGreenSmsSender(
     /// project's OTP services own code generation, so the code is delivered as an ordinary message
     /// instead — the same text-based fallback a panel without OTP support needs.
     /// </summary>
-    public Task<bool> SendOtpAsync(string mobile, string code, Guid agencyId, CancellationToken ct = default) =>
-        SendCoreAsync(mobile, code, agencyId, ct);
+    public async Task<bool> SendOtpAsync(string mobile, string code, Guid agencyId, CancellationToken ct = default) =>
+        await SendWithOutcomeAsync(mobile, code, agencyId, ct) == SmsSendOutcome.Sent;
 
-    private async Task<bool> SendCoreAsync(string mobile, string text, Guid agencyId, CancellationToken ct)
+    public async Task<SmsSendOutcome> SendWithOutcomeAsync(string mobile, string text, Guid agencyId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(mobile) || string.IsNullOrWhiteSpace(text))
         {
-            return false;
+            return SmsSendOutcome.Failed;
         }
 
         var signature = await ResolveSignatureAsync(agencyId, ct);
@@ -62,7 +62,7 @@ public sealed class ParsGreenSmsSender(
             logger.LogWarning(
                 "ParsGreen is the active SMS provider but neither OrgSettings.SmsApiKey for agency {AgencyId} nor Sms:ParsGreen:ApiKey is set — message not sent",
                 agencyId);
-            return false;
+            return SmsSendOutcome.Failed;
         }
 
         var envelope = new XDocument(
@@ -97,13 +97,13 @@ public sealed class ParsGreenSmsSender(
                 logger.LogWarning(
                     "ParsGreen answered HTTP {StatusCode} for {Mobile}: {Body}",
                     (int)response.StatusCode, Mask(mobile), Truncate(body));
-                return false;
+                return SmsSendOutcome.Failed;
             }
         }
         catch (Exception ex) when ((ex is HttpRequestException or TaskCanceledException) && !ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "ParsGreen request failed for {Mobile}", Mask(mobile));
-            return false;
+            return ex is TaskCanceledException ? SmsSendOutcome.Ambiguous : SmsSendOutcome.Failed;
         }
 
         XDocument document;
@@ -114,7 +114,7 @@ public sealed class ParsGreenSmsSender(
         catch (XmlException ex)
         {
             logger.LogWarning(ex, "ParsGreen returned malformed SOAP XML for {Mobile}: {Body}", Mask(mobile), Truncate(body));
-            return false;
+            return SmsSendOutcome.Ambiguous;
         }
 
         var fault = document.Descendants().FirstOrDefault(e => e.Name.LocalName == "Fault");
@@ -123,7 +123,7 @@ public sealed class ParsGreenSmsSender(
             var reason = fault.Descendants()
                 .FirstOrDefault(e => e.Name.LocalName is "faultstring" or "Text" or "Reason")?.Value;
             logger.LogWarning("ParsGreen SOAP fault for {Mobile}: {Reason}", Mask(mobile), Truncate(reason));
-            return false;
+            return SmsSendOutcome.Failed;
         }
 
         var resultText = document.Descendants()
@@ -132,7 +132,7 @@ public sealed class ParsGreenSmsSender(
         {
             logger.LogWarning(
                 "ParsGreen response carried no parsable SendResult for {Mobile}: {Body}", Mask(mobile), Truncate(body));
-            return false;
+            return SmsSendOutcome.Ambiguous;
         }
 
         var retStr = document.Descendants()
@@ -141,13 +141,13 @@ public sealed class ParsGreenSmsSender(
         if (code == SuccessCode)
         {
             logger.LogInformation("ParsGreen accepted the SMS to {Mobile} ({RetStr})", Mask(mobile), Truncate(retStr));
-            return true;
+            return SmsSendOutcome.Sent;
         }
 
         logger.LogWarning(
             "ParsGreen rejected the SMS to {Mobile}: code {Code} ({Reason}); retStr: {RetStr}",
             Mask(mobile), code, Describe(code), Truncate(retStr));
-        return false;
+        return SmsSendOutcome.Failed;
     }
 
     /// <summary>The agency's own signature wins; the platform-level key is the fallback. A DB

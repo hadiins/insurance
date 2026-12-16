@@ -10,6 +10,10 @@ public sealed class SmsOptions
     /// this switch is deployed. ParsGreen only takes over when explicitly configured.</summary>
     public SmsProvider Provider { get; set; } = SmsProvider.ApiIr;
 
+    /// <summary>Second panel tried only when the primary definitely did not deliver. Null (the
+    /// default) or equal to Provider = no failover.</summary>
+    public SmsProvider? FallbackProvider { get; set; }
+
     public ParsGreenOptions ParsGreen { get; set; } = new();
 }
 
