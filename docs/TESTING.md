@@ -107,5 +107,5 @@ is left alone.
 - `E2E_BASE_URL` points the run at an already-running stack and skips `webServer` entirely.
 - `E2E_CHANNEL` picks the browser (default `msedge` locally because the bundle is not installed;
   CI uses `chromium`).
-- The specs only rely on the fixed demo fixture (one customer, three policies, five installments),
+- The specs only rely on the fixed demo fixture (two customers, four policies, six installments),
   so a reseed never invalidates them.

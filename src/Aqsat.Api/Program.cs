@@ -192,6 +192,9 @@ try
     // checking endpoint and the obvious brute-force target. Effectively unlimited under the test
     // host — WebApplicationFactory tests call /api/auth/login dozens of times from the same
     // in-memory "IP" across one process, which a real per-IP window would throttle into failures.
+    // Browser E2E runs from one IP and trips the per-IP windows; only Development may opt out.
+    var unlimitedRate = isTestHost
+        || (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("RateLimiting:Unlimited"));
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -201,7 +204,7 @@ try
                 httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = isTestHost ? int.MaxValue : 300,
+                    PermitLimit = unlimitedRate ? int.MaxValue : 300,
                     Window = TimeSpan.FromMinutes(1),
                 }));
 
@@ -209,7 +212,7 @@ try
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = isTestHost ? int.MaxValue : 10,
+                PermitLimit = unlimitedRate ? int.MaxValue : 10,
                 Window = TimeSpan.FromMinutes(1),
             }));
 
@@ -220,7 +223,7 @@ try
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = isTestHost ? int.MaxValue : 20,
+                PermitLimit = unlimitedRate ? int.MaxValue : 20,
                 Window = TimeSpan.FromMinutes(1),
             }));
 
@@ -232,7 +235,7 @@ try
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = isTestHost ? int.MaxValue : 5,
+                PermitLimit = unlimitedRate ? int.MaxValue : 5,
                 Window = TimeSpan.FromHours(1),
             }));
 

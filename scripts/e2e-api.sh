@@ -15,6 +15,7 @@ connection="${E2E_CONNECTION:-Server=localhost;Database=AqsatUI;User Id=sa;Passw
 dotnet run --project "$root/src/Aqsat.DemoSeed" --no-launch-profile -- "$connection"
 
 export ASPNETCORE_ENVIRONMENT=Development
+export RateLimiting__Unlimited=true
 export ConnectionStrings__Default="$connection"
 export Jwt__Key='ui-walkthrough-signing-key-0123456789abcdefghijklmnopqrstuvwxyz'
 export Encryption__NationalIdKey='AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8='

@@ -56,7 +56,13 @@ test("platform owner sees only platform screens", async ({ page }) => {
 test("money cells keep Persian digits, a thousands separator and tabular alignment", async ({ page }) => {
   await login(page, MANAGER);
 
-  // The policy list is the smallest screen the demo fixture always fills (one customer, three
+  // The demo policies live in the first agency; the dual-agency manager opens on the second.
+  await page
+    .getByRole("combobox")
+    .filter({ has: page.locator("option", { hasText: "نمایندگی ۴۰۰۱" }) })
+    .selectOption({ label: "نمایندگی ۴۰۰۱" });
+
+  // The policy list is the smallest screen the demo fixture always fills (two customers, four
   // policies), so it is the reliable place to see real money columns. Reading the rendered cell
   // — not importing src/lib/persian.ts — keeps this spec valid against a built bundle too.
   // Sidebar groups start collapsed; the menu search opens every group that matches, so this is the

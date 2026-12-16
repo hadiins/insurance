@@ -50,10 +50,10 @@ try
     var customers = await context.Customers.CountAsync();
     var policies = await context.Policies.CountAsync();
     var installments = await context.Installments.CountAsync();
-    if (customers != 1 || policies != 3 || installments != 5)
+    if (customers != 2 || policies != 4 || installments != 6)
     {
         Console.Error.WriteLine(
-            $"Demo data mismatch: customers={customers} policies={policies} installments={installments} (expected 1/3/5).");
+            $"Demo data mismatch: customers={customers} policies={policies} installments={installments} (expected 2/4/6).");
         return 4;
     }
 

@@ -29,6 +29,7 @@ $RootDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 
 # Same demo-only keys as reseed-ui-db.ps1: fake fixture data, local/CI walkthrough only.
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
+$env:RateLimiting__Unlimited = 'true'
 $env:ConnectionStrings__Default = "Server=localhost;Database=$Database;Integrated Security=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
 $env:Jwt__Key = 'ui-walkthrough-signing-key-0123456789abcdefghijklmnopqrstuvwxyz'
 $env:Encryption__NationalIdKey = 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8='

@@ -336,6 +336,47 @@ public static class DevSeeder
             Status = InstallmentStatus.Unpaid,
         });
 
+        // Inside the live settlement window (due yesterday, deadline in two days) so the Today
+        // countdown and the receipt flow have a row to act on; nothing else in the fixture is.
+        // Own customer: an unlocked payment settles the customer's oldest debt first, so sharing
+        // the UI-OLDER-01 customer would divert this receipt to that overdue installment.
+        var dueVehicle = new Vehicle { AgencyId = auth.AgencyAId, Plate = "88س888-11" };
+        var dueCustomer = new Customer { AgencyId = auth.AgencyAId, ExternalCode = "UI-CUST-2", FullName = "مشتری مهلت تسویه" };
+        context.Vehicles.Add(dueVehicle);
+        context.Customers.Add(dueCustomer);
+        await context.SaveChangesAsync(ct);
+
+        var due = new Policy
+        {
+            AgencyId = auth.AgencyAId,
+            PolicyNumber = "UI-DUE-01",
+            InsuranceLineId = thirdPartyLineId,
+            CustomerId = dueCustomer.Id,
+            VehicleId = dueVehicle.Id,
+            ContractName = "قسط در مهلت تسویه",
+            IsInstallment = true,
+            IssueDate = today.AddMonths(-1).AddDays(-1),
+            StartDate = today.AddMonths(-1).AddDays(-1),
+            EndDate = today.AddMonths(11),
+            NetPremium = 600_000,
+            DownPayment = 0,
+            InstallmentCount = 1,
+            Status = PolicyStatus.Active,
+        };
+        context.Policies.Add(due);
+        await context.SaveChangesAsync(ct);
+
+        context.Installments.Add(new Installment
+        {
+            AgencyId = auth.AgencyAId,
+            PolicyId = due.Id,
+            SeqNo = 1,
+            DueDate = today.AddDays(-1),
+            SettlementDeadline = today.AddDays(2),
+            Amount = 600_000,
+            Status = InstallmentStatus.Unpaid,
+        });
+
         // Third policy is cancelled and fully settled: the walkthrough needs the cancelled and
         // settled badges too, not just active/unpaid rows.
         var cancelled = new Policy
