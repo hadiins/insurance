@@ -16,7 +16,9 @@ public sealed record AgencySettingsDto(
     /// <summary>The agency's monthly collection target in TOMAN. Null = no goal configured.</summary>
     decimal? MonthlyCollectionGoal = null,
     /// <summary>«مهلت واریز به بیمهگر» in days after collection.</summary>
-    int InsurerRemittanceDays = 7);
+    int InsurerRemittanceDays = 7,
+    /// <summary>Marketer SMS digest cadence in days; 0 = off.</summary>
+    int MarketerDigestIntervalDays = 0);
 
 /// <summary>docs/TASK-24-POLICY-NUMBER.md §4.3 — a dedicated endpoint, not a field on the general
 /// settings PUT, since it carries its own service-layer lock rule.</summary>
@@ -69,4 +71,6 @@ public sealed record UpdateAgencySettingsRequest(
     /// configured and the chart draws no goal bar at all, rather than a fabricated zero target.</summary>
     decimal? MonthlyCollectionGoal = null,
     /// <summary>Null keeps the stored value.</summary>
-    int? InsurerRemittanceDays = null);
+    int? InsurerRemittanceDays = null,
+    /// <summary>Null keeps the stored value; 0 turns the marketer digest off.</summary>
+    int? MarketerDigestIntervalDays = null);

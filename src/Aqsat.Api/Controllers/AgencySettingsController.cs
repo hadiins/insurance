@@ -63,7 +63,8 @@ public sealed class AgencySettingsController(
             settings?.InstallmentContractText,
             settings?.DangerZoneManagerMobile,
             settings?.MonthlyCollectionGoal,
-            settings?.InsurerRemittanceDays ?? defaults.InsurerRemittanceDays));
+            settings?.InsurerRemittanceDays ?? defaults.InsurerRemittanceDays,
+            settings?.MarketerDigestIntervalDays ?? defaults.MarketerDigestIntervalDays));
     }
 
     /// <summary>docs/TASK-24-POLICY-NUMBER.md §4.3 — "پس از اولین بیمه‌نامه قابل تغییر نیست...
@@ -159,6 +160,15 @@ public sealed class AgencySettingsController(
                 return ValidationProblem("مهلت واریز به بیمهگر باید بین ۱ تا ۳۶۵ روز باشد.");
             }
             settings.InsurerRemittanceDays = remitDays;
+        }
+
+        if (request.MarketerDigestIntervalDays is { } digestDays)
+        {
+            if (digestDays is < 0 or > 31)
+            {
+                return ValidationProblem("فاصلهٔ پیامک خلاصهٔ بازاریاب باید بین ۰ (خاموش) تا ۳۱ روز باشد.");
+            }
+            settings.MarketerDigestIntervalDays = digestDays;
         }
 
         // Zero and null both mean "no goal". Normalised to null so the stored value is

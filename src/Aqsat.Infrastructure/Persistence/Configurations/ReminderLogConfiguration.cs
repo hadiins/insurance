@@ -24,6 +24,7 @@ public sealed class ReminderLogConfiguration : AqsatEntityConfiguration<Reminder
         builder.HasOne(r => r.Installment).WithMany().HasForeignKey(r => r.InstallmentId);
         builder.HasOne(r => r.RenewalWatch).WithMany().HasForeignKey(r => r.RenewalWatchId);
         builder.HasOne(r => r.Policy).WithMany().HasForeignKey(r => r.PolicyId);
+        builder.HasOne(r => r.Marketer).WithMany().HasForeignKey(r => r.MarketerId);
 
         // The idempotency key rule 25 depends on: "if already sent (installmentId, offset): skip".
         builder.HasIndex(r => new { r.AgencyId, r.InstallmentId, r.OffsetDays, r.RecipientType })
@@ -37,6 +38,10 @@ public sealed class ReminderLogConfiguration : AqsatEntityConfiguration<Reminder
         builder.HasIndex(r => new { r.AgencyId, r.PolicyId, r.OffsetDays, r.RecipientType })
             .IsUnique()
             .HasFilter("[PolicyId] IS NOT NULL AND [InstallmentId] IS NULL AND [IsDeleted] = 0");
+        // Marketer digest: at most one per marketer per Iran day.
+        builder.HasIndex(r => new { r.AgencyId, r.MarketerId, r.DigestDate })
+            .IsUnique()
+            .HasFilter("[MarketerId] IS NOT NULL AND [IsDeleted] = 0");
 
         // Today's SMS counters and per-day cost reports read by SentAt.
         builder.HasIndex(r => new { r.AgencyId, r.SentAt });

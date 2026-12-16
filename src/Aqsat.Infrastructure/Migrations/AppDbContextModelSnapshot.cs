@@ -3418,6 +3418,9 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<byte>("LockScope")
                         .HasColumnType("tinyint");
 
+                    b.Property<int>("MarketerDigestIntervalDays")
+                        .HasColumnType("int");
+
                     b.Property<int>("MaxInstallments")
                         .HasColumnType("int");
 
@@ -4486,11 +4489,17 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateOnly?>("DigestDate")
+                        .HasColumnType("date");
+
                     b.Property<Guid?>("InstallmentId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
+
+                    b.Property<Guid?>("MarketerId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Mobile")
                         .IsRequired()
@@ -4538,6 +4547,8 @@ namespace Aqsat.Infrastructure.Migrations
 
                     b.HasIndex("InstallmentId");
 
+                    b.HasIndex("MarketerId");
+
                     b.HasIndex("PolicyId");
 
                     b.HasIndex("RenewalWatchId");
@@ -4548,6 +4559,10 @@ namespace Aqsat.Infrastructure.Migrations
                         .IsUnique();
 
                     SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("SentAt", "BizId"));
+
+                    b.HasIndex("AgencyId", "MarketerId", "DigestDate")
+                        .IsUnique()
+                        .HasFilter("[MarketerId] IS NOT NULL AND [IsDeleted] = 0");
 
                     b.HasIndex("AgencyId", "InstallmentId", "OffsetDays", "RecipientType")
                         .IsUnique()
@@ -6243,6 +6258,11 @@ namespace Aqsat.Infrastructure.Migrations
                         .HasForeignKey("InstallmentId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Aqsat.Domain.Marketer", "Marketer")
+                        .WithMany()
+                        .HasForeignKey("MarketerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Aqsat.Domain.Policy", "Policy")
                         .WithMany()
                         .HasForeignKey("PolicyId")
@@ -6254,6 +6274,8 @@ namespace Aqsat.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Installment");
+
+                    b.Navigation("Marketer");
 
                     b.Navigation("Policy");
 

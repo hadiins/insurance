@@ -21,6 +21,10 @@ public class OrgSettings
     public bool ShiftOnHoliday { get; set; } = true;
     public int MaxInstallments { get; set; } = 9;
     public string ReminderDaysBefore { get; set; } = "7,3,0";
+
+    /// <summary>Marketer SMS digest cadence in days (overdue count + payable commission). 0 = off,
+    /// the default, so no agency pays for marketer SMS it did not opt into.</summary>
+    public int MarketerDigestIntervalDays { get; set; }
     public int MaxOpenTabs { get; set; } = 12;
 
     public decimal DefaultServiceFee { get; set; }

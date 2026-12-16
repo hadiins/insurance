@@ -29,6 +29,7 @@ interface AgencySettingsDto {
   dangerZoneManagerMobile: string | null;
   monthlyCollectionGoal: number | null;
   insurerRemittanceDays: number;
+  marketerDigestIntervalDays: number;
 }
 
 export function AgencySettingsPage() {
@@ -93,6 +94,7 @@ export function AgencySettingsPage() {
         dangerZoneManagerMobile: form.dangerZoneManagerMobile ?? "",
         monthlyCollectionGoal: form.monthlyCollectionGoal,
         insurerRemittanceDays: Number(form.insurerRemittanceDays),
+        marketerDigestIntervalDays: Number(form.marketerDigestIntervalDays),
       });
       setForm(updated);
       setContractTouched(false);
@@ -231,6 +233,9 @@ export function AgencySettingsPage() {
           </Field>
           <Field label="روزهای یادآوری (با ویرگول)">
             <input value={form.reminderDaysBefore} onChange={(e) => update("reminderDaysBefore", e.target.value)} className={inputClass} />
+          </Field>
+          <Field label="پیامک خلاصه به بازاریاب (هر چند روز، ۰ = خاموش)">
+            <input value={form.marketerDigestIntervalDays} onChange={(e) => update("marketerDigestIntervalDays", Number(e.target.value) as never)} className={inputClass} />
           </Field>
           <Field label="سقف تب‌های باز">
             <input value={form.maxOpenTabs} onChange={(e) => update("maxOpenTabs", Number(e.target.value) as never)} className={inputClass} />

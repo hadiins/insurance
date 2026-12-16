@@ -26,6 +26,7 @@ public sealed class SmsTemplatesController(AppDbContext dbContext, ICurrentUserC
         ("down-payment-reminder-v1", "یادآوری بیعانه", "{PolicyNumber} {Amount} {DueDate} {CustomerName} {VehicleType}", DownPaymentReminderTemplate.DefaultBody),
         ("renewal-reminder-customer-v1", "یادآوری تمدید (مشتری)", "{LineName} {ExpiryDate} {CustomerName} {VehicleType}", RenewalReminderTemplate.CustomerDefaultBody),
         ("renewal-reminder-marketer-v1", "یادآوری تمدید (بازاریاب)", "{LineName} {ExpiryDate} {CustomerName} {VehicleType}", RenewalReminderTemplate.MarketerDefaultBody),
+        (MarketerDigestTemplate.Key, "خلاصهٔ دوره‌ای (بازاریاب)", "{MarketerName} {OverdueCount} {PayableCommission}", MarketerDigestTemplate.DefaultBody),
     ];
 
     [HttpGet]

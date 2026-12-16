@@ -65,6 +65,7 @@ public sealed class SmsReminderJob(
                     using var agencyScope = AgencyContext.BeginScope(agencyId);
 
                     await RunForAgencyAsync(agencyId, today, dbContext, smsSender, paymentLinkService, token);
+                    await SendMarketerDigestsAsync(agencyId, today, dbContext, smsSender, token);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
@@ -440,6 +441,103 @@ public sealed class SmsReminderJob(
             dbContext.ChangeTracker.Clear();
     }
 
+    /// <summary>Marketer digest (niaz: SMS "to customers and to marketers"): the overdue-installment
+    /// COUNT of the marketer's own policies (status only, never amounts: CLAUDE.md marketer access)
+    /// plus their payable commission. Opt-in via OrgSettings.MarketerDigestIntervalDays, computed at
+    /// send time, and sent only when there is something to report (rule 25's cost logic).</summary>
+    private static async Task SendMarketerDigestsAsync(
+        Guid agencyId, DateOnly today, AppDbContext dbContext, ISmsSender smsSender, CancellationToken ct)
+    {
+        var interval = await dbContext.OrgSettings.AsNoTracking()
+            .Where(s => s.OrganizationId == agencyId)
+            .Select(s => s.MarketerDigestIntervalDays)
+            .FirstOrDefaultAsync(ct);
+        if (interval <= 0)
+        {
+            return;
+        }
+
+        var marketers = await dbContext.Marketers.AsNoTracking()
+            .Where(m => m.IsActive)
+            .Select(m => new { m.Id, m.FullName, m.Mobile })
+            .ToListAsync(ct);
+        if (marketers.Count == 0)
+        {
+            return;
+        }
+
+        var overdue = await dbContext.Installments.AsNoTracking()
+            .Where(i => i.Status != InstallmentStatus.Settled
+                && i.DueDate < today
+                && i.Policy.Status != PolicyStatus.Cancelled
+                && i.Policy.MarketerId != null)
+            .GroupBy(i => i.Policy.MarketerId!.Value)
+            .Select(g => new { MarketerId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.MarketerId, x => x.Count, ct);
+
+        var payable = await dbContext.CommissionEntries.AsNoTracking()
+            .Where(c => c.Status == CommissionStatus.Payable)
+            .GroupBy(c => c.MarketerId)
+            .Select(g => new { MarketerId = g.Key, Amount = g.Sum(c => c.Amount) })
+            .ToDictionaryAsync(x => x.MarketerId, x => x.Amount, ct);
+
+        // Blocked: a successful digest inside the interval, or any attempt today (the unique
+        // (marketer, day) key allows one row per day; a failed one is retried tomorrow).
+        var firstBlockedDay = today.AddDays(1 - interval);
+        var blocked = (await dbContext.ReminderLogs.AsNoTracking()
+                .Where(r => r.MarketerId != null
+                    && r.DigestDate >= firstBlockedDay
+                    && (r.Status == ReminderSendStatus.Sent || r.DigestDate == today))
+                .Select(r => r.MarketerId!.Value)
+                .ToListAsync(ct))
+            .ToHashSet();
+
+        var customBody = await dbContext.SmsTemplates.AsNoTracking()
+            .Where(t => t.Key == MarketerDigestTemplate.Key)
+            .Select(t => t.Body)
+            .FirstOrDefaultAsync(ct);
+
+        foreach (var marketer in marketers)
+        {
+            var overdueCount = overdue.GetValueOrDefault(marketer.Id);
+            var payableAmount = payable.GetValueOrDefault(marketer.Id);
+            if ((overdueCount == 0 && payableAmount <= 0)
+                || blocked.Contains(marketer.Id)
+                || string.IsNullOrWhiteSpace(marketer.Mobile))
+            {
+                continue;
+            }
+
+            var text = MarketerDigestTemplate.Render(marketer.FullName, overdueCount, payableAmount, customBody);
+            var sent = await smsSender.SendAsync(marketer.Mobile, text, agencyId, ct);
+
+            dbContext.ReminderLogs.Add(new ReminderLog
+            {
+                AgencyId = agencyId,
+                MarketerId = marketer.Id,
+                DigestDate = today,
+                RecipientType = ReminderRecipientType.Marketer,
+                Mobile = marketer.Mobile,
+                OffsetDays = 0,
+                TemplateKey = MarketerDigestTemplate.Key,
+                Channel = ReminderChannel.Sms,
+                Status = sent ? ReminderSendStatus.Sent : ReminderSendStatus.Failed,
+                SentAt = DateTimeOffset.UtcNow,
+            });
+
+            try
+            {
+                await dbContext.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex) when (SqlExceptionHelper.IsDuplicateKey(ex))
+            {
+                dbContext.ChangeTracker.Clear();
+            }
+        }
+
+        dbContext.ChangeTracker.Clear();
+    }
+
     private static HashSet<int> ParseOffsets(string reminderDaysBefore) =>
         reminderDaysBefore
             .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
@@ -488,6 +586,22 @@ public static class InstallmentReminderTemplate
             ? body.Replace("{PaymentLink}", paymentLink)
             : $"{body}\nپرداخت آنلاین: {paymentLink}";
     }
+}
+
+/// <summary>{MarketerName}/{OverdueCount}/{PayableCommission}. Overdue is a count only: a marketer
+/// may see their customers' overdue status, never amounts.</summary>
+public static class MarketerDigestTemplate
+{
+    public const string Key = "marketer-digest-v1";
+
+    public const string DefaultBody =
+        "بازاریاب گرامی {MarketerName}، اقساط معوق مشتریان معرفی‌شدهٔ شما: {OverdueCount} مورد. پورسانت قابل پرداخت شما: {PayableCommission} تومان.";
+
+    public static string Render(string marketerName, int overdueCount, decimal payableCommission, string? customBody = null) =>
+        (customBody ?? DefaultBody)
+            .Replace("{MarketerName}", marketerName.Trim())
+            .Replace("{OverdueCount}", PersianText.ToPersianDigits(overdueCount.ToString()))
+            .Replace("{PayableCommission}", PersianText.ToPersianDigits(payableCommission.ToString("N0")));
 }
 
 /// <summary>{PolicyNumber}/{Amount}/{DueDate}/{PaymentLink} placeholders — same contract as
