@@ -1,4 +1,5 @@
 using Aqsat.Application.ApiIr;
+using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
 using Aqsat.Application.Concurrency;
 using Aqsat.Application.Platform;
@@ -35,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUserContext, CurrentUserContextAccessor>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddScoped<JwtTokenService>();
+        services.AddScoped<ILoginOtpService, LoginOtpService>();
 
         services.AddSingleton<IWorkbookReader, ClosedXmlWorkbookReader>();
         services.AddScoped<ImportService>();

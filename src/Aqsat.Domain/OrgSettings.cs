@@ -25,6 +25,10 @@ public class OrgSettings
     /// <summary>Marketer SMS digest cadence in days (overdue count + payable commission). 0 = off,
     /// the default, so no agency pays for marketer SMS it did not opt into.</summary>
     public int MarketerDigestIntervalDays { get; set; }
+
+    /// <summary>Two-step login for this agency's users: an SMS code after the password, with a
+    /// 30-day trusted device. Off by default; each agency opts in.</summary>
+    public bool LoginTwoFactorEnabled { get; set; }
     public int MaxOpenTabs { get; set; } = 12;
 
     public decimal DefaultServiceFee { get; set; }

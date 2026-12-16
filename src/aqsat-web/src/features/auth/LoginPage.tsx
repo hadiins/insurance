@@ -12,7 +12,7 @@ import {
   TrendUpIcon,
   UserPlusIcon,
 } from "@phosphor-icons/react";
-import { useAuthStore } from "../../app/store/authStore";
+import { TwoFactorRequiredError, useAuthStore } from "../../app/store/authStore";
 import { versionLabel } from "../../app/version";
 import { todayJalaliLongDisplay } from "../../lib/jalali";
 import { ApiError } from "../../lib/api";
@@ -43,23 +43,50 @@ const FEATURES: { icon: typeof BellRingingIcon; title: string; sub: string }[] =
 
 export function LoginPage() {
   const login = useAuthStore((s) => s.login);
+  const verifyLoginCode = useAuthStore((s) => s.verifyLoginCode);
   const [mobile, setMobile] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [otpStep, setOtpStep] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [rememberDevice, setRememberDevice] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function run(action: () => Promise<void>) {
     setError(null);
     setSubmitting(true);
     try {
-      await login(mobile.trim(), password);
+      await action();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "ورود ناموفق بود.");
+      if (err instanceof TwoFactorRequiredError) {
+        setOtpStep(true);
+        setOtpCode("");
+      } else {
+        setError(err instanceof ApiError ? err.message : "ورود ناموفق بود.");
+      }
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function resendCode() {
+    void run(() => login(mobile.trim(), password));
+  }
+
+  function cancelOtp() {
+    setOtpStep(false);
+    setOtpCode("");
+    setError(null);
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await run(() =>
+      otpStep
+        ? verifyLoginCode(mobile.trim(), password, otpCode.trim(), rememberDevice)
+        : login(mobile.trim(), password),
+    );
   }
 
   return (
@@ -232,6 +259,7 @@ export function LoginPage() {
                     dir="ltr"
                     inputMode="numeric"
                     autoComplete="username"
+                    readOnly={otpStep}
                     className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) py-2.5 pl-3 pr-9 text-[13.5px] text-(--ice) outline-none transition-[border-color] placeholder:text-(--ice-3)/60 focus:border-(--mint)"
                   />
                 </div>
@@ -254,6 +282,7 @@ export function LoginPage() {
                     type={showPassword ? "text" : "password"}
                     dir="ltr"
                     autoComplete="current-password"
+                    readOnly={otpStep}
                     className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) py-2.5 pl-10 pr-9 text-[13.5px] text-(--ice) outline-none transition-[border-color] focus:border-(--mint)"
                   />
                   <button
@@ -267,11 +296,57 @@ export function LoginPage() {
                 </div>
               </div>
 
+              {otpStep && (
+                <div className="mb-5">
+                  <label htmlFor="login-otp" className="mb-1.5 block text-[12px] font-medium text-(--ice-2)">
+                    کد تأیید پیامکی
+                  </label>
+                  <input
+                    id="login-otp"
+                    name="otp"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value)}
+                    placeholder="------"
+                    dir="ltr"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    maxLength={6}
+                    className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2.5 text-center text-[16px] tracking-[0.4em] text-(--ice) outline-none transition-[border-color] focus:border-(--mint)"
+                  />
+                  <p className="mt-1.5 text-[11.5px] leading-5 text-(--ice-3)">
+                    کد ۶ رقمی به شمارهٔ همراه شما پیامک شد و ۵ دقیقه اعتبار دارد. اگر نرسید، پس از یک دقیقه دوباره درخواست کنید.
+                  </p>
+                  <label className="mt-3 flex items-center gap-2 text-[12px] text-(--ice-2)">
+                    <input type="checkbox" checked={rememberDevice} onChange={(e) => setRememberDevice(e.target.checked)} />
+                    این دستگاه را ۳۰ روز به خاطر بسپار
+                  </label>
+                  <div className="mt-3 flex items-center justify-between text-[12px]">
+                    <button
+                      type="button"
+                      onClick={resendCode}
+                      disabled={submitting}
+                      className="text-(--mint) hover:underline disabled:opacity-50"
+                    >
+                      ارسال دوباره کد
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelOtp}
+                      disabled={submitting}
+                      className="text-(--ice-3) hover:text-(--ice-2) disabled:opacity-50"
+                    >
+                      تغییر شماره یا رمز
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <ErrorBanner message={error} className="mb-4 py-2.5 text-[12.5px]" />
 
               <button
                 type="submit"
-                disabled={submitting || !mobile.trim() || !password}
+                disabled={submitting || !mobile.trim() || !password || (otpStep && otpCode.trim().length < 6)}
                 className="flex w-full items-center justify-center gap-2 rounded-(--r) bg-gradient-to-l from-(--mint) to-(--mint-dim) px-4 py-3 text-[14px] font-bold text-(--on-mint) shadow-(--gl-mint) transition-[filter,opacity] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:brightness-100"
               >
                 {submitting ? (
@@ -281,7 +356,7 @@ export function LoginPage() {
                   </>
                 ) : (
                   <>
-                    ورود به دفتر
+                    {otpStep ? "تأیید و ورود" : "ورود به دفتر"}
                     <ArrowLeftIcon size={16} weight="bold" />
                   </>
                 )}

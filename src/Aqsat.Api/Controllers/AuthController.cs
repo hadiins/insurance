@@ -1,4 +1,5 @@
 using Aqsat.Api.Contracts;
+using Aqsat.Application.Auth;
 using Aqsat.Application.Common;
 using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Persistence;
@@ -17,10 +18,16 @@ public sealed class AuthController(
     IPasswordHasher passwordHasher,
     JwtTokenService tokenService,
     ICurrentUserContext currentUser,
-    SecurityEventWriter securityEvents) : ControllerBase
+    SecurityEventWriter securityEvents,
+    ILoginOtpService loginOtp) : ControllerBase
 {
+    private const int SessionMinutes = 480;
+
     /// <summary>docs/TASKS.md Task 19 — the one unauthenticated, password-checking endpoint is the
-    /// obvious brute-force target, so it gets its own tighter limit on top of the API-wide one.</summary>
+    /// obvious brute-force target, so it gets its own tighter limit on top of the API-wide one.
+    /// When one of the user's active agencies turned on two-step login, a correct password only
+    /// sends an SMS code; the same request posted again with OtpCode, or a valid
+    /// TrustedDeviceToken, gets the session.</summary>
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting("login")]
@@ -68,7 +75,7 @@ public sealed class AuthController(
             .AsNoTracking()
             .Where(m => m.UserId == user.Id && !m.IsDeleted)
             .Join(dbContext.Organizations.Where(o => !o.IsDeleted),
-                m => m.OrganizationId, o => o.Id, (m, o) => new { o.IsActive })
+                m => m.OrganizationId, o => o.Id, (m, o) => new { o.Id, o.IsActive })
             .ToListAsync(ct);
         if (memberships.Count > 0 && memberships.All(m => !m.IsActive))
         {
@@ -79,11 +86,49 @@ public sealed class AuthController(
             });
         }
 
+        string? trustedDeviceToken = null;
+        var activeOrganizationIds = memberships.Where(m => m.IsActive).Select(m => m.Id).ToList();
+        if (await TwoFactorAgencyAsync(activeOrganizationIds, ct) is { } twoFactorAgencyId
+            && !tokenService.IsTrustedDevice(request.TrustedDeviceToken, user))
+        {
+            if (string.IsNullOrWhiteSpace(request.OtpCode))
+            {
+                var sendResult = await loginOtp.SendAsync(user.Id, user.Mobile, twoFactorAgencyId, ct);
+                if (sendResult == LoginOtpSendResult.Failed)
+                {
+                    return StatusCode(StatusCodes.Status503ServiceUnavailable, new ProblemDetails
+                    {
+                        Status = StatusCodes.Status503ServiceUnavailable,
+                        Title = "ارسال پیامک کد تأیید ورود ناموفق بود. چند دقیقه بعد دوباره تلاش کنید.",
+                    });
+                }
+
+                return Ok(new LoginResponse(null, SessionMinutes, TwoFactorRequired: true));
+            }
+
+            if (!loginOtp.Verify(user.Id, ToAsciiDigits(request.OtpCode.Trim())))
+            {
+                await securityEvents.WriteAsync(
+                    SecurityEventType.FailedLogin, SecuritySeverity.Warning,
+                    "کد تأیید ورود دومرحله‌ای نادرست یا منقضی", user.Mobile, ct);
+                return Unauthorized(new ProblemDetails
+                {
+                    Status = StatusCodes.Status401Unauthorized,
+                    Title = "کد تأیید نادرست یا منقضی شده است.",
+                });
+            }
+
+            if (request.RememberDevice)
+            {
+                trustedDeviceToken = tokenService.CreateTrustedDeviceToken(user);
+            }
+        }
+
         var token = tokenService.CreateToken(user);
         await securityEvents.WriteAsync(
             SecurityEventType.SuccessfulLogin, SecuritySeverity.Info,
             $"ورود موفق: {user.FullName}", user.Mobile, ct);
-        return Ok(new LoginResponse(token, ExpiresInMinutes: 480));
+        return Ok(new LoginResponse(token, SessionMinutes, TrustedDeviceToken: trustedDeviceToken));
     }
 
     [HttpGet("me")]
@@ -136,6 +181,23 @@ public sealed class AuthController(
 
         return NoContent();
     }
+
+    /// <summary>OrgSettings sits outside the RLS policy, so this reads before any agency scope exists.</summary>
+    private async Task<Guid?> TwoFactorAgencyAsync(List<Guid> organizationIds, CancellationToken ct) =>
+        organizationIds.Count == 0
+            ? null
+            : await dbContext.OrgSettings.AsNoTracking()
+                .Where(s => organizationIds.Contains(s.OrganizationId) && s.LoginTwoFactorEnabled)
+                .OrderBy(s => s.OrganizationId)
+                .Select(s => (Guid?)s.OrganizationId)
+                .FirstOrDefaultAsync(ct);
+
+    private static string ToAsciiDigits(string value) => string.Concat(value.Select(c => c switch
+    {
+        >= '۰' and <= '۹' => (char)('0' + (c - '۰')),
+        >= '٠' and <= '٩' => (char)('0' + (c - '٠')),
+        _ => c,
+    }));
 
     private ActionResult ValidationProblem(string message) => BadRequest(new ProblemDetails
     {

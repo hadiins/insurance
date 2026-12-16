@@ -3418,6 +3418,9 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<byte>("LockScope")
                         .HasColumnType("tinyint");
 
+                    b.Property<bool>("LoginTwoFactorEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<int>("MarketerDigestIntervalDays")
                         .HasColumnType("int");
 

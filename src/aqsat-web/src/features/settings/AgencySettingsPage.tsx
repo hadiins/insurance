@@ -30,6 +30,7 @@ interface AgencySettingsDto {
   monthlyCollectionGoal: number | null;
   insurerRemittanceDays: number;
   marketerDigestIntervalDays: number;
+  loginTwoFactorEnabled: boolean;
 }
 
 export function AgencySettingsPage() {
@@ -95,6 +96,7 @@ export function AgencySettingsPage() {
         monthlyCollectionGoal: form.monthlyCollectionGoal,
         insurerRemittanceDays: Number(form.insurerRemittanceDays),
         marketerDigestIntervalDays: Number(form.marketerDigestIntervalDays),
+        loginTwoFactorEnabled: form.loginTwoFactorEnabled,
       });
       setForm(updated);
       setContractTouched(false);
@@ -205,6 +207,16 @@ export function AgencySettingsPage() {
               onChange={(e) => update("insurerRemittanceDays", Number(e.target.value) as never)}
               className={inputClass}
             />
+          </Field>
+          <Field label="ورود دومرحله‌ای کاربران (کد پیامکی)">
+            <select
+              value={form.loginTwoFactorEnabled ? "yes" : "no"}
+              onChange={(e) => update("loginTwoFactorEnabled", e.target.value === "yes")}
+              className={inputClass}
+            >
+              <option value="no">خاموش</option>
+              <option value="yes">روشن (دستگاه مورد اعتماد ۳۰ روز)</option>
+            </select>
           </Field>
           <Field label="محدودهٔ قفل">
             <select value={form.lockScope} onChange={(e) => update("lockScope", e.target.value as AgencySettingsDto["lockScope"])} className={inputClass}>

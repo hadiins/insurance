@@ -64,7 +64,8 @@ public sealed class AgencySettingsController(
             settings?.DangerZoneManagerMobile,
             settings?.MonthlyCollectionGoal,
             settings?.InsurerRemittanceDays ?? defaults.InsurerRemittanceDays,
-            settings?.MarketerDigestIntervalDays ?? defaults.MarketerDigestIntervalDays));
+            settings?.MarketerDigestIntervalDays ?? defaults.MarketerDigestIntervalDays,
+            settings?.LoginTwoFactorEnabled ?? defaults.LoginTwoFactorEnabled));
     }
 
     /// <summary>docs/TASK-24-POLICY-NUMBER.md §4.3 — "پس از اولین بیمه‌نامه قابل تغییر نیست...
@@ -169,6 +170,11 @@ public sealed class AgencySettingsController(
                 return ValidationProblem("فاصلهٔ پیامک خلاصهٔ بازاریاب باید بین ۰ (خاموش) تا ۳۱ روز باشد.");
             }
             settings.MarketerDigestIntervalDays = digestDays;
+        }
+
+        if (request.LoginTwoFactorEnabled is { } loginTwoFactor)
+        {
+            settings.LoginTwoFactorEnabled = loginTwoFactor;
         }
 
         // Zero and null both mean "no goal". Normalised to null so the stored value is

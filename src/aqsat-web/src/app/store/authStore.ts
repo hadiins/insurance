@@ -30,8 +30,58 @@ export interface AuthUser {
 }
 
 interface LoginResponse {
+  token: string | null;
+  expiresInMinutes: number;
+  twoFactorRequired?: boolean;
+  trustedDeviceToken?: string | null;
+}
+
+interface SessionGrant {
   token: string;
   expiresInMinutes: number;
+}
+
+/** The password was accepted and an SMS code is now needed to finish logging in. */
+export class TwoFactorRequiredError extends Error {
+  constructor() {
+    super("کد تأیید به شمارهٔ همراه شما پیامک شد.");
+    this.name = "TwoFactorRequiredError";
+  }
+}
+
+const TRUSTED_DEVICE_PREFIX = "aqsat_trusted_device:";
+
+async function submitLogin(
+  mobile: string,
+  password: string,
+  otpCode: string | null,
+  rememberDevice: boolean,
+): Promise<SessionGrant> {
+  const key = TRUSTED_DEVICE_PREFIX + mobile;
+  const response = await api.post<LoginResponse>("/auth/login", {
+    mobile,
+    password,
+    otpCode,
+    rememberDevice,
+    trustedDeviceToken: localStorage.getItem(key),
+  });
+  if (response.twoFactorRequired || !response.token) {
+    localStorage.removeItem(key);
+    throw new TwoFactorRequiredError();
+  }
+  if (response.trustedDeviceToken) localStorage.setItem(key, response.trustedDeviceToken);
+  return { token: response.token, expiresInMinutes: response.expiresInMinutes };
+}
+
+async function startSession(mobile: string, grant: SessionGrant, loadMe: () => Promise<void>): Promise<void> {
+  // B12 — an expired session deliberately left the workspace in place for its owner to resume;
+  // a DIFFERENT mobile logging in instead must never inherit those tabs and drafts.
+  if (isSessionExpiredResume() && lastLoginMobile() !== mobile) {
+    resetWorkspace();
+  }
+  rememberSession(mobile, grant.expiresInMinutes);
+  setToken(grant.token);
+  await loadMe();
 }
 
 interface AuthState {
@@ -42,6 +92,7 @@ interface AuthState {
   status: "idle" | "loading" | "ready";
   error: string | null;
   login: (mobile: string, password: string) => Promise<void>;
+  verifyLoginCode: (mobile: string, password: string, code: string, rememberDevice: boolean) => Promise<void>;
   logout: () => void;
   loadMe: () => Promise<void>;
   switchOrganization: (organizationId: string) => Promise<void>;
@@ -54,15 +105,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   login: async (mobile, password) => {
     set({ error: null });
-    const response = await api.post<LoginResponse>("/auth/login", { mobile, password });
-    // B12 — an expired session deliberately left the workspace in place for its owner to resume;
-    // a DIFFERENT mobile logging in instead must never inherit those tabs and drafts.
-    if (isSessionExpiredResume() && lastLoginMobile() !== mobile) {
-      resetWorkspace();
-    }
-    rememberSession(mobile, response.expiresInMinutes);
-    setToken(response.token);
-    await get().loadMe();
+    const grant = await submitLogin(mobile, password, null, false);
+    await startSession(mobile, grant, get().loadMe);
+  },
+
+  verifyLoginCode: async (mobile, password, code, rememberDevice) => {
+    set({ error: null });
+    const grant = await submitLogin(mobile, password, code, rememberDevice);
+    await startSession(mobile, grant, get().loadMe);
   },
 
   logout: () => {

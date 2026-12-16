@@ -1,8 +1,14 @@
 namespace Aqsat.Api.Contracts;
 
-public sealed record LoginRequest(string Mobile, string Password);
+/// <summary>OtpCode and RememberDevice are only read when the user's agency requires two-step
+/// login; TrustedDeviceToken is the value a previous verified login returned.</summary>
+public sealed record LoginRequest(
+    string Mobile, string Password, string? OtpCode = null, bool RememberDevice = false, string? TrustedDeviceToken = null);
 
-public sealed record LoginResponse(string Token, int ExpiresInMinutes);
+/// <summary>TwoFactorRequired: the password was right and an SMS code was sent; Token stays null
+/// until the same credentials are posted back with that code.</summary>
+public sealed record LoginResponse(
+    string? Token, int ExpiresInMinutes, bool TwoFactorRequired = false, string? TrustedDeviceToken = null);
 
 public sealed record OrganizationMembership(Guid OrganizationId, string OrganizationName, string RoleName);
 

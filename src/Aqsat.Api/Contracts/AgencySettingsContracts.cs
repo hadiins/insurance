@@ -18,7 +18,9 @@ public sealed record AgencySettingsDto(
     /// <summary>«مهلت واریز به بیمهگر» in days after collection.</summary>
     int InsurerRemittanceDays = 7,
     /// <summary>Marketer SMS digest cadence in days; 0 = off.</summary>
-    int MarketerDigestIntervalDays = 0);
+    int MarketerDigestIntervalDays = 0,
+    /// <summary>Two-step SMS login for this agency's users.</summary>
+    bool LoginTwoFactorEnabled = false);
 
 /// <summary>docs/TASK-24-POLICY-NUMBER.md §4.3 — a dedicated endpoint, not a field on the general
 /// settings PUT, since it carries its own service-layer lock rule.</summary>
@@ -73,4 +75,6 @@ public sealed record UpdateAgencySettingsRequest(
     /// <summary>Null keeps the stored value.</summary>
     int? InsurerRemittanceDays = null,
     /// <summary>Null keeps the stored value; 0 turns the marketer digest off.</summary>
-    int? MarketerDigestIntervalDays = null);
+    int? MarketerDigestIntervalDays = null,
+    /// <summary>Null keeps the stored value.</summary>
+    bool? LoginTwoFactorEnabled = null);
