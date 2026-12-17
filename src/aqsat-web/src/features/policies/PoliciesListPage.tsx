@@ -200,7 +200,7 @@ export function PoliciesListPage() {
           onChange={(e) => setFilters({ ...filters, search: e.target.value })}
           placeholder="شمارهٔ بیمه‌نامه، نام، موبایل، کد ملی، پلاک…"
           dir="ltr"
-          className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-right text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
+          className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-right text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
         />
         {search && (
           <button

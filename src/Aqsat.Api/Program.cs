@@ -164,6 +164,9 @@ try
 
     builder.Services.AddAuthorization(options =>
     {
+        // An action that forgets [Authorize] must not be reachable anonymously; public endpoints opt out with [AllowAnonymous].
+        options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+
         // One policy per Phase-1 permission (docs/PHASE-1-SPEC.md §2) — ScopeResolutionMiddleware
         // attaches a "permission" claim per permission the caller's resolved role grants.
         foreach (var permission in Permissions.All)
@@ -564,7 +567,7 @@ try
                 checks = report.Entries.Select(e => new { name = e.Key, status = e.Value.Status.ToString() }),
             });
         },
-    });
+    }).AllowAnonymous();
 
     // An unknown /api path must be a real 404, never the SPA shell. MapFallbackToFile below matches
     // every non-file GET, so without this a removed/renamed endpoint (or a client on an older
@@ -574,12 +577,12 @@ try
     // first) is more specific than this one — so controller routes still win.
     string[] apiVerbs = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
     app.MapMethods("/api/{**rest}", apiVerbs, () =>
-        Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "این آدرس در سامانه وجود ندارد."));
+        Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "این آدرس در سامانه وجود ندارد.")).AllowAnonymous();
 
     // Serves the SPA's entry point for any non-API GET — a plain static-file server would 404 a
     // hard refresh once Vite's build hashes the asset filenames. No-op if wwwroot is empty (dev,
     // where Vite's own dev server on :5173 handles this instead).
-    app.MapFallbackToFile("index.html");
+    app.MapFallbackToFile("index.html").AllowAnonymous();
 
     app.Run();
 }

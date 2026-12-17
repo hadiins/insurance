@@ -33,7 +33,7 @@ export function OnboardingChecklist() {
       try {
       const [settings, marketers, policies] = await Promise.all([
         api.get<{ agencyCode: string | null; dangerZoneManagerMobile: string | null }>("/settings/agency").catch(nullIfForbidden),
-        api.get<unknown[]>("/marketers").catch(nullIfForbidden),
+        api.get<unknown[]>("/marketers/lookup").catch(nullIfForbidden),
         api.get<unknown[]>("/policies").catch(nullIfForbidden),
       ]);
       if (cancelled) return;

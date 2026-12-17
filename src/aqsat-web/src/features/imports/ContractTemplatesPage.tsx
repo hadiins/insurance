@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
-import { fa } from "../../lib/persian";
+import { fa, toLatinDigits } from "../../lib/persian";
 import { ErrorBanner } from "../../components/ErrorState";
 
 interface ContractTemplateDto {
@@ -11,7 +11,7 @@ interface ContractTemplateDto {
   suggestedDownPaymentPercent: number | null;
 }
 
-const EMPTY_TEMPLATE = { contractNamePattern: "", isInstallment: true, defaultInstallmentCount: 9, suggestedDownPaymentPercent: "" };
+const EMPTY_TEMPLATE = { contractNamePattern: "", isInstallment: true, defaultInstallmentCount: "9", suggestedDownPaymentPercent: "" };
 
 export function ContractTemplatesPage() {
   const [templates, setTemplates] = useState<ContractTemplateDto[] | null>(null);
@@ -96,14 +96,16 @@ export function ContractTemplatesPage() {
             value={newTemplate.contractNamePattern}
             onChange={(e) => setNewTemplate((t) => ({ ...t, contractNamePattern: e.target.value }))}
             placeholder="مثلاً تجارت آفرینان تسنیم"
-            className="col-span-2 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
+            className="col-span-2 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
           />
           <input
             value={newTemplate.defaultInstallmentCount}
-            onChange={(e) => setNewTemplate((t) => ({ ...t, defaultInstallmentCount: Number(e.target.value) }))}
-            type="number"
+            onChange={(e) => setNewTemplate((t) => ({ ...t, defaultInstallmentCount: toLatinDigits(e.target.value).replace(/\D/g, "") }))}
+            type="text"
+            inputMode="numeric"
+            aria-label="تعداد اقساط"
             placeholder="تعداد اقساط"
-            className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
+            className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
           />
           <button
             type="button"

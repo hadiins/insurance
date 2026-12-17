@@ -20,7 +20,7 @@ const ENDPOINTS: Array<{ name: string; cost: string; note: string; active?: bool
   { name: "ChequeColor", cost: "۱٬۱۰۰", note: "وضعیت چک صیادی" },
   { name: "UnpaidCheque", cost: "۵٬۷۰۰", note: "استعلام تعداد چک برگشتی (پرو)" },
   { name: "ActiveLoans", cost: "۶٬۱۰۰", note: "استعلام تسهیلات فعال بانکی" },
-  { name: "IsHoliday", cost: "۱۵۰", note: "تشخیص تعطیلی رسمی — در این نسخه فراخوانی نمیشود", active: false },
+  { name: "IsHoliday", cost: "۱۵۰", note: "تشخیص تعطیلی رسمی — در این نسخه فراخوانی نمی‌شود", active: false },
 ];
 
 export function ApiIrSettingsPage() {
@@ -56,8 +56,8 @@ export function ApiIrSettingsPage() {
       setApiKey("");
       setMessage(
         updated.allowPaidEndpoints
-          ? "سرویسهای پرداختی فعال شد — تماسها به endpointهای واقعی api.ir ارسال و طبق تعرفه حساب میشود."
-          : "حالت آزمایشی (Sandbox) فعال است — تماسهای پرداختی به api.ir ارسال نمیشود.",
+          ? "سرویسهای پرداختی فعال شد — تماسها به endpointهای واقعی api.ir ارسال و طبق تعرفه حساب می‌شود."
+          : "حالت آزمایشی (Sandbox) فعال است — تماسهای پرداختی به api.ir ارسال نمی‌شود.",
       );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "خطای غیرمنتظره");
@@ -87,7 +87,7 @@ export function ApiIrSettingsPage() {
               {settings.allowPaidEndpoints ? "سرویسهای پرداختی فعال" : "حالت آزمایشی (Sandbox)"}
             </div>
             <div className="mt-1 text-[12.5px] text-(--ice-3)">
-              کلید api.ir: {settings.hasApiKey ? settings.apiKeyMasked : "تنظیم نشده — از پیکربندی سرور استفاده میشود"}
+              کلید api.ir: {settings.hasApiKey ? settings.apiKeyMasked : "تنظیم نشده — از پیکربندی سرور استفاده می‌شود"}
             </div>
             {settings.updatedAt && (
               <div className="mt-0.5 text-[11.5px] text-(--ice-3)">
@@ -112,18 +112,18 @@ export function ApiIrSettingsPage() {
         </label>
         <div className="mb-4 rounded-(--r) border border-(--amber)/30 bg-(--amber)/8 px-3 py-2 text-[11.5px] leading-relaxed text-(--amber)">
           تا زمانی که این گزینه خاموش است، هر تماس پرداختی به endpoint آزمایشی (Sandbox/Echo) هدایت
-          میشود و هیچ هزینهای ثبت نمیشود — اما هیچ نتیجهٔ واقعی هم دریافت نمیکند.
+          می‌شود و هیچ هزینهای ثبت نمی‌شود — اما هیچ نتیجهٔ واقعی هم دریافت نمی‌کند.
         </div>
 
         <div className="mb-1 text-[12.5px] font-semibold text-(--ice-2)">کلید api.ir</div>
         <div className="mb-2 text-[11.5px] text-(--ice-3)">
-          برای حفظ کلید فعلی خالی بگذارید. مقدار جدید جایگزین کلید ذخیرهشده میشود.
+          برای حفظ کلید فعلی خالی بگذارید. مقدار جدید جایگزین کلید ذخیره‌شده می‌شود.
         </div>
         <input
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
           placeholder={settings?.hasApiKey ? settings.apiKeyMasked ?? "" : "کلید api.ir"}
-          className="mb-4 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)"
+          className="mb-4 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
           autoComplete="off"
         />
 
@@ -135,7 +135,7 @@ export function ApiIrSettingsPage() {
         >
           {busy ? "در حال ذخیره..." : "ذخیره"}
         </button>
-        <div className="mt-2 text-[11.5px] text-(--ice-3)">تغییرات چند ثانیه پس از ذخیره روی همهٔ تماسهای api.ir اعمال میشود.</div>
+        <div className="mt-2 text-[11.5px] text-(--ice-3)">تغییرات چند ثانیه پس از ذخیره روی همهٔ تماسهای api.ir اعمال می‌شود.</div>
       </div>
 
       <div className="rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
@@ -164,7 +164,7 @@ export function ApiIrSettingsPage() {
             </div>
           ))}
         </div>
-        <div className="mt-3 text-[11.5px] text-(--ice-3)">هر تماس (واقعی یا آزمایشی) در لاگ هزینه ثبت میشود.</div>
+        <div className="mt-3 text-[11.5px] text-(--ice-3)">هر تماس (واقعی یا آزمایشی) در لاگ هزینه ثبت می‌شود.</div>
       </div>
     </div>
   );

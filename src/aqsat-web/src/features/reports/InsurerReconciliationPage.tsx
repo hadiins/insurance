@@ -341,7 +341,7 @@ export function InsurerReconciliationPage() {
               <select
                 value={statementUnit}
                 onChange={(e) => setStatementUnit(e.target.value as "Rial" | "Toman")}
-                className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
               >
                 <option value="Rial">ریال</option>
                 <option value="Toman">تومان</option>

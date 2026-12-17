@@ -905,7 +905,7 @@ export function NewPolicyPage() {
         // failure here must not block the wizard — the watch can still be closed by hand.
         api
           .post(`/renewal-watches/${renewal.renewalWatchId}/convert`, { policyId: createdResult.policyId })
-          .catch(() => setError("بیمهنامه ثبت شد، ولی پیگیری تمدید بسته نشد. آن را از صفحهی تمدیدها ببندید."));
+          .catch(() => setError("بیمه‌نامه ثبت شد، ولی پیگیری تمدید بسته نشد. آن را از صفحهی تمدیدها ببندید."));
       }
       if (schedule) {
         setScheduleResult(
@@ -990,7 +990,7 @@ export function NewPolicyPage() {
       return;
     }
     if (receiveMethodType === "Cheque" && (!chequeNumber.trim() || !chequeBankName.trim() || !chequePresenterName.trim())) {
-      setError("شمارهٔ چک، بانک عامل و نام تحویلدهنده الزامی است.");
+      setError("شمارهٔ چک، بانک عامل و نام تحویل‌دهنده الزامی است.");
       return;
     }
 
@@ -1040,7 +1040,7 @@ export function NewPolicyPage() {
       return;
     }
     if (receiveMethodType === "Cheque" && (!chequeNumber.trim() || !chequeBankName.trim() || !chequePresenterName.trim())) {
-      setError("شمارهٔ چک، بانک عامل و نام تحویلدهنده الزامی است.");
+      setError("شمارهٔ چک، بانک عامل و نام تحویل‌دهنده الزامی است.");
       return;
     }
 
@@ -1206,7 +1206,7 @@ export function NewPolicyPage() {
         <div className="rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5">
           <div className="mb-3 text-[13.5px] font-bold text-(--ice)">مشتری را با کد ملی یا پاسپورت پیدا کنید</div>
           <div className="mb-3 text-[11.5px] leading-relaxed text-(--ice-3)">
-            کد ملی ایرانی/اتباع (سری ۹۹۶) یا شمارهٔ پاسپورت اتباع بدون کد ملی — سیستم نوع سند را خودش تشخیص میدهد.
+            کد ملی ایرانی/اتباع (سری ۹۹۶) یا شمارهٔ پاسپورت اتباع بدون کد ملی — سیستم نوع سند را خودش تشخیص می‌دهد.
           </div>
           <div className="grid grid-cols-[1fr_auto] items-end gap-2">
             <div>
@@ -1292,8 +1292,8 @@ export function NewPolicyPage() {
                 {lookupCustomer.kind !== "Iranian" && (
                   <div className="col-span-2 text-[11.5px] text-(--amber)">
                     {lookupCustomer.kind === "ForeignPassportOnly"
-                      ? "اتباع بدون کد ملی — استعلام اعتباری خارجی برای او اعمال نمیشود؛ ارزیابی بر اساس سوابق داخلی انجام میشود."
-                      : "اتباع دارای کد ملی (سری ۹۹۶) — استعلام اعتباری با همین کد انجام میشود."}
+                      ? "اتباع بدون کد ملی — استعلام اعتباری خارجی برای او اعمال نمی‌شود؛ ارزیابی بر اساس سوابق داخلی انجام می‌شود."
+                      : "اتباع دارای کد ملی (سری ۹۹۶) — استعلام اعتباری با همین کد انجام می‌شود."}
                   </div>
                 )}
                 <div className="col-span-2">آدرس: {lookupCustomer.address ?? "—"}</div>
@@ -1305,18 +1305,18 @@ export function NewPolicyPage() {
               {creditStatus?.report && creditStatus.isReusableForIssuance ? (
                 <div className="mt-2 rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-2.5 py-1.5 text-[11.5px] leading-relaxed text-(--mint)">
                   گزارش اعتباری معتبر تا {toJalaliDateTimeDisplay(creditStatus.validUntilUtc!)} موجود است — در مرحلهٔ
-                  اعتبارسنجی بدون کارمزد و استعلام مجدد بازیافت میشود.
+                  اعتبارسنجی بدون کارمزد و استعلام مجدد بازیافت می‌شود.
                 </div>
               ) : creditStatus ? (
                 <div className="mt-2 rounded-(--r) border border-(--edge-2) bg-(--fld) px-2.5 py-1.5 text-[11.5px] leading-relaxed text-(--ice-3)">
                   گزارش اعتباری تازه‌ای (۳۰ روز) برای این مشتری نیست — در صدور اقساطی، پرداخت کارمزد و استعلام لازم
-                  میشود. برای اعتبارسنجی قبل از صدور، از پروندهٔ مشتری لینک پورتال بفرستید.
+                  می‌شود. برای اعتبارسنجی قبل از صدور، از پروندهٔ مشتری لینک پورتال بفرستید.
                 </div>
               ) : null}
               {linkSentMobile && (
                 <div className="mt-2 rounded-(--r) border border-(--mint)/30 bg-(--mint)/10 px-2.5 py-1.5 text-[11.5px] leading-relaxed text-(--mint)">
                   لینک اعتبارسنجی برای <b className="tabular-nums">{fa(linkSentMobile)}</b> پیامک شد — پس از پرداخت
-                  کارمزد توسط مشتری و اجرای استعلام، گزارش در مرحلهٔ اعتبارسنجی بدون کارمزد مجدد بازیافت میشود.
+                  کارمزد توسط مشتری و اجرای استعلام، گزارش در مرحلهٔ اعتبارسنجی بدون کارمزد مجدد بازیافت می‌شود.
                 </div>
               )}
               <div className="mt-3 flex gap-2">
@@ -1337,7 +1337,7 @@ export function NewPolicyPage() {
               </div>
               <div className="mb-3 text-[11.5px] leading-relaxed text-(--ice-3)">
                 برای اعتبارسنجی قبل از صدور، «ثبت مشتری و ارسال لینک اعتبارسنجی» را بزنید (مشتری همان‌جا ثبت و لینک
-                پیامک میشود)؛ در غیر این صورت مشتری هنگام ثبت بیمه‌نامه ساخته میشود.
+                پیامک می‌شود)؛ در غیر این صورت مشتری هنگام ثبت بیمه‌نامه ساخته می‌شود.
               </div>
               {/* Foreign nationals (owner decision 2026-09-21): the selector presets itself from
                   the lookup classification, but stays switchable — e.g. a 996-typed input can be
@@ -1546,7 +1546,7 @@ export function NewPolicyPage() {
               <div className="mt-1.5 text-[11.5px] leading-relaxed text-(--ice-3)">
                 {paymentType === "cash"
                   ? "پرداخت کامل مبلغ در یک مرحله — بدون اقساط و بدون اعتبارسنجی."
-                  : "پیشپرداخت و اقساط — مشتری از طریق لینک پورتال کارمزد استعلام را پرداخت میکند، استعلام اعتباری انجام میشود و پس از تأیید شما و تأیید قرارداد توسط مشتری، پیشپرداخت قابل دریافت است."}
+                  : "پیشپرداخت و اقساط — مشتری از طریق لینک پورتال کارمزد استعلام را پرداخت می‌کند، استعلام اعتباری انجام می‌شود و پس از تأیید شما و تأیید قرارداد توسط مشتری، پیشپرداخت قابل دریافت است."}
               </div>
             </div>
 
@@ -1804,7 +1804,7 @@ export function NewPolicyPage() {
           </div>
           <div className="mb-4 text-[12.5px] leading-relaxed text-(--ice-3)">
             زنجیرهٔ اعتبارسنجی: پرداخت کارمزد ← استعلام اعتباری ← تأیید شما ← تأیید قرارداد توسط مشتری ← پیشپرداخت.
-            سرور هم بدون تکمیل این زنجیره، دریافت پیشپرداخت را نمیپذیرد.
+            سرور هم بدون تکمیل این زنجیره، دریافت پیشپرداخت را نمی‌پذیرد.
           </div>
           <PolicyVerificationStep
             policyId={created.policyId}
@@ -1955,7 +1955,7 @@ export function NewPolicyPage() {
                     <div className="mb-2 grid grid-cols-4 gap-2">
                       <Field label="شماره چک" required value={chequeNumber} onChange={setChequeNumber} />
                       <Field label="بانک عامل" required value={chequeBankName} onChange={setChequeBankName} />
-                      <Field label="نام تحویلدهنده" value={chequePresenterName} onChange={setChequePresenterName} />
+                      <Field label="نام تحویل‌دهنده" value={chequePresenterName} onChange={setChequePresenterName} />
                       <div>
                         <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">سرسید چک</label>
                         <JalaliDateField value={chequeDueDate} onChange={setChequeDueDate} />
@@ -1976,7 +1976,7 @@ export function NewPolicyPage() {
           )}
           {paymentType === "installment" && scheduledDownPayment <= 0 && (
             <div className="mb-4 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] leading-relaxed text-(--ice-3)">
-              برای این بیمه‌نامه پیشپرداخت تعریف نشده — پس از مرور پرونده در بالا میتوانید ثبت نهایی کنید.
+              برای این بیمه‌نامه پیشپرداخت تعریف نشده — پس از مرور پرونده در بالا می‌توانید ثبت نهایی کنید.
             </div>
           )}
 
@@ -2002,7 +2002,7 @@ export function NewPolicyPage() {
           {((paymentType === "cash" && !received) ||
             (paymentType === "installment" && scheduledDownPayment > 0 && !received && !scheduledDeferred)) && (
             <div className="mt-2 text-[11.5px] text-(--ice-3)">
-              «ثبت نهایی» پس از ثبت {paymentType === "cash" ? "پرداخت کامل" : "دریافت پیشپرداخت"} فعال میشود.
+              «ثبت نهایی» پس از ثبت {paymentType === "cash" ? "پرداخت کامل" : "دریافت پیشپرداخت"} فعال می‌شود.
             </div>
           )}
         </div>

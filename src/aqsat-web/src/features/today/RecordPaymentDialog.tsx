@@ -1,5 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError, createRequestId, errorMessage } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
 import { todayIsoLocal } from "../../lib/jalali";
@@ -141,6 +141,7 @@ function PaymentForm({
   onRecorded: () => void;
 }) {
   const lockedAllocations = allocations && allocations.length > 0 ? allocations : null;
+  const uid = useId();
   const [amount, setAmount] = useState(String(Math.round(suggestedAmount)));
   const [paidOn, setPaidOn] = useState(todayIsoLocal());
   const [methodType, setMethodType] = useState<MethodType>("Cash");
@@ -308,9 +309,9 @@ function PaymentForm({
         <JalaliDateField value={paidOn} onChange={setPaidOn} className={`${INPUT_CLASS} tabular-nums`} />
       </div>
 
-      <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">روش پرداخت</label>
+      <label htmlFor={`${uid}-method`} className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">روش پرداخت</label>
       <select
-        value={methodType}
+        id={`${uid}-method`} value={methodType}
         onChange={(e) => setMethodType(e.target.value as MethodType)}
         className={`mb-3.5 ${INPUT_CLASS}`}
       >
@@ -322,9 +323,9 @@ function PaymentForm({
 
       {methodType === "BankTransfer" && (
         <>
-          <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">حساب بانکی<RequiredMark /></label>
+          <label htmlFor={`${uid}-bank-account`} className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">حساب بانکی<RequiredMark /></label>
           <select
-            value={bankAccountId}
+            id={`${uid}-bank-account`} value={bankAccountId}
             onChange={(e) => setBankAccountId(e.target.value)}
             className={`mb-4.5 ${INPUT_CLASS}`}
           >
@@ -340,12 +341,12 @@ function PaymentForm({
 
       {(methodType === "Cash" || methodType === "Cheque") && (
         <>
-          <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">
+          <label htmlFor={`${uid}-cash-box`} className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">
             صندوق {methodType === "Cheque" && "(محل نگهداری چک)"}
             <RequiredMark />
           </label>
           <select
-            value={cashBoxId}
+            id={`${uid}-cash-box`} value={cashBoxId}
             onChange={(e) => setCashBoxId(e.target.value)}
             className={`mb-4.5 ${INPUT_CLASS}`}
           >
@@ -364,9 +365,9 @@ function PaymentForm({
           <div className="mb-3 rounded-(--r) border border-(--edge-2) bg-(--fld)/50 px-3 py-2 text-[12.5px] text-(--ice-3)">
             مبلغ مستقیماً به حساب بیمه‌گر واریز می‌شود — نیازی به انتخاب صندوق یا حساب بانکی نیست.
           </div>
-          <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">شمارهٔ مرجع/ترمینال (اختیاری)</label>
+          <label htmlFor={`${uid}-reference`} className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">شمارهٔ مرجع/ترمینال (اختیاری)</label>
           <input
-            value={referenceNo}
+            id={`${uid}-reference`} value={referenceNo}
             onChange={(e) => setReferenceNo(e.target.value)}
             dir="ltr"
             className={`mb-4.5 ${INPUT_CLASS}`}
@@ -377,12 +378,12 @@ function PaymentForm({
       {methodType === "Cheque" && (
         <div className="mb-4.5 grid grid-cols-2 gap-2 rounded-(--r) border border-(--edge-2) bg-(--fld)/50 p-2.5">
           <div>
-            <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">شمارهٔ چک<RequiredMark /></label>
-            <input value={chequeNumber} onChange={(e) => setChequeNumber(e.target.value)} dir="ltr" className={INPUT_CLASS} />
+            <label htmlFor={`${uid}-cheque-number`} className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">شمارهٔ چک<RequiredMark /></label>
+            <input id={`${uid}-cheque-number`} value={chequeNumber} onChange={(e) => setChequeNumber(e.target.value)} dir="ltr" className={INPUT_CLASS} />
           </div>
           <div>
-            <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">بانک عامل<RequiredMark /></label>
-            <select value={chequeBankName} onChange={(e) => setChequeBankName(e.target.value)} className={INPUT_CLASS}>
+            <label htmlFor={`${uid}-cheque-bank`} className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">بانک عامل<RequiredMark /></label>
+            <select id={`${uid}-cheque-bank`} value={chequeBankName} onChange={(e) => setChequeBankName(e.target.value)} className={INPUT_CLASS}>
               <option value="">انتخاب کنید…</option>
               {banks.filter((b) => b.isActive).map((b) => (
                 <option key={b.id} value={b.name}>
@@ -396,8 +397,8 @@ function PaymentForm({
             <JalaliDateField value={chequeDueDate} onChange={setChequeDueDate} />
           </div>
           <div>
-            <label className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">تحویل‌دهنده<RequiredMark /></label>
-            <input value={chequePresenterName} onChange={(e) => setChequePresenterName(e.target.value)} className={INPUT_CLASS} />
+            <label htmlFor={`${uid}-cheque-presenter`} className="mb-1 block text-[11.5px] tracking-wider text-(--ice-3)">تحویل‌دهنده<RequiredMark /></label>
+            <input id={`${uid}-cheque-presenter`} value={chequePresenterName} onChange={(e) => setChequePresenterName(e.target.value)} className={INPUT_CLASS} />
           </div>
         </div>
       )}
@@ -405,11 +406,11 @@ function PaymentForm({
       {/* Free text about the payment, not about the payer — CLAUDE.md rule 8 is why the label says
           which one this is. Number stays free-form: the mockup's 12-digit rule is deliberately not
           enforced (owner decision), and ReferenceNo is a receipt reference an agent may not have. */}
-      <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">
+      <label htmlFor={`${uid}-note`} className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">
         یادداشت پرداخت (اختیاری)
       </label>
       <input
-        value={note}
+        id={`${uid}-note`} value={note}
         onChange={(e) => setNote(e.target.value)}
         maxLength={300}
         placeholder="مثلاً: چک پست‌دیت برای تحویل در شعبه"

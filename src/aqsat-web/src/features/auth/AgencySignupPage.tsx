@@ -30,7 +30,7 @@ const PROVINCES = [
 ];
 
 const inputClass =
-  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)";
+  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30";
 
 /// Standalone public page (feature 5 — self-serve agency signup), outside the MDI shell and
 /// reached only by direct URL (/signup). The agency is created PENDING: the manager logs in only

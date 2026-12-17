@@ -115,6 +115,7 @@ export function NetworkRiskWizardSummary({ results }: { results: NetworkRiskResu
               <Dialog.Title className="mb-3 text-[14.5px] font-bold text-(--ice)">
                 سابقهٔ شبکه‌ای این مشتری
               </Dialog.Title>
+              <Dialog.Description className="sr-only">سابقهٔ این مشتری در نمایندگی‌های دیگر، بدون مبلغ یا اطلاعات هویتی.</Dialog.Description>
               <div className="flex-1 space-y-2.5 overflow-y-auto pe-1">
                 {results.map((r) => (
                   <NetworkRiskResultCard key={`${r.agencyName}-${r.calculatedAtUtc}`} result={r} />

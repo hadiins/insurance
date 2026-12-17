@@ -23,13 +23,13 @@ const KIND_META: {
   {
     key: "ForeignResident",
     title: "اتباع دارای کد ملی",
-    sub: "سری ۹۹۶ — استعلام با همین کد انجام میشود",
+    sub: "سری ۹۹۶ — استعلام با همین کد انجام می‌شود",
     Icon: SealCheckIcon,
   },
   {
     key: "ForeignPassportOnly",
     title: "اتباع بدون کد ملی",
-    sub: "پاسپورت — استعلام خارجی اعمال نمیشود",
+    sub: "پاسپورت — استعلام خارجی اعمال نمی‌شود",
     Icon: GlobeHemisphereEastIcon,
   },
 ];
@@ -55,7 +55,7 @@ export function IdentityKindPicker({
             role="radio"
             aria-checked={selected}
             onClick={() => onChange(key)}
-            className={`aqsat-rise group relative flex items-start gap-2.5 rounded-(--r) border px-3 py-2.5 text-right transition-all ${
+            className={`aqsat-rise group relative flex items-start gap-2.5 rounded-(--r) border px-3 py-2.5 text-start transition-[border-color,background-color,box-shadow] ${
               selected
                 ? "border-(--mint) bg-(--mint)/8 shadow-[var(--ring)]"
                 : "border-(--edge-2) bg-(--btn-bg) hover:border-(--mint)/45 hover:bg-(--hov)"

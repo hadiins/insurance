@@ -248,7 +248,7 @@ export function LoginPage() {
                 <div className="relative">
                   <PhoneIcon
                     aria-hidden
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[15px] text-(--ice-3)"
+                    className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[15px] text-(--ice-3)"
                   />
                   <input
                     id="login-mobile"
@@ -260,7 +260,7 @@ export function LoginPage() {
                     inputMode="numeric"
                     autoComplete="username"
                     readOnly={otpStep}
-                    className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) py-2.5 pl-3 pr-9 text-[13.5px] text-(--ice) outline-none transition-[border-color] placeholder:text-(--ice-3)/60 focus:border-(--mint)"
+                    className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) py-2.5 pe-3 ps-9 text-[13.5px] text-(--ice) outline-none transition-[border-color] placeholder:text-(--ice-3)/60 focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                   />
                 </div>
               </div>
@@ -272,7 +272,7 @@ export function LoginPage() {
                 <div className="relative">
                   <LockIcon
                     aria-hidden
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[15px] text-(--ice-3)"
+                    className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[15px] text-(--ice-3)"
                   />
                   <input
                     id="login-password"
@@ -283,13 +283,13 @@ export function LoginPage() {
                     dir="ltr"
                     autoComplete="current-password"
                     readOnly={otpStep}
-                    className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) py-2.5 pl-10 pr-9 text-[13.5px] text-(--ice) outline-none transition-[border-color] focus:border-(--mint)"
+                    className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) py-2.5 pe-10 ps-9 text-[13.5px] text-(--ice) outline-none transition-[border-color] focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"}
-                    className="absolute left-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-(--r-sharp) text-(--ice-3) transition-colors hover:bg-(--hov) hover:text-(--ice-2)"
+                    className="absolute end-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-(--r-sharp) text-(--ice-3) transition-colors hover:bg-(--hov) hover:text-(--ice-2)"
                   >
                     {showPassword ? <EyeSlashIcon size={15} /> : <EyeIcon size={15} />}
                   </button>
@@ -312,7 +312,7 @@ export function LoginPage() {
                     autoComplete="one-time-code"
                     autoFocus
                     maxLength={6}
-                    className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2.5 text-center text-[16px] tracking-[0.4em] text-(--ice) outline-none transition-[border-color] focus:border-(--mint)"
+                    className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2.5 text-center text-[16px] tracking-[0.4em] text-(--ice) outline-none transition-[border-color] focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                   />
                   <p className="mt-1.5 text-[11.5px] leading-5 text-(--ice-3)">
                     کد ۶ رقمی به شمارهٔ همراه شما پیامک شد و ۵ دقیقه اعتبار دارد. اگر نرسید، پس از یک دقیقه دوباره درخواست کنید.

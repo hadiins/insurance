@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, ApiError, getActiveOrgId, getToken } from "../../lib/api";
-import { fa, money } from "../../lib/persian";
+import { fa, money, toLatinDigits } from "../../lib/persian";
 import { toJalaliDisplay, utcTimestampToJalaliDisplay, todayIsoLocal, isoLocalDaysAgo } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { EmptyState } from "../../components/EmptyState";
@@ -148,11 +148,10 @@ export function SmsEffectivenessReportPage() {
           <div>
             <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">روزهای انتساب</label>
             <input
-              type="number"
-              min={1}
-              max={30}
+              type="text"
+              inputMode="numeric"
               value={attributionDays}
-              onChange={(e) => setAttributionDays(e.target.value)}
+              onChange={(e) => setAttributionDays(toLatinDigits(e.target.value).replace(/\D/g, ""))}
               className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice)"
             />
           </div>

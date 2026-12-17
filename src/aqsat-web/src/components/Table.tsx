@@ -25,7 +25,7 @@ export function Table({
 
 export function Th({ children, className = "" }: { children?: React.ReactNode; className?: string }) {
   return (
-    <th className={`border-b border-(--edge) px-3 py-2.5 text-right text-[10.5px] font-medium tracking-wider text-(--ice-3) ${className}`}>
+    <th className={`border-b border-(--edge) px-3 py-2.5 text-start text-[10.5px] font-medium tracking-wider text-(--ice-3) ${className}`}>
       {children}
     </th>
   );

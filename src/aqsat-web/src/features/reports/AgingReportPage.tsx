@@ -10,6 +10,22 @@ import { Breadcrumb } from "../../components/Breadcrumb";
 import { useUrlParam } from "../../lib/useUrlParam";
 import { AlarmIcon, BriefcaseIcon, CheckCircleIcon, ClockIcon, ShieldIcon, SirenIcon } from "@phosphor-icons/react";
 import { ErrorBanner } from "../../components/ErrorState";
+
+/** Keyboard-reachable clickable card: Enter/Space activate it like a click. */
+function press(onActivate: () => void, pressed?: boolean) {
+  return {
+    role: "button",
+    tabIndex: 0,
+    "aria-pressed": pressed,
+    onClick: onActivate,
+    onKeyDown: (e: { key: string; preventDefault(): void }) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onActivate();
+      }
+    },
+  };
+}
 interface AgingReportRow {
   customerId: string;
   customerFullName: string;
@@ -119,12 +135,12 @@ export function AgingReportPage() {
 
       {report && (
         <div className="mb-4.5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <div className={ring("current")} onClick={() => toggle("current")}><MetricCard icon={CheckCircleIcon} label="جاری" value={report.totalCurrentAmount} /></div>
-          <div className={ring("1-30")} onClick={() => toggle("1-30")}><MetricCard icon={ClockIcon} label="۱ تا ۳۰ روز" value={report.totalOverdue1To30} tone="amber" /></div>
-          <div className={ring("31-60")} onClick={() => toggle("31-60")}><MetricCard icon={AlarmIcon} label="۳۱ تا ۶۰ روز" value={report.totalOverdue31To60} tone="ember" /></div>
-          <div className={ring("60+")} onClick={() => toggle("60+")}><MetricCard icon={SirenIcon} label="بیش از ۶۰ روز" value={report.totalOverdue60Plus} tone="ember" /></div>
-          <div className="cursor-pointer" onClick={() => setBucket(null)}><MetricCard icon={BriefcaseIcon} label="جمع بدهی باز" value={report.totalOpen} tone="mint" /></div>
-          <div className="cursor-pointer" onClick={() => setBucket(null)}><MetricCard icon={ShieldIcon} label="ذخیره‌شده" value={report.totalProvisioned} tone="amber" /></div>
+          <div className={ring("current")} {...press(() => toggle("current"), bucket === "current")}><MetricCard icon={CheckCircleIcon} label="جاری" value={report.totalCurrentAmount} /></div>
+          <div className={ring("1-30")} {...press(() => toggle("1-30"), bucket === "1-30")}><MetricCard icon={ClockIcon} label="۱ تا ۳۰ روز" value={report.totalOverdue1To30} tone="amber" /></div>
+          <div className={ring("31-60")} {...press(() => toggle("31-60"), bucket === "31-60")}><MetricCard icon={AlarmIcon} label="۳۱ تا ۶۰ روز" value={report.totalOverdue31To60} tone="ember" /></div>
+          <div className={ring("60+")} {...press(() => toggle("60+"), bucket === "60+")}><MetricCard icon={SirenIcon} label="بیش از ۶۰ روز" value={report.totalOverdue60Plus} tone="ember" /></div>
+          <div className="cursor-pointer" {...press(() => setBucket(null))}><MetricCard icon={BriefcaseIcon} label="جمع بدهی باز" value={report.totalOpen} tone="mint" /></div>
+          <div className="cursor-pointer" {...press(() => setBucket(null))}><MetricCard icon={ShieldIcon} label="ذخیره‌شده" value={report.totalProvisioned} tone="amber" /></div>
         </div>
       )}
 

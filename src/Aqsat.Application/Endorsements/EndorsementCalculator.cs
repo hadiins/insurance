@@ -164,8 +164,7 @@ public static class CancellationRefundCalculator
         // یک روز قبل از سالگرد باشد (سیاست «یک سال از شروع»). نسبت ماه‌ها باید همان مدت
         // اسمی سیاست باشد، وگرنه شش ماه از یازده ماه، نزدیک نصفِ اشتباه می‌شود.
         if (totalMonths <= 0) totalMonths = 12;
-        else if (coverageEnd < DueDateCalculator.AddPersianMonths(coverageStart, totalMonths + 1)
-            && coverageEnd >= DueDateCalculator.AddPersianMonths(coverageStart, totalMonths))
+        else if (coverageEnd == DueDateCalculator.AddPersianMonths(coverageStart, totalMonths + 1).AddDays(-1))
         {
             // پوشش تا یک روز مانده به سالگرد بعدی یعنی ماه کاملِ در جریان هم پوشش بوده است.
             totalMonths++;

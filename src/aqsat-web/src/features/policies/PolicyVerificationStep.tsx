@@ -137,8 +137,8 @@ export function PolicyVerificationStep({
         <div>
           <div className="mb-3 text-[12.5px] leading-relaxed text-(--ice-2)">
             برای صدور اقساطی، استعلام چک برگشتی و تسهیلات بانکی بلافاصله و با اعتبار نمایندگی به‌صورت خودکار
-            اجرا میشود؛ سپس پس از بررسی شما و تأیید قرارداد توسط مشتری، پیشپرداخت قابل دریافت خواهد بود.
-            مشتری هیچ کارمزدی از طریق پلتفرم پرداخت نمیکند.
+            اجرا می‌شود؛ سپس پس از بررسی شما و تأیید قرارداد توسط مشتری، پیشپرداخت قابل دریافت خواهد بود.
+            مشتری هیچ کارمزدی از طریق پلتفرم پرداخت نمی‌کند.
           </div>
           <button type="button" onClick={start} disabled={busy} className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">
             {busy ? "در حال ارسال…" : "شروع اعتبارسنجی و ارسال لینک به مشتری"}
@@ -194,23 +194,23 @@ export function PolicyVerificationStep({
                 )}
                 {dto.inquiryFeeToman === 0 && (
                   <span className="text-[11.5px] text-(--ice-3)">
-                    لینک قرارداد پس از تأیید شما برای مشتری پیامک میشود.
+                    لینک قرارداد پس از تأیید شما برای مشتری پیامک می‌شود.
                   </span>
                 )}
               </div>
 
               {dto.stage === "FeePending" && (
                 <div className="text-[12.5px] leading-relaxed text-(--ice-3)">
-                  منتظر پرداخت کارمزد توسط مشتری… پس از پرداخت، استعلام‌های اعتباری به‌صورت خودکار اجرا میشوند و
-                  گزارش همین‌جا نمایش داده میشود.
+                  منتظر پرداخت کارمزد توسط مشتری… پس از پرداخت، استعلام‌های اعتباری به‌صورت خودکار اجرا می‌شوند و
+                  گزارش همین‌جا نمایش داده می‌شود.
                 </div>
               )}
 
               {dto.stage === "FeePaid" && (
                 <div>
                   <div className="mb-2.5 text-[12.5px] leading-relaxed text-(--ember)">
-                    استعلام اعتباری از سرویس استعلام پاسخ نداد. با «تلاش مجدد» استعلام دوباره اجرا میشود —
-                    بدون هیچ پرداختی؛ فقط اعتبار نمایندگی مصرف میشود.
+                    استعلام اعتباری از سرویس استعلام پاسخ نداد. با «تلاش مجدد» استعلام دوباره اجرا می‌شود —
+                    بدون هیچ پرداختی؛ فقط اعتبار نمایندگی مصرف می‌شود.
                   </div>
                   <button
                     type="button"
@@ -236,7 +236,7 @@ export function PolicyVerificationStep({
               {dto.externalInquiryNotApplicable && !dto.creditReport && (
                 <WaiverNotice className="mb-3.5" title="استعلام اعتباری خارجی: اعمال نشد.">
                   {dto.externalInquiryNotApplicableReason ??
-                    "این مشتری فاقد کد ملی است و استعلام خارجی برای او اجرا نمیشود — تصمیم اعتباری بر اساس سوابق داخلی گرفته میشود."}
+                    "این مشتری فاقد کد ملی است و استعلام خارجی برای او اجرا نمی‌شود — تصمیم اعتباری بر اساس سوابق داخلی گرفته می‌شود."}
                 </WaiverNotice>
               )}
 
@@ -301,8 +301,8 @@ export function PolicyVerificationStep({
                     <span className="text-[11.5px] leading-relaxed text-(--ice-3)">
                       پیشپرداخت با تعهد به تاریخ{" "}
                       <b className="tabular-nums">{deferredDueDate ? toJalaliDisplay(deferredDueDate) : "—"}</b>{" "}
-                      بعداً جمع‌آوری میشود؛ ثبت نهایی بدون دریافت انجام میشود و تاریخ تعهد در «امروز»
-                      برای پیگیری میماند. اگر زودتر دریافت کردید، در گام بعد ثبتش کنید.
+                      بعداً جمع‌آوری می‌شود؛ ثبت نهایی بدون دریافت انجام می‌شود و تاریخ تعهد در «امروز»
+                      برای پیگیری می‌ماند. اگر زودتر دریافت کردید، در گام بعد ثبتش کنید.
                     </span>
                   ) : (
                     <span className="text-[11.5px] leading-relaxed text-(--ice-3)">

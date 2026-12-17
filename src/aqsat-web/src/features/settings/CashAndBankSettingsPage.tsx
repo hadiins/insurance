@@ -29,7 +29,7 @@ interface BankDto {
 }
 
 const inputClass =
-  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)";
+  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30";
 
 /** «صندوق و بانک‌ها» — agency-defined receipt destinations shown as a dropdown on every cash-receipt
  * form (down payment, installment payment, non-installment full payment). */
@@ -464,7 +464,7 @@ function OpeningBalanceInput({ value, onSave }: { value: number; onSave: (v: num
         if (e.key === "Escape") setEditing(false);
       }}
       dir="ltr"
-      className="w-32 rounded-(--r) border border-(--mint) bg-(--fld) px-2 py-1 text-[12.5px] tabular-nums text-(--ice) outline-none"
+      className="w-32 rounded-(--r) border border-(--mint) bg-(--fld) px-2 py-1 text-[12.5px] tabular-nums text-(--ice) outline-none focus-visible:ring-2 focus-visible:ring-(--mint)/30"
     />
   ) : (
     <button

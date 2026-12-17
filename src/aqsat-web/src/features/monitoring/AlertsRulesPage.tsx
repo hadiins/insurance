@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
-import { fa } from "../../lib/persian";
+import { fa, toLatinDigits } from "../../lib/persian";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { Field } from "../../components/form";
@@ -251,7 +251,7 @@ export function AlertsRulesPage() {
                     <button
                       type="button"
                       onClick={() => startEdit(rule)}
-                      className="ml-2 rounded-(--r-sharp) border border-(--edge) px-2 py-1 text-[11px] text-(--ice-2) transition-colors hover:bg-(--hov)"
+                      className="me-2 rounded-(--r-sharp) border border-(--edge) px-2 py-1 text-[11px] text-(--ice-2) transition-colors hover:bg-(--hov)"
                     >
                       ویرایش
                     </button>
@@ -310,19 +310,19 @@ export function AlertsRulesPage() {
             </Field>
             <Field label="آستانه">
               <input
-                type="number"
-                step="any"
+                type="text"
+                inputMode="decimal"
                 value={draft.threshold}
-                onChange={(e) => setDraft({ ...draft, threshold: e.target.value })}
+                onChange={(e) => setDraft({ ...draft, threshold: toLatinDigits(e.target.value).replace(/[^\d.\-]/g, "") })}
                 className="w-full rounded-(--r) border border-(--edge) bg-(--void) px-3 py-1.5 text-[12px] text-(--ice)"
               />
             </Field>
             <Field label="پنجرهٔ بررسی (دقیقه)">
               <input
-                type="number"
-                min={1}
+                type="text"
+                inputMode="numeric"
                 value={draft.windowMinutes}
-                onChange={(e) => setDraft({ ...draft, windowMinutes: e.target.value })}
+                onChange={(e) => setDraft({ ...draft, windowMinutes: toLatinDigits(e.target.value).replace(/\D/g, "") })}
                 className="w-full rounded-(--r) border border-(--edge) bg-(--void) px-3 py-1.5 text-[12px] text-(--ice)"
               />
             </Field>

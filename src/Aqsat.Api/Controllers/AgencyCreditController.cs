@@ -36,6 +36,7 @@ public sealed class AgencyCreditController(
 
     /// <summary>Balance + recent ledger rows (newest first) for the credit-history page.</summary>
     [HttpGet("history")]
+    [Authorize(Policy = Permissions.PolicyRead)]
     public async Task<ActionResult<AgencyCreditHistoryDto>> GetHistory(
         [FromQuery] int take, CancellationToken ct)
     {

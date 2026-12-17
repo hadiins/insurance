@@ -36,7 +36,7 @@ export function SlideOver({
           onOpenAutoFocus={(event) => {
             if (focusFirstField(event.currentTarget as HTMLElement)) event.preventDefault();
           }}
-          className="aqsat-slide-in fixed inset-y-0 left-0 z-[70] flex w-[min(440px,100vw)] flex-col border-r border-(--edge-2) bg-(--pane) shadow-[var(--sh)] outline-none"
+          className="aqsat-slide-in fixed inset-y-0 end-0 z-[70] flex w-[min(440px,100vw)] flex-col border-s border-(--edge-2) bg-(--pane) shadow-[var(--sh)] outline-none"
         >
           <div className="flex items-start gap-2 border-b border-(--edge) px-4 py-3.5">
             <div className="min-w-0 flex-1">

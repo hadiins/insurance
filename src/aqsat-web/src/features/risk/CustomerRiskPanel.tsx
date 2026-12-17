@@ -65,7 +65,7 @@ export function CustomerRiskPanel({ customerId }: { customerId: string }) {
       {data.kind === "ForeignPassportOnly" && (
         <WaiverNotice className="mt-3" title="استعلام خارجی: اعمال نشد.">
           این مشتری اتباع بدون کد ملی است — ارزیابی اعتبار فقط بر اساس سوابق داخلی (پرداخت‌ها، اقساط و
-          چک‌های همین نمایندگی) انجام میشود و دادهٔ شبکه‌ای برای او وجود ندارد.
+          چک‌های همین نمایندگی) انجام می‌شود و دادهٔ شبکه‌ای برای او وجود ندارد.
         </WaiverNotice>
       )}
 
@@ -98,7 +98,7 @@ export function CustomerRiskPanel({ customerId }: { customerId: string }) {
         )}
         {history.data &&
           (history.data.length === 0 ? (
-            <EmptyState icon={ClockIcon} title="ارزیابی‌ای ثبت نشده." description="پس از نخستین ارزیابی، سابقهٔ آن اینجا نمایش داده میشود." />
+            <EmptyState icon={ClockIcon} title="ارزیابی‌ای ثبت نشده." description="پس از نخستین ارزیابی، سابقهٔ آن اینجا نمایش داده می‌شود." />
           ) : (
             <Table>
               <thead>

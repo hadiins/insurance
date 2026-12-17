@@ -19,7 +19,7 @@ interface RungInput {
 }
 
 const inputClass =
-  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)";
+  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30";
 
 /** «ذخیرهٔ پله‌ای مطالبات مشکوک‌الوصول» — how a defaulted installment is provisioned
  * over time (e.g. 10% at 30 days, 30% at 60, 50% at 90, 100% at 120) instead of one

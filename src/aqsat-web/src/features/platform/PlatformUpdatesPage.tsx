@@ -269,7 +269,7 @@ export function PlatformUpdatesPage() {
           <EmptyState
             icon={PackageIcon}
             title="نسخهٔ جدیدی موجود نیست"
-            description="به‌روزترین نسخهٔ منتشرشده در حال حاضر روی سامانه در حال اجراست."
+            description="به‌روزترین نسخهٔ منتشر‌شده در حال حاضر روی سامانه در حال اجراست."
           />
         ) : (
           <div className="space-y-2">
@@ -333,7 +333,7 @@ export function PlatformUpdatesPage() {
                   onChange={(e) => setOtpCode(e.target.value)}
                   placeholder="کد ۶ رقمی"
                   maxLength={6}
-                  className="mb-3 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-center text-[16px] tracking-[0.3em] text-(--ice) outline-none focus:border-(--mint)"
+                  className="mb-3 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-center text-[16px] tracking-[0.3em] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                 />
               </>
             )}
@@ -368,7 +368,7 @@ export function PlatformUpdatesPage() {
             value={rollbackImageTag}
             onChange={(e) => setRollbackImageTag(e.target.value)}
             placeholder="برچسب ایمیج برای بازگشت (مثلاً registry/aqsat-api:1.4.2)"
-            className="flex-1 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)"
+            className="flex-1 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
           />
           <button
             type="button"

@@ -70,7 +70,7 @@ export function PolicyNumberField({
             onChange={(e) => onManualNumberChange(e.target.value)}
             placeholder="1110/576210/405/000001"
             dir="ltr"
-            className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-left text-[13.5px] tabular-nums text-(--ice) outline-none focus:border-(--mint)"
+            className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-left text-[13.5px] tabular-nums text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
           />
           <button
             type="button"
@@ -94,7 +94,7 @@ export function PolicyNumberField({
                   <select
                     value={lineCode ?? ""}
                     onChange={(e) => onLineCodeChange(e.target.value)}
-                    className="w-full rounded-(--r-sharp) border border-(--edge-2) bg-(--pane) px-2 py-1.5 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)"
+                    className="w-full rounded-(--r-sharp) border border-(--edge-2) bg-(--pane) px-2 py-1.5 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                   >
                     {suggestion.lineCodes.map((o) => (
                       <option key={o.code} value={o.code}>
@@ -122,7 +122,7 @@ export function PolicyNumberField({
                     }
                   }}
                   placeholder={suggestion?.suggestedSerial ?? "000001"}
-                  className="w-24 rounded-(--r-sharp) border border-(--mint)/40 bg-(--pane) px-2 py-1 text-center text-(--mint) outline-none focus:border-(--mint)"
+                  className="w-24 rounded-(--r-sharp) border border-(--mint)/40 bg-(--pane) px-2 py-1 text-center text-(--mint) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                 />
               </div>
               <div className="mt-1 flex gap-1.5 text-[10.5px] text-(--ice-3)" dir="ltr">

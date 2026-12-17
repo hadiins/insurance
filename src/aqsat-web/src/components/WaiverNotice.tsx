@@ -24,7 +24,7 @@ export function WaiverNotice({
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-y-0 right-0 w-[3px]"
+        className="pointer-events-none absolute inset-y-0 start-0 w-[3px]"
         style={{ background: "linear-gradient(180deg, var(--amber), transparent)" }}
       />
       <div className="flex items-start gap-2.5">

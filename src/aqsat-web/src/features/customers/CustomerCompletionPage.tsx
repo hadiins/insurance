@@ -242,7 +242,7 @@ function Cell({
         onBlur={onBlur}
         placeholder={placeholder}
         dir={dir}
-        className="w-full min-w-[110px] rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 py-1.5 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)"
+        className="w-full min-w-[110px] rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 py-1.5 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
       />
     </td>
   );

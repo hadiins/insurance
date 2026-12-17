@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, ApiError } from "../../lib/api";
-import { fa, money } from "../../lib/persian";
+import { fa, money, toLatinDigits } from "../../lib/persian";
 import { useTabsStore } from "../../app/store/tabsStore";
 import { useTabKey } from "../shell/TabContext";
 import { Field } from "../../components/form";
@@ -255,7 +255,7 @@ export function AgencyProfilePage() {
       )}
 
       <div className="mb-4.5 grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7">
-        <Fig label="بیمه‌نامهٔ صادرشده" value={fa(profile.policiesIssuedTotal)} />
+        <Fig label="بیمه‌نامهٔ صادر‌شده" value={fa(profile.policiesIssuedTotal)} />
         <Fig label="بیمه‌نامهٔ این ماه" value={fa(profile.policiesThisMonth)} />
         <Fig label="پیامک ارسال‌شده" value={fa(profile.smsSentTotal)} />
         <Fig label="هزینهٔ پیامک (تومان)" value={money(profile.smsCostToman)} />
@@ -413,10 +413,10 @@ export function AgencyProfilePage() {
           <div className="w-40">
             <Field label="تعداد اعتبار برای اعطا">
               <input
-                type="number"
-                min={1}
+                type="text"
+                inputMode="numeric"
                 value={grantQty}
-                onChange={(e) => setGrantQty(e.target.value)}
+                onChange={(e) => setGrantQty(toLatinDigits(e.target.value).replace(/\D/g, ""))}
                 className={inputClass}
                 placeholder="مثلاً ۱۰۰"
               />
@@ -516,4 +516,4 @@ function Fig({ label, value, tone }: { label: string; value: string; tone?: "min
 
 
 const inputClass =
-  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)";
+  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30";

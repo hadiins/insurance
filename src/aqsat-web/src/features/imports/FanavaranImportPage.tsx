@@ -134,7 +134,7 @@ export function FanavaranImportPage() {
                     value={mapping[field.key] ?? ""}
                     onChange={(e) => setMapping((m) => ({ ...m, [field.key]: e.target.value }))}
                     placeholder="عنوان ستون در فایل اکسل"
-                    className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
+                    className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                   />
                 </div>
               ))}
@@ -226,7 +226,7 @@ function DryRunTable({ rows }: { rows: ImportDryRunRow[] }) {
             <thead>
               <tr className="text-(--ice-3)">
                 <th className="px-3 py-2 text-start">ردیف</th>
-                <th className="px-3 py-2 text-start">شمارهٔ بیمهنامه</th>
+                <th className="px-3 py-2 text-start">شمارهٔ بیمه‌نامه</th>
                 <th className="px-3 py-2 text-start">وضعیت</th>
                 <th className="px-3 py-2 text-start">علت</th>
               </tr>

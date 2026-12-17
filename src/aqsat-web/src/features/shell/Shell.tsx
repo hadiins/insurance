@@ -84,7 +84,7 @@ export function Shell() {
           <select
             value={user.activeOrganizationId}
             onChange={(e) => switchOrganization(e.target.value)}
-            className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 py-1 text-[11.5px] text-(--ice-2) outline-none focus:border-(--mint)"
+            className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 py-1 text-[11.5px] text-(--ice-2) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
           >
             {user.organizations.map((o) => (
               <option key={o.organizationId} value={o.organizationId}>

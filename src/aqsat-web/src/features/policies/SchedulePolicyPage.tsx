@@ -219,7 +219,7 @@ export function SchedulePolicyPage() {
             <EmptyState
               icon={CalendarBlankIcon}
               title="بیمه‌نامه‌ای در انتظار زمان‌بندی نیست"
-              description="همهٔ بیمه‌نامه‌های صادرشده پیش‌پرداخت و تعداد اقساط خود را گرفته‌اند."
+              description="همهٔ بیمه‌نامه‌های صادر‌شده پیش‌پرداخت و تعداد اقساط خود را گرفته‌اند."
             />
           ) : (
             <Table>

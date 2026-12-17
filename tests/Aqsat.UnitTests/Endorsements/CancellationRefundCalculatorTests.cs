@@ -72,6 +72,20 @@ public class CancellationRefundCalculatorTests
     }
 
     [Fact]
+    public void A_full_year_ending_on_the_anniversary_counts_twelve_months()
+    {
+        var end = new DateOnly(2027, 3, 21); // ۱۴۰۶/۰۱/۰۱ — سالگرد دقیق دوازده‌ماهگی
+        var cancel = new DateOnly(2026, 4, 21); // یک ماه کامل
+
+        var (_, elapsed, total, elapsedPremium) =
+            CancellationRefundCalculator.Suggest(12_000_000m, 0m, Start, end, cancel);
+
+        Assert.Equal(1, elapsed);
+        Assert.Equal(12, total);
+        Assert.Equal(1_000_000m, elapsedPremium);
+    }
+
+    [Fact]
     public void Cancellation_at_the_end_suggests_no_refund()
     {
         // پایان پوشش یک روز مانده به سالگرد دوازده‌ماهگی است؛ در پایان پوشش پرداخت نمی‌شود.

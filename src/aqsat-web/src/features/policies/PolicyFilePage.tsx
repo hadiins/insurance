@@ -775,7 +775,7 @@ export function PolicyFilePage() {
                 rows={2}
                 maxLength={200}
                 placeholder="دلیل اصلاح (الزامی) — مثلاً: اشتباه در ورود مبلغ حق بیمه"
-                className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
               />
               <ErrorBanner message={moneyError} className="mt-3 text-[12px]" />
               <div className="mt-5 flex justify-end gap-2">
@@ -801,14 +801,14 @@ export function PolicyFilePage() {
             <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
               <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ویرایش شمارهٔ بیمه‌نامه</Dialog.Title>
               <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
-                شمارهٔ جدید و دلیل اصلاح را وارد کنید. اسناد صادرشده با شمارهٔ قبلی می‌مانند؛ تغییر با دلیل در
+                شمارهٔ جدید و دلیل اصلاح را وارد کنید. اسناد صادر‌شده با شمارهٔ قبلی می‌مانند؛ تغییر با دلیل در
                 تاریخچهٔ پرونده ثبت می‌شود و شمارهٔ تکراری پذیرفته نمی‌شود.
               </Dialog.Description>
               <input
                 value={numberInput}
                 onChange={(e) => setNumberInput(e.target.value)}
                 placeholder="شمارهٔ بیمه‌نامه"
-                className="mt-3.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                className="mt-3.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
               />
               <textarea
                 value={numberReason}
@@ -816,7 +816,7 @@ export function PolicyFilePage() {
                 rows={2}
                 maxLength={200}
                 placeholder="دلیل اصلاح (الزامی) — مثلاً: اشتباه تایپی در صدور"
-                className="mt-2.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                className="mt-2.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
               />
               <ErrorBanner message={numberError} className="mt-3 text-[12px]" />
               <div className="mt-5 flex justify-end gap-2">
@@ -849,7 +849,7 @@ export function PolicyFilePage() {
                 value={marketerSelection}
                 onChange={(e) => setMarketerSelection(e.target.value)}
                 disabled={marketerOptions === null || savingMarketer}
-                className="mt-3.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) disabled:opacity-60"
+                className="mt-3.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30 disabled:opacity-60"
               >
                 <option value="">بدون بازاریاب</option>
                 {marketerOptions?.map((m) => (
@@ -1003,7 +1003,7 @@ export function PolicyFilePage() {
                   rows={2}
                   maxLength={300}
                   placeholder="دلیل ابطال (الزامی) — مثلاً: انصراف مشتری پیش از پرداخت"
-                  className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--ember)"
+                  className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus-visible:ring-2 focus-visible:ring-(--ember)/30 focus:border-(--ember)"
                 />
               )}
               <ErrorBanner message={cancelError} className="mt-3 text-[12px]" />
@@ -1055,7 +1055,7 @@ export function PolicyFilePage() {
                 rows={2}
                 maxLength={300}
                 placeholder="دلیل برگشت از ابطال (الزامی)"
-                className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
               />
               <ErrorBanner message={reopenError} className="mt-3 text-[12px]" />
               <div className="mt-5 flex justify-end gap-2">

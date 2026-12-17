@@ -15,7 +15,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Aqsat.Api.Controllers;
 
 /// <summary>
-/// docs/TASKS.md Task 11, Layer 3 (docs/CONCURRENCY.md §4). Acquiring is never a permission-gated
+/// docs/TASKS.md Task 11, Layer 3 (docs/CONCURRENCY.md §4). Acquire/release/status need only reference-data
+/// read (staff, not a marketer-panel login); beyond that acquiring is not a permission-gated
 /// action by itself — the underlying write endpoint the lock protects already enforces its own
 /// permission; a lock is a coordination courtesy, not the authorization boundary. Force-release is
 /// the one path that IS gated, on Lock.ForceRelease, with its three non-negotiable requirements: a
@@ -39,6 +40,7 @@ public sealed class LocksController(
     private static readonly string[] SupportedEntityTypes = [nameof(Policy), nameof(Installment), nameof(Collateral)];
 
     [HttpPost("acquire")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult<LockStatusDto>> Acquire(AcquireLockRequest request, CancellationToken ct)
     {
         if (request.DurationMinutes <= 0)
@@ -59,16 +61,28 @@ public sealed class LocksController(
     }
 
     [HttpPost("release")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<IActionResult> Release(ReleaseLockRequest request, CancellationToken ct)
     {
-        await lockService.ReleaseAsync(request.EntityType, request.EntityId, currentUser.UserId, ct);
+        if (!TryNormalizeEntityType(request.EntityType, out var entityType))
+        {
+            return ValidationProblem($"نوع موجودیت «{request.EntityType}» برای قفل پشتیبانی نمی‌شود.");
+        }
+
+        await lockService.ReleaseAsync(entityType, request.EntityId, currentUser.UserId, ct);
         return NoContent();
     }
 
     [HttpGet("status")]
+    [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult<LockStatusDto?>> Status([FromQuery] string entityType, [FromQuery] Guid entityId, CancellationToken ct)
     {
-        var status = await lockService.GetActiveAsync(entityType, entityId, ct);
+        if (!TryNormalizeEntityType(entityType, out var normalized))
+        {
+            return ValidationProblem($"نوع موجودیت «{entityType}» برای قفل پشتیبانی نمی‌شود.");
+        }
+
+        var status = await lockService.GetActiveAsync(normalized, entityId, ct);
         return Ok(status is null ? null : ToDto(status.Value));
     }
 

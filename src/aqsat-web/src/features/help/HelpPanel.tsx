@@ -154,7 +154,7 @@ export function HelpPanel({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="بنویسید دنبال چه کاری هستید؛ مثلاً «ثبت پرداخت»…"
-          className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)"
+          className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
         />
 
         {results.length === 0 ? (

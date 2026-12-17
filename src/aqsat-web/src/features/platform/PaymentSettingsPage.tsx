@@ -19,9 +19,9 @@ interface PaymentSettingsDto {
 }
 
 const PROVIDERS: Array<{ value: PaymentSettingsDto["provider"]; label: string; note: string }> = [
-  { value: "Mock", label: "آزمایشی (Mock)", note: "درگاه شبیهسازیشده برای توسعه و تست — پول واقعی جابهجا نمیشود و به شناسهٔ پذیرنده نیاز ندارد." },
-  { value: "ZarinPal", label: "زرینپال", note: "درگاه واقعی — برای فعالسازی، شناسهٔ پذیرنده (Merchant ID) صادرشده از پنل زرینپال الزامی است." },
-  { value: "GooyaPay", label: "گویا پی", note: "درگاه واقعی — برای فعالسازی، شناسهٔ پذیرنده (Merchant ID) صادرشده از پنل گویا پی الزامی است." },
+  { value: "Mock", label: "آزمایشی (Mock)", note: "درگاه شبیهسازیشده برای توسعه و تست — پول واقعی جابهجا نمی‌شود و به شناسهٔ پذیرنده نیاز ندارد." },
+  { value: "ZarinPal", label: "زرینپال", note: "درگاه واقعی — برای فعال‌سازی، شناسهٔ پذیرنده (Merchant ID) صادر‌شده از پنل زرینپال الزامی است." },
+  { value: "GooyaPay", label: "گویا پی", note: "درگاه واقعی — برای فعال‌سازی، شناسهٔ پذیرنده (Merchant ID) صادر‌شده از پنل گویا پی الزامی است." },
 ];
 
 export function PaymentSettingsPage() {
@@ -120,7 +120,7 @@ export function PaymentSettingsPage() {
               کارمزد استعلام: {fa(settings.inquiryFeeToman)} تومان
             </div>
             <div className="mt-0.5 text-[12.5px] text-(--ice-3)">
-              آدرس کالبک: {settings.callbackBaseUrl ?? "تنظیم نشده — از پیکربندی سرور استفاده میشود"}
+              آدرس کالبک: {settings.callbackBaseUrl ?? "تنظیم نشده — از پیکربندی سرور استفاده می‌شود"}
             </div>
             {settings.updatedAt && (
               <div className="mt-0.5 text-[11.5px] text-(--ice-3)">
@@ -160,7 +160,7 @@ export function PaymentSettingsPage() {
             onChange={(e) => setEnabled(e.target.checked)}
             className="h-4 w-4 accent-(--mint)"
           />
-          <span className="text-[13.5px] text-(--ice)">فعالسازی پرداخت آنلاین در پورتال مشتری</span>
+          <span className="text-[13.5px] text-(--ice)">فعال‌سازی پرداخت آنلاین در پورتال مشتری</span>
         </label>
 
         <div className="mb-4 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2.5">
@@ -193,24 +193,24 @@ export function PaymentSettingsPage() {
           <MoneyInput
             value={String(inquiryFee)}
             onChange={(v) => setInquiryFee(Number(v))}
-            className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
+            className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
           />
         </div>
         {enabled && provider !== "Mock" && !settings?.hasOwnerMerchantId && merchantId.trim() === "" && (
           <div className="mb-4 rounded-(--r) border border-(--amber)/30 bg-(--amber)/8 px-3 py-2 text-[11.5px] leading-relaxed text-(--amber)">
-            برای فعالسازی درگاه زرینپال، شناسهٔ پذیرنده (Merchant ID) الزامی است — سرور ذخیرهٔ تنظیمات بدون آن را نمیپذیرد.
+            برای فعال‌سازی درگاه زرینپال، شناسهٔ پذیرنده (Merchant ID) الزامی است — سرور ذخیرهٔ تنظیمات بدون آن را نمی‌پذیرد.
           </div>
         )}
 
         <div className="mb-1 text-[12.5px] font-semibold text-(--ice-2)">شناسهٔ پذیرنده (Merchant ID)</div>
         <div className="mb-2 text-[11.5px] text-(--ice-3)">
-          برای حفظ مقدار فعلی خالی بگذارید. مقدار جدید جایگزین شناسهٔ ذخیرهشده میشود و پس از ذخیره هیچگاه کامل نمایش داده نمیشود.
+          برای حفظ مقدار فعلی خالی بگذارید. مقدار جدید جایگزین شناسهٔ ذخیره‌شده می‌شود و پس از ذخیره هیچگاه کامل نمایش داده نمی‌شود.
         </div>
         <input
           value={merchantId}
           onChange={(e) => setMerchantId(e.target.value)}
           placeholder={settings?.hasOwnerMerchantId ? settings.ownerMerchantIdMasked ?? "" : "شناسهٔ پذیرنده"}
-          className="mb-4 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)"
+          className="mb-4 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
           autoComplete="off"
         />
 
@@ -222,7 +222,7 @@ export function PaymentSettingsPage() {
           value={callbackUrl}
           onChange={(e) => setCallbackUrl(e.target.value)}
           placeholder="https://api.example.ir"
-          className="mb-4 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)"
+          className="mb-4 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
           autoComplete="off"
           dir="ltr"
         />

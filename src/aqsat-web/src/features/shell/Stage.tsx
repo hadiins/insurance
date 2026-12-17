@@ -156,7 +156,7 @@ export function Stage() {
         type="button"
         onClick={() => setHelpOpen(true)}
         title="راهنمای این صفحه"
-        className="absolute bottom-3 left-3 z-30 inline-flex items-center gap-1.5 rounded-full border border-(--edge-2) bg-(--slate)/95 px-3 py-1.5 text-[11.5px] font-semibold text-(--ice-2) shadow-[var(--sh)] backdrop-blur transition-colors hover:border-(--mint)/50 hover:text-(--ice)"
+        className="absolute bottom-3 end-3 z-30 inline-flex items-center gap-1.5 rounded-full border border-(--edge-2) bg-(--slate)/95 px-3 py-1.5 text-[11.5px] font-semibold text-(--ice-2) shadow-[var(--sh)] backdrop-blur transition-colors hover:border-(--mint)/50 hover:text-(--ice)"
       >
         <LifebuoyIcon size={15} />
         راهنما

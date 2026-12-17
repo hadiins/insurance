@@ -69,7 +69,7 @@ export function SavedViewsBar<T>({
               }
             }}
             placeholder="نام نما…"
-            className="w-32 bg-transparent px-2 py-1 text-[11.5px] text-(--ice) outline-none"
+            className="w-32 bg-transparent px-2 py-1 text-[11.5px] text-(--ice) outline-none focus-visible:ring-1 focus-visible:ring-(--mint)"
           />
           <button
             type="button"

@@ -47,3 +47,5 @@ public sealed record PayCommissionsResultDto(Guid PaymentBatchId, int Count, dec
 
 /// <summary>Status only, never amounts — docs/PHASE-1-SPEC.md §2.2's marketer visibility limits.</summary>
 public sealed record MarketerCustomerDto(Guid CustomerId, string FullName, bool IsOverdue);
+
+public sealed record MarketerLookupDto(Guid Id, string FullName, bool IsActive);

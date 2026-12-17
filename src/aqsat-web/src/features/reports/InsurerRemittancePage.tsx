@@ -261,7 +261,7 @@ export function InsurerRemittancePage() {
               <select
                 value={methodType}
                 onChange={(e) => setMethodType(e.target.value as MethodType)}
-                className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
+                className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
               >
                 <option value="BankTransfer">واریز بانکی</option>
                 <option value="Cash">نقدی</option>
@@ -273,7 +273,7 @@ export function InsurerRemittancePage() {
                 value={referenceNo}
                 onChange={(e) => setReferenceNo(e.target.value)}
                 dir="ltr"
-                className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
+                className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
               />
             </div>
           </div>
@@ -283,7 +283,7 @@ export function InsurerRemittancePage() {
               <select
                 value={cashBoxId}
                 onChange={(e) => setCashBoxId(e.target.value)}
-                className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
+                className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
               >
                 <option value="">انتخاب کنید…</option>
                 {cashBoxes.filter((b) => b.isActive).map((b) => (
@@ -299,7 +299,7 @@ export function InsurerRemittancePage() {
               <select
                 value={bankAccountId}
                 onChange={(e) => setBankAccountId(e.target.value)}
-                className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
+                className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
               >
                 <option value="">انتخاب کنید…</option>
                 {bankAccounts.filter((a) => a.isActive).map((a) => (

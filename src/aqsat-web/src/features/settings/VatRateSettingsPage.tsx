@@ -14,7 +14,7 @@ interface VatRateDto {
 }
 
 const inputClass =
-  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)";
+  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30";
 
 /** «مالیات بر ارزش افزوده» — the VAT rate on the agency's own service fee (کارمزد خدمات).
  * The rate is dated, not a constant (9% before 1400, 10% since, and the budget law can change

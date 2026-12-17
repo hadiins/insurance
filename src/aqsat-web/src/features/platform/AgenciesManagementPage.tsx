@@ -298,7 +298,7 @@ export function AgenciesManagementPage() {
 
       {chartData.length > 0 && (
         <div className="mb-4.5 rounded-(--r-lg) border border-(--edge) bg-(--pane) p-3.5 sm:p-5">
-          <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">بیمه‌نامه‌های صادرشده به تفکیک استان — ۱۰ استان برتر</div>
+          <div className="mb-3 text-[12.5px] font-semibold text-(--ice-2)">بیمه‌نامه‌های صادر‌شده به تفکیک استان — ۱۰ استان برتر</div>
           <div className="h-64" dir="ltr">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 4, right: 12, left: 12, bottom: 4 }}>
@@ -621,4 +621,4 @@ function Fig({ label, value, tone }: { label: string; value: string; tone?: "min
 }
 
 const inputClass =
-  "rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)";
+  "rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30";

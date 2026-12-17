@@ -126,7 +126,7 @@ export function RecordReceiptPage() {
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && runSearch()}
           placeholder="شمارهٔ بیمه‌نامه یا نام بیمه‌گذار…"
-          className="flex-1 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
+          className="flex-1 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
         />
         <button
           type="button"

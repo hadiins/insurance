@@ -73,7 +73,7 @@ export function SmsReminderPage() {
 
   useEffect(() => {
     api.get<InsuranceLineDto[]>("/insurance-lines").then(setLines).catch((err) => setError(errorMessage(err, "بارگذاری رشته‌های بیمه ناموفق بود.")));
-    api.get<MarketerDto[]>("/marketers").then(setMarketers).catch((err) => setError(errorMessage(err, "بارگذاری فهرست بازاریاب‌ها ناموفق بود.")));
+    api.get<MarketerDto[]>("/marketers/lookup").then(setMarketers).catch((err) => setError(errorMessage(err, "بارگذاری فهرست بازاریاب‌ها ناموفق بود.")));
     reloadLog();
   }, []);
 
@@ -220,7 +220,7 @@ export function SmsReminderPage() {
           />
           پیوست لینک پرداخت آنلاین
           {preview && !preview.paymentLinkAvailable && includePaymentLink && (
-            <span className="text-(--ember)">— پورتال مشتری در تنظیمات نمایندگی خاموش است؛ پیامک بدون لینک میرود.</span>
+            <span className="text-(--ember)">— پورتال مشتری در تنظیمات نمایندگی خاموش است؛ پیامک بدون لینک می‌رود.</span>
           )}
         </label>
 

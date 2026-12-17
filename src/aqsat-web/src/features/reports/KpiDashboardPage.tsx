@@ -89,14 +89,14 @@ export function KpiDashboardPage() {
             <Card label="نرخ وصول" value={pct(data.collectionRatePercent)} hint={`${money(data.collectedOfDue)} از ${money(data.dueInPeriod)}`} />
             <Card label="معوقات" value={money(data.overdueOpen)} hint={`${data.overdueInstallmentCount.toLocaleString("fa-IR")} قسط`} />
             <Card label="نرخ تمدید" value={pct(data.renewalRatePercent)} hint={`${data.renewalsConverted.toLocaleString("fa-IR")} تمدید، ${data.renewalsLost.toLocaleString("fa-IR")} از دست رفته`} />
-            <Card label="فروش" value={money(data.salesTotal)} hint={`${data.policiesIssued.toLocaleString("fa-IR")} بیمهنامه`} />
+            <Card label="فروش" value={money(data.salesTotal)} hint={`${data.policiesIssued.toLocaleString("fa-IR")} بیمه‌نامه`} />
           </div>
           <h3 className="mb-2 text-[14px] font-semibold text-(--ice)">فروش به تفکیک بازاریاب</h3>
           <table className="w-full">
             <thead>
               <tr>
                 <Th>بازاریاب</Th>
-                <Th>تعداد بیمهنامه</Th>
+                <Th>تعداد بیمه‌نامه</Th>
                 <Th>جمع فروش</Th>
               </tr>
             </thead>

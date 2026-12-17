@@ -87,8 +87,8 @@ export function AgencySmsSettingsPage() {
         </div>
         <div className="mb-2 text-[11.5px] text-(--ice-3)">
           {isParsGreen
-            ? "امضای دیجیتال (Signature) صادرشده از بخش وب‌سرویس پنل پارس گرین برای این نمایندگی. برای حفظ مقدار فعلی خالی بگذارید؛ پس از ذخیره هرگز کامل نمایش داده نمی‌شود."
-            : "کلید صادرشده از پنل api.ir برای حساب پیامکی این نمایندگی. برای حفظ مقدار فعلی خالی بگذارید؛ پس از ذخیره هرگز کامل نمایش داده نمی‌شود."}
+            ? "امضای دیجیتال (Signature) صادر‌شده از بخش وب‌سرویس پنل پارس گرین برای این نمایندگی. برای حفظ مقدار فعلی خالی بگذارید؛ پس از ذخیره هرگز کامل نمایش داده نمی‌شود."
+            : "کلید صادر‌شده از پنل api.ir برای حساب پیامکی این نمایندگی. برای حفظ مقدار فعلی خالی بگذارید؛ پس از ذخیره هرگز کامل نمایش داده نمی‌شود."}
         </div>
         {form.hasSmsApiKey ? (
           <div className="space-y-1.5">
@@ -127,4 +127,4 @@ export function AgencySmsSettingsPage() {
 }
 
 const inputClass =
-  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)";
+  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30";

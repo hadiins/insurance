@@ -36,7 +36,7 @@ interface PolicyNumberFormatDto {
 }
 
 const inputClass =
-  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)";
+  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30";
 
 /** docs/TASK-24-POLICY-NUMBER.md §7 — settings for the two things the issuance form's locked
  * segments depend on: which numeric code maps to which line, and the tunable parts of the format
@@ -211,7 +211,7 @@ export function PolicyNumberSettingsPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="جستجوی کد، شرح یا رشته…"
-          className="w-64 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-1.5 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)"
+          className="w-64 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-1.5 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
         />
         <label className="flex cursor-pointer items-center gap-1.5 text-[12px] text-(--ice-3)">
           <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
@@ -520,7 +520,7 @@ function CodeRow({
           }}
           dir="ltr"
           disabled={saving}
-          className="w-24 rounded-(--r-sharp) border border-transparent bg-transparent px-2 py-1 text-[13.5px] font-semibold tabular-nums text-(--ice) outline-none focus:border-(--mint) focus:bg-(--fld)"
+          className="w-24 rounded-(--r-sharp) border border-transparent bg-transparent px-2 py-1 text-[13.5px] font-semibold tabular-nums text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30 focus:bg-(--fld)"
         />
       </td>
       <td className="px-3 py-2">
@@ -541,7 +541,7 @@ function CodeRow({
         />
         {c.usageCount > 0 && (
           <div className="mt-0.5 px-2 text-[10.5px] text-(--ice-3)">
-            در {fa(c.usageCount)} بیمه‌نامهٔ صادرشده استفاده شده؛ تغییر کد روی آن‌ها اثر ندارد.
+            در {fa(c.usageCount)} بیمه‌نامهٔ صادر‌شده استفاده شده؛ تغییر کد روی آن‌ها اثر ندارد.
           </div>
         )}
       </td>
@@ -577,7 +577,7 @@ function CodeRow({
           disabled={c.usageCount > 0 || saving}
           title={
             c.usageCount > 0
-              ? "این کد در بیمه‌نامه‌های صادرشده استفاده شده است؛ به‌جای حذف، غیرفعالش کنید."
+              ? "این کد در بیمه‌نامه‌های صادر‌شده استفاده شده است؛ به‌جای حذف، غیرفعالش کنید."
               : "حذف کد"
           }
           className="text-[11.5px] text-(--ember) hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"

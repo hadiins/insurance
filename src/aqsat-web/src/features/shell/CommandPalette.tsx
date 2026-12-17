@@ -101,7 +101,7 @@ export function CommandPalette() {
           kind: "customer",
           id: c.id,
           title: c.fullName,
-          sub: `${c.mobile ? fa(c.mobile) + " · " : ""}${fa(c.policyCount)} بیمهنامه`,
+          sub: `${c.mobile ? fa(c.mobile) + " · " : ""}${fa(c.policyCount)} بیمه‌نامه`,
         })),
         ...policies.slice(0, MAX_PER_KIND).map<Hit>((p) => ({
           kind: "policy",
@@ -183,7 +183,7 @@ export function CommandPalette() {
               choose(hits[active]);
             }
           }}
-          placeholder="جستجوی مشتری، موبایل، کد ملی، شمارهٔ بیمهنامه یا قسط…"
+          placeholder="جستجوی مشتری، موبایل، کد ملی، شمارهٔ بیمه‌نامه یا قسط…"
           className="w-full border-b border-(--edge) bg-transparent px-4 py-3 text-[13.5px] text-(--ice) outline-none"
         />
         <div className="max-h-[50vh] overflow-y-auto py-1">
@@ -203,7 +203,7 @@ export function CommandPalette() {
                 className={`flex w-full items-center gap-3 px-4 py-2 text-start ${i === active ? "bg-(--hov)" : ""}`}
               >
                 <span className="w-14 flex-none text-[10.5px] text-(--ice-3)">
-                  {h.kind === "customer" ? "مشتری" : h.kind === "policy" ? "بیمهنامه" : "قسط"}
+                  {h.kind === "customer" ? "مشتری" : h.kind === "policy" ? "بیمه‌نامه" : "قسط"}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[12.5px] font-semibold text-(--ice)">{h.title}</span>

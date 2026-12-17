@@ -33,7 +33,7 @@ const ACTION_LABEL: Record<string, string> = {
 const timeLabel = toJalaliDateTimeDisplay;
 
 const fieldClass =
-  "rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)";
+  "rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30";
 
 export function AuditLogPage() {
   const [search, setSearch] = useState("");

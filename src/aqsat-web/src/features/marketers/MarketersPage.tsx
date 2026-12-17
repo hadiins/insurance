@@ -410,20 +410,20 @@ export function MarketersPage() {
                         value={panelMobile}
                         onChange={(e) => setPanelMobile(e.target.value)}
                         placeholder="موبایل حساب *"
-                        className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-2.5 py-1.5 text-[12.5px] tabular-nums text-(--ice) outline-none focus:border-(--mint)"
+                        className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-2.5 py-1.5 text-[12.5px] tabular-nums text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                       />
                       <input
                         value={panelName}
                         onChange={(e) => setPanelName(e.target.value)}
                         placeholder="نام کاربر"
-                        className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-2.5 py-1.5 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)"
+                        className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-2.5 py-1.5 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                       />
                       <input
                         type="password"
                         value={panelPassword}
                         onChange={(e) => setPanelPassword(e.target.value)}
                         placeholder="رمز عبور (کاربر جدید)"
-                        className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-2.5 py-1.5 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)"
+                        className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-2.5 py-1.5 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                       />
                     </div>
                     <div className="flex items-center justify-between gap-2">

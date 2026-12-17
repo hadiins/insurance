@@ -393,7 +393,7 @@ function DangerZone({ code }: { code: string }) {
           value={confirmText}
           onChange={(e) => setConfirmText(e.target.value)}
           placeholder={`برای تأیید، «${code}» را تایپ کنید`}
-          className="w-64 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--ember)"
+          className="w-64 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--ember) focus-visible:ring-2 focus-visible:ring-(--ember)/30"
         />
         <button
           type="button"
@@ -409,7 +409,7 @@ function DangerZone({ code }: { code: string }) {
             onChange={(e) => setOtpCode(e.target.value)}
             placeholder="کد ۶ رقمی پیامک‌شده"
             dir="ltr"
-            className="w-40 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] tabular-nums text-(--ice) outline-none focus:border-(--ember)"
+            className="w-40 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] tabular-nums text-(--ice) outline-none focus-visible:ring-2 focus-visible:ring-(--ember)/30 focus:border-(--ember)"
           />
         )}
         <button

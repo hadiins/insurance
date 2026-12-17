@@ -76,7 +76,7 @@ export function SmsTemplatesPage() {
                 value={drafts[t.key] ?? ""}
                 onChange={(e) => setDrafts((d) => ({ ...d, [t.key]: e.target.value }))}
                 rows={3}
-                className="mb-3 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
+                className="mb-3 w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
               />
               <div className="flex gap-2">
                 <button

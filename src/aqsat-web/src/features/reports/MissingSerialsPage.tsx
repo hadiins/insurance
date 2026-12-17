@@ -81,7 +81,7 @@ export function MissingSerialsPage() {
             value={year}
             onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))}
             dir="ltr"
-            className="w-28 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-center text-[13.5px] tabular-nums text-(--ice) outline-none focus:border-(--mint)"
+            className="w-28 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-center text-[13.5px] tabular-nums text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
           />
         </div>
         <button

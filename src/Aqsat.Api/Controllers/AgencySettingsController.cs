@@ -233,6 +233,7 @@ public sealed class AgencySettingsController(
     /// installments; the inquiry fee goes through the owner's platform gateway (two independent
     /// accounts that must never interfere — owner decision 2026-09-01).</summary>
     [HttpGet("payment-gateway")]
+    [Authorize(Policy = Permissions.SettingsWrite)]
     public async Task<ActionResult<AgencyPaymentGatewayDto>> GetPaymentGateway(CancellationToken ct)
     {
         var organization = await dbContext.Organizations.AsNoTracking()
@@ -302,6 +303,7 @@ public sealed class AgencySettingsController(
     /// <summary>«تنظیمات پنل پیامکی» — the agency's own api.ir key for sending SMS. Empty key =
     /// fall back to the platform-level key, so GET distinguishes "has its own" from "inheriting".</summary>
     [HttpGet("sms-panel")]
+    [Authorize(Policy = Permissions.SettingsWrite)]
     public async Task<ActionResult<AgencySmsPanelDto>> GetSmsPanel(CancellationToken ct)
     {
         var organization = await dbContext.Organizations.AsNoTracking()

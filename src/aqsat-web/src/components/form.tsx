@@ -7,7 +7,7 @@
  */
 
 const inputBase =
-  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-(--ice) outline-none focus:border-(--mint)";
+  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30";
 
 export const INPUT_CLASS = `${inputBase} text-[13.5px]`;
 export const INPUT_CLASS_SM = `${inputBase} text-[12.5px]`;
@@ -15,12 +15,12 @@ export const INPUT_CLASS_SM = `${inputBase} text-[12.5px]`;
 /* Same look without w-full — for controls that size themselves inside a flex row
  * or grid cell instead of stretching. */
 export const INPUT_INLINE_SM =
-  "rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)";
+  "rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30";
 
 /* Compact filter select above list tables. No w-full — it sizes itself inside the
  * filter row. */
 export const FILTER_SELECT =
-  "rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-1.5 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)";
+  "rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-1.5 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30";
 
 export const BTN_PRIMARY =
   "rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) shadow-[var(--gl-mint)] transition-colors hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50";

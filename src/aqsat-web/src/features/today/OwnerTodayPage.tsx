@@ -228,7 +228,7 @@ export function OwnerTodayPage() {
         />
         <OwnerCard
           icon={StackIcon}
-          label="بیمه‌نامهٔ صادرشده (کل)"
+          label="بیمه‌نامهٔ صادر‌شده (کل)"
           value={summary ? fa(summary.policiesTotal) : "—"}
           onClick={() => openPage("agencies-management", "agencies-management", "نمایندگی‌ها")}
         />

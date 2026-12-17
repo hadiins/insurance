@@ -93,7 +93,7 @@ export function CustomerNameDialog({
                   onChange={(e) => setFirstInput(e.target.value)}
                   maxLength={60}
                   autoFocus
-                  className="w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                  className="w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                 />
               </label>
               <label className="block">
@@ -102,7 +102,7 @@ export function CustomerNameDialog({
                   value={lastInput}
                   onChange={(e) => setLastInput(e.target.value)}
                   maxLength={80}
-                  className="w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                  className="w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                 />
               </label>
             </div>

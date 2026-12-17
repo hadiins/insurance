@@ -109,7 +109,7 @@ export function Sidebar() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="جست‌وجوی منو..."
               aria-label="جست‌وجوی منو"
-              className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) py-2 ps-8 pe-3 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)"
+              className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) py-2 ps-8 pe-3 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
             />
           </div>
         </div>

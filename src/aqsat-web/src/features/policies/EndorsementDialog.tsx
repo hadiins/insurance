@@ -277,7 +277,7 @@ export function EndorsementDialog({
                     setType(e.target.value);
                     invalidate();
                   }}
-                  className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                  className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                 >
                   {Object.entries(ENDORSEMENT_TYPE_LABELS).map(([code, label]) => (
                     <option key={code} value={code}>
@@ -310,7 +310,7 @@ export function EndorsementDialog({
                   }}
                   placeholder={`${policyNumber}/01`}
                   maxLength={40}
-                  className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                  className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                 />
               </label>
 
@@ -324,7 +324,7 @@ export function EndorsementDialog({
                   }}
                   maxLength={500}
                   placeholder="مثلاً: افزایش پوشش بدنه به درخواست مشتری"
-                  className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                  className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                 />
               </label>
             </div>
@@ -360,7 +360,7 @@ export function EndorsementDialog({
                       setRefundMethodType(e.target.value as "Cash" | "BankTransfer");
                       invalidate();
                     }}
-                    className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                    className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                   >
                     <option value="Cash">نقدی از صندوق</option>
                     <option value="BankTransfer">واریز بانکی از حساب</option>
@@ -375,7 +375,7 @@ export function EndorsementDialog({
                         setRefundCashBoxId(e.target.value);
                         invalidate();
                       }}
-                      className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                      className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                     >
                       <option value="">انتخاب کنید…</option>
                       {cashBoxes.filter((b) => b.isActive).map((b) => (
@@ -392,7 +392,7 @@ export function EndorsementDialog({
                         setRefundBankAccountId(e.target.value);
                         invalidate();
                       }}
-                      className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                      className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                     >
                       <option value="">انتخاب کنید…</option>
                       {bankAccounts.filter((a) => a.isActive).map((a) => (
@@ -411,7 +411,7 @@ export function EndorsementDialog({
                     }}
                     maxLength={120}
                     placeholder="رسید / حواله"
-                    className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint)"
+                    className="w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                   />
                 </label>
               </div>
@@ -470,7 +470,7 @@ export function EndorsementDialog({
                         setLeviesSign(Number(e.target.value) as 1 | -1);
                         invalidate();
                       }}
-                      className="w-[62px] shrink-0 rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint)"
+                      className="w-[62px] shrink-0 rounded-(--r) border border-(--edge-2) bg-(--fld) px-2 text-[12.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
                       aria-label="جهت تغییر عوارض"
                     >
                       <option value={1}>+</option>

@@ -12,7 +12,7 @@ interface ExpenseCategoryDto {
 }
 
 const inputClass =
-  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)";
+  "w-full rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30";
 
 /** «دسته‌بندی هزینه‌ها» — agency-definable, never a fixed system list. */
 export function ExpenseCategorySettingsPage() {

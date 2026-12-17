@@ -245,7 +245,7 @@ function ReviewDetail({
             <select
               value={assignee}
               onChange={(e) => setAssignee(e.target.value)}
-              className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-2.5 py-1.5 text-[11.5px] text-(--ice) outline-none focus:border-(--mint)"
+              className="rounded-(--r) border border-(--edge-2) bg-(--fld) px-2.5 py-1.5 text-[11.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
             >
               <option value="">واگذاری به…</option>
               {reviewers.map((u) => (

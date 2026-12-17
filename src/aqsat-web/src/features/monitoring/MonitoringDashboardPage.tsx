@@ -470,7 +470,7 @@ export function AlertList({ alerts, onChanged }: { alerts: AlertOccurrenceDto[];
                 <button
                   type="button"
                   onClick={() => ack(a.id)}
-                  className="ml-2 rounded-(--r-sharp) border border-(--edge) px-2 py-1 text-[11px] text-(--ice-2) transition-colors hover:bg-(--hov)"
+                  className="me-2 rounded-(--r-sharp) border border-(--edge) px-2 py-1 text-[11px] text-(--ice-2) transition-colors hover:bg-(--hov)"
                 >
                   دیده شد
                 </button>

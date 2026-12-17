@@ -126,7 +126,7 @@ export function CustomerLookupPage() {
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && search()}
           placeholder="نام، کد ملی، موبایل یا پلاک خودرو…"
-          className="flex-1 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
+          className="flex-1 rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
         />
         <button
           type="button"
@@ -245,7 +245,7 @@ export function CustomerLookupPage() {
                             <Td className="py-2.5 tabular-nums text-(--ice-3)">{fa(i.seqNo)}</Td>
                             <Td className={`py-2.5 tabular-nums ${overdue ? "font-bold text-(--ember)" : ""}`}>
                               {toJalaliDisplay(i.dueDate)}
-                              {overdue && <span className="mr-1 text-[10.5px] font-semibold">معوق</span>}
+                              {overdue && <span className="ms-1 text-[10.5px] font-semibold">معوق</span>}
                             </Td>
                             <Td className="py-2.5">{money(i.amount)}</Td>
                             <Td className="py-2.5 text-(--ice-3)">{money(i.paidAmount)}</Td>

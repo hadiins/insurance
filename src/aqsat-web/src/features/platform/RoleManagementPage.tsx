@@ -111,7 +111,7 @@ export function RoleManagementPage() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="نام نقش *"
-            className="mb-3 w-full max-w-sm rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint)"
+            className="mb-3 w-full max-w-sm rounded-(--r) border border-(--edge-2) bg-(--fld) px-3 py-2 text-[13.5px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
           />
           <div className="mb-3 grid grid-cols-2 gap-2">
             {catalog?.map((p) => (
