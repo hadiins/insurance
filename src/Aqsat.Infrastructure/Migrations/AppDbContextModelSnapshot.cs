@@ -1687,6 +1687,10 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<DateOnly>("IssuedOn")
                         .HasColumnType("date");
 
+                    b.Property<decimal>("PaidAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<Guid>("PolicyId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1695,6 +1699,9 @@ namespace Aqsat.Infrastructure.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<DateOnly?>("SettledOn")
+                        .HasColumnType("date");
 
                     b.Property<byte>("Status")
                         .HasColumnType("tinyint");
@@ -3594,6 +3601,9 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CustomerReceivableId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -3649,6 +3659,8 @@ namespace Aqsat.Infrastructure.Migrations
 
                     b.HasIndex("CustomerId");
 
+                    b.HasIndex("CustomerReceivableId");
+
                     b.HasIndex("EndorsementId");
 
                     b.HasIndex("AgencyId", "BankAccountId");
@@ -3660,6 +3672,8 @@ namespace Aqsat.Infrastructure.Migrations
                         .HasFilter("[ClientRequestId] IS NOT NULL AND [IsDeleted] = 0");
 
                     b.HasIndex("AgencyId", "CustomerId");
+
+                    b.HasIndex("AgencyId", "CustomerReceivableId");
 
                     b.HasIndex("AgencyId", "EndorsementId");
 
@@ -6147,6 +6161,11 @@ namespace Aqsat.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Aqsat.Domain.CustomerReceivable", "CustomerReceivable")
+                        .WithMany()
+                        .HasForeignKey("CustomerReceivableId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Aqsat.Domain.Endorsement", "Endorsement")
                         .WithMany()
                         .HasForeignKey("EndorsementId")
@@ -6157,6 +6176,8 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Navigation("CashBox");
 
                     b.Navigation("Customer");
+
+                    b.Navigation("CustomerReceivable");
 
                     b.Navigation("Endorsement");
                 });

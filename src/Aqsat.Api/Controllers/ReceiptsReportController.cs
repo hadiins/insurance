@@ -34,6 +34,7 @@ public sealed class ReceiptsReportController(AppDbContext dbContext) : Controlle
             .Include(p => p.CashBox)
             .Include(p => p.BankAccount)
             .Include(p => p.Allocations).ThenInclude(a => a.Installment).ThenInclude(i => i.Policy)
+            .Include(p => p.CustomerReceivable!.Policy)
             .ToListAsync(ct);
 
         var chequesByPaymentId = await dbContext.PaymentCheques
@@ -54,7 +55,7 @@ public sealed class ReceiptsReportController(AppDbContext dbContext) : Controlle
             {
                 var policy = p.Allocations.Count > 0
                     ? p.Allocations.First().Installment.Policy
-                    : barePoliciesById.GetValueOrDefault(p.InstallmentIdHint);
+                    : p.CustomerReceivable?.Policy ?? barePoliciesById.GetValueOrDefault(p.InstallmentIdHint);
                 var cheque = chequesByPaymentId.GetValueOrDefault(p.Id);
 
                 return new ReceiptRow(

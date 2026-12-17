@@ -11,6 +11,8 @@ import { StatusBadge } from "../../components/StatusBadge";
 import { CreditReportCard, type CreditReportDto } from "../../components/CreditReportCard";
 import { CustomerRiskPanel } from "../risk/CustomerRiskPanel";
 import { CustomerNameDialog, type CustomerNameDto } from "./CustomerNameDialog";
+import { CustomerReceivableSettlementDialog } from "./CustomerReceivableSettlementDialog";
+import { useAuthStore } from "../../app/store/authStore";
 import { CreditCardIcon, FileTextIcon, LinkIcon, LockIcon, PencilSimpleIcon, ReceiptIcon } from "@phosphor-icons/react";
 import { ErrorBanner, ErrorState } from "../../components/ErrorState";
 
@@ -61,8 +63,11 @@ interface CustomerReceivableDto {
   id: string;
   policyNumber: string;
   amount: number;
+  paidAmount: number;
+  remaining: number;
   issuedOn: string;
-  status: "Open" | "Cancelled";
+  settledOn: string | null;
+  status: "Open" | "PartiallyPaid" | "Settled" | "Cancelled";
 }
 
 interface TimelineEntryDto {
@@ -128,6 +133,15 @@ export function CustomerFilePage() {
   const [file, setFile] = useState<CustomerFileDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nameDialogOpen, setNameDialogOpen] = useState(false);
+  const [settling, setSettling] = useState<CustomerReceivableDto | null>(null);
+  // «دریافت تسویهٔ مطالبه» records money — only a cashier may see the button.
+  const canSettle = (useAuthStore((s) => s.user?.permissions) ?? []).includes("Payment.Write");
+
+  function applySettlement() {
+    setSettling(null);
+    // Reload so the headline balance, the payment history and the claim's fresh state all agree.
+    loadFile();
+  }
 
   function applyName(dto: CustomerNameDto) {
     setFile((prev) =>
@@ -355,7 +369,7 @@ export function CustomerFilePage() {
                 }
                 title={
                   file.kind === "ForeignPassportOnly"
-                    ? "اتباع بدون کد ملی — استعلام اعتباری خارجی اعمال نمیشود"
+                    ? "اتباع بدون کد ملی — استعلام اعتباری خارجی اعمال نمی‌شود"
                     : "اتباع دارای کد ملی (سری ۹۹۶)"
                 }
               >
@@ -569,26 +583,42 @@ export function CustomerFilePage() {
                 <Table>
                   <thead>
                     <tr>
-                      {["بیمه‌نامه", "تاریخ ثبت", "مبلغ", "وضعیت"].map((h) => (
+                      {["بیمه‌نامه", "تاریخ ثبت", "مبلغ", "دریافت‌شده", "مانده", "وضعیت", ""].map((h) => (
                         <Th key={h}>{h}</Th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {file.receivables.map((r) => (
-                      <Tr key={r.id}>
-                        <Td className="whitespace-nowrap py-2.75 font-semibold">{fa(r.policyNumber)}</Td>
-                        <Td className="whitespace-nowrap py-2.75">{toJalaliDisplay(r.issuedOn)}</Td>
-                        <Td className={`whitespace-nowrap py-2.75 font-bold tabular-nums ${r.status === "Open" ? "text-(--ember)" : "text-(--ice-3)"}`}>
-                          {money(r.amount)}
-                        </Td>
-                        <Td className="whitespace-nowrap py-2.75">
-                          <StatusBadge tone={r.status === "Open" ? "ember" : "neutral"}>
-                            {r.status === "Open" ? "باز" : "لغوشده"}
-                          </StatusBadge>
-                        </Td>
-                      </Tr>
-                    ))}
+                    {file.receivables.map((r) => {
+                      const open = r.status === "Open" || r.status === "PartiallyPaid";
+                      return (
+                        <Tr key={r.id}>
+                          <Td className="whitespace-nowrap py-2.75 font-semibold">{fa(r.policyNumber)}</Td>
+                          <Td className="whitespace-nowrap py-2.75">{toJalaliDisplay(r.issuedOn)}</Td>
+                          <Td className="whitespace-nowrap py-2.75 font-bold tabular-nums text-(--ice)">{money(r.amount)}</Td>
+                          <Td className="whitespace-nowrap py-2.75 tabular-nums text-(--ice-2)">{money(r.paidAmount)}</Td>
+                          <Td className={`whitespace-nowrap py-2.75 font-bold tabular-nums ${open ? "text-(--ember)" : "text-(--ice-3)"}`}>
+                            {money(r.remaining)}
+                          </Td>
+                          <Td className="whitespace-nowrap py-2.75">
+                            <StatusBadge tone={r.status === "Open" ? "ember" : r.status === "PartiallyPaid" ? "amber" : "mint"}>
+                              {r.status === "Open" ? "باز" : r.status === "PartiallyPaid" ? "جزئی" : "تسویه"}
+                            </StatusBadge>
+                          </Td>
+                          <Td className="whitespace-nowrap py-2.75">
+                            {open && canSettle && (
+                              <button
+                                type="button"
+                                onClick={() => setSettling(r)}
+                                className="rounded-(--r) border border-(--mint) bg-(--mint) px-2.5 py-1 text-[11.5px] font-semibold text-(--on-mint) transition-colors hover:brightness-105"
+                              >
+                                دریافت
+                              </button>
+                            )}
+                          </Td>
+                        </Tr>
+                      );
+                    })}
                   </tbody>
                 </Table>
               </>
@@ -628,7 +658,7 @@ export function CustomerFilePage() {
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     {creditReport.isReusableForIssuance ? (
                       <span className="rounded-full border border-(--mint)/40 bg-(--mint)/10 px-3 py-1 text-[11.5px] font-semibold text-(--mint)">
-                        معتبر تا {toJalaliDateTimeDisplay(creditReport.validUntilUtc!)} — در صدور بیمه‌نامهٔ جدید بازیافت میشود
+                        معتبر تا {toJalaliDateTimeDisplay(creditReport.validUntilUtc!)} — در صدور بیمه‌نامهٔ جدید بازیافت می‌شود
                       </span>
                     ) : (
                       <span className="rounded-full border border-(--amber)/40 bg-(--amber)/10 px-3 py-1 text-[11.5px] font-semibold text-(--amber)">
@@ -641,7 +671,7 @@ export function CustomerFilePage() {
                 <div className="mb-4.5">
                   {creditReport.failedStandaloneInvitationId ? (
                     <div className="rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2.5 text-[12.5px] leading-relaxed text-(--ember)">
-                      استعلام انجام نشد — با «تلاش مجدد» دوباره اجرا میشود؛ بدون هیچ پرداختی.
+                      استعلام انجام نشد — با «تلاش مجدد» دوباره اجرا می‌شود؛ بدون هیچ پرداختی.
                       <button
                         type="button"
                         onClick={() => void retryStandaloneInquiries(creditReport.failedStandaloneInvitationId!)}
@@ -655,7 +685,7 @@ export function CustomerFilePage() {
                     <EmptyState
                       icon={ReceiptIcon}
                       title="گزارش اعتباری‌ای برای این مشتری ثبت نشده."
-                      description="با دکمهٔ «ارسال لینک پورتال به مشتری»، مشتری کارمزد را آنلاین میپردازد و استعلام چک برگشتی و تسهیلات به‌صورت خودکار اجرا و همین‌جا نمایش داده میشود."
+                      description="با دکمهٔ «ارسال لینک پورتال به مشتری»، مشتری کارمزد را آنلاین می‌پردازد و استعلام چک برگشتی و تسهیلات به‌صورت خودکار اجرا و همین‌جا نمایش داده می‌شود."
                     />
                   )}
                 </div>
@@ -772,6 +802,16 @@ export function CustomerFilePage() {
             onOpenChange={setNameDialogOpen}
             onSaved={applyName}
           />
+
+          {settling && (
+            <CustomerReceivableSettlementDialog
+              receivableId={settling.id}
+              policyNumber={settling.policyNumber}
+              remaining={settling.remaining}
+              onClose={() => setSettling(null)}
+              onSettled={applySettlement}
+            />
+          )}
         </>
       )}
     </div>

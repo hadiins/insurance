@@ -900,6 +900,16 @@ public sealed partial class PoliciesController(
 
         await RestoreForfeitedCommissionsAsync(id, ct);
 
+        // Rule 22's spirit reversed: money already received against the claim belongs to the
+        // agency. Reopening the policy must never silently cancel collected debt, so once any
+        // receipt has touched a receivable of this policy, the cancellation cannot be undone.
+        var receivedReceivables = await dbContext.CustomerReceivables
+            .AnyAsync(r => r.PolicyId == id && r.PaidAmount > 0m, ct);
+        if (receivedReceivables)
+        {
+            return ValidationProblem("بیمه‌نامه دارای مطالبهٔ وصول‌شده است؛ برگشت از ابطال ممکن نیست.");
+        }
+
         // Reopening undoes the cancellation and its debt claim; a later cancel creates it again.
         var openReceivables = await dbContext.CustomerReceivables
             .Where(r => r.PolicyId == id && r.Status == CustomerReceivableStatus.Open)

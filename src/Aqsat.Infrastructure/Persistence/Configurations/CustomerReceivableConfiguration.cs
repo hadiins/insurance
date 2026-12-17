@@ -11,6 +11,7 @@ public sealed class CustomerReceivableConfiguration : AqsatEntityConfiguration<C
         base.Configure(builder);
 
         builder.Property(r => r.Amount).HasPrecision(18, 0);
+        builder.Property(r => r.PaidAmount).HasPrecision(18, 0);
         builder.Property(r => r.Status).HasConversion<byte>().IsRequired();
 
         builder.HasOne(r => r.Customer).WithMany().HasForeignKey(r => r.CustomerId);

@@ -21,17 +21,34 @@ public class CustomerReceivable : AgencyOwnedEntity, IAuditableEntity
 
     public decimal Amount { get; set; }
 
+    /// <summary>Total received against the claim. Partial receipts keep this below Amount and the
+    /// status PartiallyPaid; the claim settles (Settled) only when PaidAmount reaches Amount.</summary>
+    public decimal PaidAmount { get; set; }
+
+    /// <summary>The date the claim was fully settled — set once, when the last receipt arrives.</summary>
+    public DateOnly? SettledOn { get; set; }
+
     /// <summary>The date the debt arose (the cancellation date); aging buckets count from here.</summary>
     public DateOnly IssuedOn { get; set; }
 
     public CustomerReceivableStatus Status { get; set; } = CustomerReceivableStatus.Open;
+
+    /// <summary>The still-owed balance — computed, never stored. Follows rule 21 in spirit: the
+    /// claim stays open (partially paid) until this reaches zero.</summary>
+    public decimal Remaining => Math.Max(0m, Amount - PaidAmount);
 
     Guid IAuditableEntity.PolicyId => PolicyId;
 
     string IAuditableEntity.DescribeChange(AuditAction action) => action switch
     {
         AuditAction.Created => $"ثبت مطالبه از مشتری بابت ابطال بیمه‌نامه: {Amount:#,0} تومان",
-        AuditAction.Updated => "لغو مطالبهٔ مشتری به‌دنبال برگشت از ابطال بیمه‌نامه",
+        AuditAction.Updated => Status switch
+        {
+            CustomerReceivableStatus.Settled => $"تسویهٔ کامل مطالبهٔ مشتری: {PaidAmount:#,0} تومان",
+            CustomerReceivableStatus.PartiallyPaid => $"دریافت بخشی از مطالبهٔ مشتری: {PaidAmount:#,0} از {Amount:#,0} تومان",
+            CustomerReceivableStatus.Cancelled => "لغو مطالبهٔ مشتری به‌دنبال برگشت از ابطال بیمه‌نامه",
+            _ => "تغییر مطالبهٔ مشتری",
+        },
         _ => "تغییر مطالبهٔ مشتری",
     };
 }

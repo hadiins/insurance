@@ -94,9 +94,12 @@ public sealed class InsurerRemittancesController(AppDbContext dbContext, ICurren
 
         // Down-payment and non-installment full-payment receipts have no PaymentAllocation rows —
         // InstallmentIdHint holds the policy's own Id in both cases (no real FK, PaymentConfiguration.cs).
+        // Receivable-settlement receipts are agency money, never remitted to the insurer, so they are
+        // excluded here even though they too carry no allocations.
         var barePayments = await dbContext.Payments
             .AsNoTracking()
             .Where(p => !p.Allocations.Any() && !p.IsDeleted)
+            .Where(p => p.CustomerReceivableId == null)
             .Where(p => !dbContext.InsurerRemittanceLines.Any(l => l.InstallmentId == null && l.PolicyId == p.InstallmentIdHint))
             .Join(dbContext.Policies, p => p.InstallmentIdHint, pol => pol.Id,
                 (p, pol) => new { Insurer = pol.InsurerName ?? orgInsurer ?? "نامشخص", p.Amount, CollectedOn = p.PaidOn })

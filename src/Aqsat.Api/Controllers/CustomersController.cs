@@ -732,12 +732,15 @@ public sealed class CustomersController(
         var payments = await dbContext.Payments.AsNoTracking()
             .Where(p => p.CustomerId == id)
             .Include(p => p.Allocations).ThenInclude(a => a.Installment).ThenInclude(i => i.Policy)
+            .Include(p => p.CustomerReceivable!.Policy)
             .OrderByDescending(p => p.PaidOn)
             .ToListAsync(ct);
         var paymentDtos = payments
             .Select(p => new CustomerPaymentDto(
                 p.Id, p.Amount, p.PaidOn, p.Method, p.ReferenceNo,
-                p.Allocations.Select(a => $"{a.Installment.Policy.PolicyNumber} — قسط {a.Installment.SeqNo}").ToList()))
+                p.CustomerReceivable is { } receivable
+                    ? [$"تسویهٔ مطالبه بیمه‌نامهٔ {receivable.Policy.PolicyNumber}"]
+                    : p.Allocations.Select(a => $"{a.Installment.Policy.PolicyNumber} — قسط {a.Installment.SeqNo}").ToList()))
             .ToList();
 
         // Installments carry the DUE dates — the half of the ledger a payment-only list can never
@@ -778,12 +781,14 @@ public sealed class CustomersController(
             .Select(c => new CustomerCollateralDto(c.Id, c.Policy.PolicyNumber, c.Type.ToString(), c.Amount, c.DueDate, c.Status.ToString()))
             .ToListAsync(ct);
 
-        // مطالبه از مشتری — the debt left behind when a policy is cancelled.
+        // مطالبه از مشتری — the debt left behind when a policy is cancelled. A partly received
+        // claim is still owed (rule 21), so the file shows both the paid and the remaining halves.
         var receivables = await dbContext.CustomerReceivables.AsNoTracking()
             .Where(r => r.CustomerId == id)
             .OrderByDescending(r => r.IssuedOn)
             .Select(r => new CustomerReceivableDto(
-                r.Id, r.Policy.PolicyNumber, r.Amount, r.IssuedOn, r.Status.ToString()))
+                r.Id, r.Policy.PolicyNumber, r.Amount, r.PaidAmount, r.Amount - r.PaidAmount,
+                r.IssuedOn, r.SettledOn, r.Status.ToString()))
             .ToListAsync(ct);
 
         var timeline = await dbContext.AuditEntries.AsNoTracking()
@@ -795,7 +800,10 @@ public sealed class CustomersController(
 
         return Ok(new CustomerFileDto(
             customer.Id, customer.FullName, customer.Mobile, customer.NationalId,
-            policySummaries.Sum(p => p.Balance),
+            // The file's headline balance is what the customer still owes: open installments PLUS
+            // the open parts of cancellation claims (receivables), so a debtor whose policy was
+            // cancelled does not silently drop out of the total.
+            policySummaries.Sum(p => p.Balance) + receivables.Sum(r => r.Remaining),
             policySummaries, paymentDtos, collateral, timeline, receivables,
             customer.Kind, customer.PassportNumber,
             customer.GuarantorName, customer.GuarantorMobile, installments,

@@ -30,6 +30,13 @@ public class Payment : AgencyOwnedEntity
     public Guid? EndorsementId { get; set; }
     public Endorsement? Endorsement { get; set; }
 
+    /// <summary>مطالبه از مشتری — the cancellation debt this receipt settles. Mirror of
+    /// <see cref="EndorsementId"/>: the stored relationship is what makes the remaining amount a
+    /// computed fact (Amount − sum of receipts) rather than a guess. Receipts that settle a claim
+    /// carry no PaymentAllocation rows; they are not collected against any live installment.</summary>
+    public Guid? CustomerReceivableId { get; set; }
+    public CustomerReceivable? CustomerReceivable { get; set; }
+
     /// <summary>Client-supplied idempotency key for this submission. Retries and double-clicks
     /// reuse it; one submission that happens to match an earlier payment does not.</summary>
     public Guid? ClientRequestId { get; set; }

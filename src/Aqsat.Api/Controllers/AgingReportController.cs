@@ -126,18 +126,19 @@ public sealed class AgingReportController(AppDbContext dbContext, TimeProvider t
                 i.SettlementDeadline, i.Amount, allocationsByInstallment.GetValueOrDefault(i.Id) ?? [],
                 thresholdDays, allowanceLadder, today));
 
-        // مطالبه از مشتری — open cancellation debts join the same aging buckets so a debtor whose
+        // مطالبه از مشتری — open cancellation debts (including partially received ones; the claim
+        // stays owed until fully settled, rule 21) join the same aging buckets so a debtor whose
         // policy was cancelled for non-payment is still listed. They carry no allowance provision
         // (the P&L allowance covers installments only), so ProvisionedAmount stays zero for them.
         var openReceivables = await dbContext.CustomerReceivables.AsNoTracking()
-            .Where(r => r.Status == CustomerReceivableStatus.Open)
+            .Where(r => r.Status == CustomerReceivableStatus.Open || r.Status == CustomerReceivableStatus.PartiallyPaid)
             .Select(r => new
             {
                 r.CustomerId,
                 r.Customer.FullName,
                 r.Customer.Mobile,
                 r.IssuedOn,
-                r.Amount,
+                Remaining = r.Amount - r.PaidAmount,
             })
             .ToListAsync(ct);
 
@@ -145,7 +146,7 @@ public sealed class AgingReportController(AppDbContext dbContext, TimeProvider t
             .Select(i => new AgingDebtItem(
                 i.CustomerId, i.FullName, i.Mobile, i.DueDate, i.Balance, provisioned[i.Id], 0m))
             .Concat(openReceivables.Select(r => new AgingDebtItem(
-                r.CustomerId, r.FullName, r.Mobile, r.IssuedOn, r.Amount, 0m, r.Amount)))
+                r.CustomerId, r.FullName, r.Mobile, r.IssuedOn, r.Remaining, 0m, r.Remaining)))
             .ToList();
 
         var rows = debtItems
