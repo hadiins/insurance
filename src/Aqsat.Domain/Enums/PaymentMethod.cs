@@ -40,6 +40,11 @@ public enum PaymentMethod : byte
         /// منفی مبلغ شناسهٔ آن است؛ جمع‌های «وصول‌شده» باید آن را از جمع مثبت‌ها جدا حساب کنند.</summary>
         public const string CancellationRefund = "برگشت ابطال";
 
+        /// <summary>برگشت وجه ابطال: پرداخت ورودی مثبت که هنگام «برگشت از ابطال» ثبت می‌شود و
+        /// برگرداندنِ مبلغ برگشتی از سوی مشتری به همان صندوق/حساب است. مثل CancellationRefund یک
+        /// شناسهٔ رفتاری است، نه دریافتی از مشتری؛ جمع‌های «وصول‌شده» باید آن را کنار بگذارند.</summary>
+        public const string CancellationRefundReversal = "برگشت وجه ابطال";
+
         /// <summary>The only free-text Method values an operator's receipt form may send — one label
         /// per PaymentMethod choice. Reports group on this column, so a foreign/legacy client string
         /// would silently corrupt every method breakdown.</summary>

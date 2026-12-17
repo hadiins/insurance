@@ -45,7 +45,13 @@ public sealed partial class PoliciesController(
     /// <summary>Reason is mandatory on cancel and reopen for the same audit reason.</summary>
     public sealed record CancelPolicyRequest(string? Reason = null);
 
-    public sealed record ReopenPolicyRequest(string? Reason = null);
+    /// <summary>Reason is mandatory. When the cancellation refunded money to the customer, the
+    /// reopened policy must confirm the customer returned it: RefundReturnedOn is the receipt date
+    /// of that returned money and RefundReturnReferenceNo is optional tracking.</summary>
+    public sealed record ReopenPolicyRequest(
+        string? Reason = null,
+        DateOnly? RefundReturnedOn = null,
+        string? RefundReturnReferenceNo = null);
 
     /// <summary>docs/POLICY-NUMBER.md §2/§3 — backs the issuance form's locked
     /// line/agency/year display and its serial suggestion.</summary>
@@ -856,14 +862,23 @@ public sealed partial class PoliciesController(
     /// <summary>
     /// Reverses an operator cancellation. Terminal paths are refused: a policy the credit chain
     /// rejected has no CancellationReason, so it cannot be reopened into Active and bypass
-    /// verification. The payment/settlement guard runs again because cancel and reopen are not
-    /// the only writers of policy status (imports, background work). Pending commission slices
-    /// forfeited at cancel are restored; paid slices are never touched.
+    /// verification. Two paths are reversible:
+    /// - direct cancel: still guarded by <see cref="CancellationBlockerAsync"/> (no payments on file);
+    /// - CancelPolicy endorsement: the refunded money must be confirmed returned by the customer
+    ///   (a positive counter-payment), open installments get their pre-cancellation amount back,
+    ///   and unpaid commission slices forfeited at cancel are restored to the status their
+    ///   installment's money deserves. Paid slices are never touched. Any receipt against the
+    ///   customer receivable still blocks the reopen.
     /// </summary>
     [HttpPut("{id:guid}/reopen")]
     [Authorize(Policy = Permissions.PolicyWrite)]
     public async Task<ActionResult> Reopen(Guid id, [FromBody] ReopenPolicyRequest request, CancellationToken ct)
     {
+        // Serialize the status flip with the payment/endorsement checks so two operators cannot
+        // both reopen and reverse the same refund, or race a cancel.
+        await using var tx = await dbContext.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable, ct);
+
         var policy = await dbContext.Policies.FirstOrDefaultAsync(p => p.Id == id, ct);
         if (policy is null)
         {
@@ -887,19 +902,6 @@ public sealed partial class PoliciesController(
             return ValidationProblem("ثبت دلیل برگشت از ابطال الزامی است.");
         }
 
-        var blocker = await CancellationBlockerAsync(id, ct);
-        if (blocker is not null)
-        {
-            return ValidationProblem($"{blocker} و قابل برگشت نیست.");
-        }
-
-        var target = policy.StatusBeforeCancellation.Value;
-        policy.Status = target == PolicyStatus.Cancelled ? PolicyStatus.Active : target;
-        policy.StatusChangeAction = "reopen";
-        policy.StatusChangeReason = reason;
-
-        await RestoreForfeitedCommissionsAsync(id, ct);
-
         // Rule 22's spirit reversed: money already received against the claim belongs to the
         // agency. Reopening the policy must never silently cancel collected debt, so once any
         // receipt has touched a receivable of this policy, the cancellation cannot be undone.
@@ -908,6 +910,73 @@ public sealed partial class PoliciesController(
         if (receivedReceivables)
         {
             return ValidationProblem("بیمه‌نامه دارای مطالبهٔ وصول‌شده است؛ برگشت از ابطال ممکن نیست.");
+        }
+
+        // The cancellation document that put this policy here, if the operator used the
+        // endorsement path. Null means the direct cancel path (no payments on file).
+        var cancelEndorsement = await dbContext.Endorsements
+            .Where(e => e.PolicyId == id
+                && e.Type == EndorsementTypes.CancelPolicy && e.ReversedAt == null)
+            .OrderByDescending(e => e.IssueDate)
+            .FirstOrDefaultAsync(ct);
+
+        var installments = await dbContext.Installments
+            .Where(i => i.PolicyId == id)
+            .OrderBy(i => i.SeqNo)
+            .ToListAsync(ct);
+
+        var now = DateTimeOffset.UtcNow;
+        if (cancelEndorsement is null)
+        {
+            var blocker = await CancellationBlockerAsync(id, ct);
+            if (blocker is not null)
+            {
+                return ValidationProblem($"{blocker} و قابل برگشت نیست.");
+            }
+        }
+        else
+        {
+            // A cancellation saved before the snapshot column existed closed open installments at
+            // PaidAmount and kept no original amount. Reopening it would leave a shrunken schedule
+            // behind an Active policy, so refuse instead of silently corrupting the money.
+            if (installments.Count > 0 && installments.All(i => i.PreCancellationAmount is null))
+            {
+                return ValidationProblem(
+                    "این ابطال پیش از افزودن قابلیت برگشت از ابطال ثبت شده و مبلغ اصلی اقساط آن نگه داشته نشده است؛ برگشت ممکن نیست.");
+            }
+
+            var refundError = await ReverseCancellationRefundAsync(
+                policy, cancelEndorsement, request, now, ct);
+            if (refundError is not null)
+            {
+                return ValidationProblem(refundError);
+            }
+        }
+
+        // Undo the cancellation's close-at-paid-amount step: every installment that carried a
+        // snapshot gets its original amount back, and its status follows the money actually paid.
+        foreach (var installment in installments.Where(i => i.PreCancellationAmount is not null))
+        {
+            var originalAmount = installment.PreCancellationAmount!.Value;
+            installment.Amount = originalAmount;
+            installment.PreCancellationAmount = null;
+            installment.Status = installment.PaidAmount <= 0m
+                ? InstallmentStatus.Unpaid
+                : installment.PaidAmount >= originalAmount
+                    ? InstallmentStatus.Settled
+                    : InstallmentStatus.Partial;
+        }
+
+        var target = policy.StatusBeforeCancellation.Value;
+        policy.Status = target == PolicyStatus.Cancelled ? PolicyStatus.Active : target;
+        policy.StatusChangeAction = "reopen";
+        policy.StatusChangeReason = reason;
+
+        await RestoreForfeitedCommissionsAsync(policy, installments, now, ct);
+
+        if (cancelEndorsement is not null)
+        {
+            cancelEndorsement.ReversedAt = now;
         }
 
         // Reopening undoes the cancellation and its debt claim; a later cancel creates it again.
@@ -923,7 +992,93 @@ public sealed partial class PoliciesController(
         policy.StatusChangeAction = null;
         policy.StatusChangeReason = null;
 
+        await tx.CommitAsync(ct);
+
         return NoContent();
+    }
+
+    /// <summary>
+    /// The refund money left the agency when the policy was cancelled; reopening is only valid
+    /// once the customer has returned it. Records a positive counter-payment in the same fund and
+    /// links it to the reversed cancellation endorsement, so the cash history stays truthful and
+    /// the collected-money sums can exclude it by its well-known Method label.
+    /// </summary>
+    private async Task<string?> ReverseCancellationRefundAsync(
+        Policy policy, Endorsement cancelEndorsement, ReopenPolicyRequest request,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var refundAmount = cancelEndorsement.RefundAmount ?? 0m;
+        if (refundAmount <= 0m)
+        {
+            // No cash moved at cancellation, so there is nothing to take back.
+            return null;
+        }
+
+        var refundPayments = await dbContext.Payments
+            .Where(p => p.EndorsementId == cancelEndorsement.Id
+                && p.Method == WellKnownPaymentMethods.CancellationRefund && !p.IsDeleted)
+            .ToListAsync(ct);
+        if (refundPayments.Count != 1 || refundPayments[0].Amount != -refundAmount)
+        {
+            return "پرداخت برگشتی این ابطال یافت نشد یا مبلغ آن با سند ابطال نمی‌خواند؛ برگشت از ابطال ممکن نیست.";
+        }
+
+        if (request.RefundReturnedOn is not { } returnedOn)
+        {
+            return "تاریخ دریافت مبلغ برگشتی از مشتری را وارد کنید.";
+        }
+
+        if (!PaymentDateValidator.IsValid(returnedOn))
+        {
+            return PaymentDateValidator.ErrorMessage;
+        }
+
+        var refundPayment = refundPayments[0];
+        if (returnedOn < refundPayment.PaidOn)
+        {
+            return "تاریخ دریافت مبلغ برگشتی نمی‌تواند پیش از تاریخ پرداخت برگشتی باشد.";
+        }
+
+        if (request.RefundReturnReferenceNo is { Length: > 60 })
+        {
+            return "شمارهٔ مرجع دریافت برگشتی باید حداکثر ۶۰ کاراکتر باشد.";
+        }
+
+        var reversal = new Payment
+        {
+            AgencyId = policy.AgencyId,
+            CustomerId = policy.CustomerId,
+            InstallmentIdHint = policy.Id,
+            EndorsementId = cancelEndorsement.Id,
+            ClientRequestId = Guid.NewGuid(),
+            Amount = refundAmount,
+            PaidOn = returnedOn,
+            Method = WellKnownPaymentMethods.CancellationRefundReversal,
+            ReferenceNo = string.IsNullOrWhiteSpace(request.RefundReturnReferenceNo)
+                ? refundPayment.ReferenceNo
+                : request.RefundReturnReferenceNo.Trim(),
+            MethodType = refundPayment.MethodType,
+            CashBoxId = refundPayment.CashBoxId,
+            BankAccountId = refundPayment.BankAccountId,
+            RecordedByUserId = currentUser.UserId,
+        };
+        dbContext.Payments.Add(reversal);
+
+        dbContext.AuditEntries.Add(new AuditEntry
+        {
+            AgencyId = policy.AgencyId,
+            UserId = currentUser.UserId,
+            UserDisplayName = currentUser.DisplayName,
+            EntityType = nameof(Payment),
+            EntityId = reversal.Id,
+            PolicyId = policy.Id,
+            Action = AuditAction.PaymentRecorded,
+            Description = $"دریافت برگشت مبلغ ابطال بیمه‌نامهٔ {policy.PolicyNumber}: {refundAmount:#,0} تومان",
+            OccurredAt = now,
+            IpAddress = CurrentRequestContext.IpAddress,
+        });
+
+        return null;
     }
 
     /// <summary>
@@ -993,22 +1148,63 @@ public sealed partial class PoliciesController(
         }
     }
 
-    private async Task RestoreForfeitedCommissionsAsync(Guid policyId, CancellationToken ct)
+    /// <summary>
+    /// Restores slices forfeited at cancellation to the status the money actually supports: a
+    /// slice whose installment is settled (or the down-payment slice when its receipt exists) is
+    /// Payable again, the rest go back to Pending. The agency's full-policy slice on a cash policy
+    /// is re-derived by <see cref="SyncCashPolicyCommissionAsync"/> so ReleasedAmount follows the
+    /// collected money. Paid slices were never forfeited and are not touched.
+    /// </summary>
+    private async Task RestoreForfeitedCommissionsAsync(
+        Policy policy, IReadOnlyList<Installment> installments, DateTimeOffset now, CancellationToken ct)
     {
-        var marketerSlices = await dbContext.CommissionEntries
-            .Where(c => c.PolicyId == policyId && c.Status == CommissionStatus.Forfeited)
-            .ToListAsync(ct);
-        foreach (var slice in marketerSlices)
+        var downPaymentReceived = policy.DownPayment > 0m && await dbContext.Payments.AsNoTracking()
+            .AnyAsync(p => p.InstallmentIdHint == policy.Id && p.Method == DownPaymentMethod && !p.IsDeleted, ct);
+        var settledIds = installments
+            .Where(i => i.Status == InstallmentStatus.Settled)
+            .Select(i => i.Id)
+            .ToHashSet();
+        bool IsPayable(Guid? installmentId) =>
+            installmentId is null ? downPaymentReceived : settledIds.Contains(installmentId.Value);
+
+        // A policy with no marketer has its slices forfeited by SetMarketer on purpose; those stay
+        // forfeited. Only slices forfeited by the cancellation itself are restored.
+        if (policy.MarketerId is not null)
         {
-            slice.Status = CommissionStatus.Pending;
+            var marketerSlices = await dbContext.CommissionEntries
+                .Where(c => c.PolicyId == policy.Id && c.Status == CommissionStatus.Forfeited)
+                .ToListAsync(ct);
+            foreach (var slice in marketerSlices)
+            {
+                var payable = IsPayable(slice.InstallmentId);
+                slice.Status = payable ? CommissionStatus.Payable : CommissionStatus.Pending;
+                slice.EligibleAt = payable ? now : null;
+            }
         }
 
         var agencySlices = await dbContext.AgencyCommissionEntries
-            .Where(c => c.PolicyId == policyId && c.Status == CommissionStatus.Forfeited)
+            .Where(c => c.PolicyId == policy.Id && c.Status == CommissionStatus.Forfeited)
             .ToListAsync(ct);
         foreach (var slice in agencySlices)
         {
-            slice.Status = CommissionStatus.Pending;
+            if (slice.IsFullPolicySlice)
+            {
+                // Re-derived below through the same path every cash receipt uses.
+                slice.Status = CommissionStatus.Pending;
+                slice.EligibleAt = null;
+                continue;
+            }
+
+            var payable = IsPayable(slice.InstallmentId);
+            slice.Status = payable ? CommissionStatus.Payable : CommissionStatus.Pending;
+            slice.EligibleAt = payable ? now : null;
+            slice.ReleasedAmount = payable ? slice.Amount : 0m;
+        }
+
+        if (!policy.IsInstallment && agencySlices.Any(s => s.IsFullPolicySlice))
+        {
+            var collected = await PolicyCollectedAsync(policy.Id, ct);
+            await SyncCashPolicyCommissionAsync(policy, collected, now, ct);
         }
     }
 

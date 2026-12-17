@@ -40,7 +40,17 @@ public sealed record PolicyFileDto(
     /// <summary>Optimistic-concurrency token for the endorsement form: it must post back the
     /// version it previewed, so a schedule edit made meanwhile cannot be silently overwritten.
     /// Base64 because JSON has no rowversion type.</summary>
-    string? RowVersion = null);
+    string? RowVersion = null,
+    /// <summary>Active CancelPolicy cancellation only: the refund the customer received at
+    /// cancellation and the fund it left, so the reopen form can ask the operator to confirm the
+    /// customer returned it (the server then records the counter-payment). Null otherwise.</summary>
+    PolicyCancellationRefundDto? CancellationRefund = null);
+
+public sealed record PolicyCancellationRefundDto(
+    decimal Amount,
+    DateOnly PaidOn,
+    string? FundName,
+    string? ReferenceNo);
 
 public sealed record PolicyInstallmentDto(
     Guid Id, int SeqNo, DateOnly DueDate, DateOnly SettlementDeadline, decimal Amount, decimal PaidAmount, decimal Balance, string Status, bool IsManuallyEdited, DateOnly? PaidOn = null);

@@ -52,6 +52,11 @@ public class Endorsement : AgencyOwnedEntity, IAuditableEntity
     /// </summary>
     public DateOnly? RefundPaidOn { get; set; }
 
+    /// <summary>CancelPolicy only: when the operator reopened the policy and reversed this
+    /// cancellation endorsement. Null while it is the active cancellation. The row itself is kept
+    /// as history (rule 7: no hard delete).</summary>
+    public DateTimeOffset? ReversedAt { get; set; }
+
     public bool AffectsInstallments { get; set; }
 
     public string? Description { get; set; }

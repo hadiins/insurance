@@ -19,6 +19,7 @@ public sealed class EndorsementConfiguration : AqsatEntityConfiguration<Endorsem
         builder.Property(e => e.RefundAmount).HasPrecision(18, 0);
         builder.Property(e => e.Description).HasMaxLength(500);
         builder.Property(e => e.RefundPaidOn);
+        builder.Property(e => e.ReversedAt);
 
         builder.HasOne(e => e.Policy).WithMany().HasForeignKey(e => e.PolicyId);
 

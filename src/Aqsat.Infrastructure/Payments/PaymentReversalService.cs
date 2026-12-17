@@ -112,7 +112,9 @@ public sealed class PaymentReversalService(AppDbContext dbContext)
                     if (fullPolicyEntry is { Status: not (CommissionStatus.Paid or CommissionStatus.Forfeited) })
                     {
                         var stillCollected = await dbContext.Payments
-                            .Where(p => p.InstallmentIdHint == policy.Id && p.Id != payment.Id && !p.IsDeleted)
+                            .Where(p => p.InstallmentIdHint == policy.Id && p.Id != payment.Id && !p.IsDeleted
+                                && p.Amount > 0m
+                                && p.Method != WellKnownPaymentMethods.CancellationRefundReversal)
                             .SumAsync(p => p.Amount, ct);
 
                         fullPolicyEntry.ReleasedAmount = CommissionRelease.Released(

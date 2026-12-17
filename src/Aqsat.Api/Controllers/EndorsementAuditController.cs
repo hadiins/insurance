@@ -64,7 +64,9 @@ public sealed class EndorsementAuditController(AppDbContext dbContext) : Control
         // path and the import both do), so one grouped read covers every collection rule the system
         // has ever written — down payment included, since its own Payment row is part of the sum.
         var collectedByPolicy = await dbContext.Payments.AsNoTracking()
-            .Where(p => ids.Contains(p.InstallmentIdHint) && !p.IsDeleted)
+            .Where(p => ids.Contains(p.InstallmentIdHint) && !p.IsDeleted && p.Amount > 0m
+                && p.Method != WellKnownPaymentMethods.CancellationRefund
+                && p.Method != WellKnownPaymentMethods.CancellationRefundReversal)
             .GroupBy(p => p.InstallmentIdHint)
             .Select(g => new { PolicyId = g.Key, Amount = g.Sum(x => x.Amount) })
             .ToDictionaryAsync(x => x.PolicyId, x => x.Amount, ct);
@@ -73,7 +75,10 @@ public sealed class EndorsementAuditController(AppDbContext dbContext) : Control
         // not a date estimate. They are a subset of `collectedByPolicy`, shown separately so the
         // report can distinguish "money in" from "money allocated to an endorsement".
         var endorsementCollectedByPolicy = await dbContext.Payments.AsNoTracking()
-            .Where(p => ids.Contains(p.InstallmentIdHint) && p.EndorsementId != null && !p.IsDeleted)
+            .Where(p => ids.Contains(p.InstallmentIdHint) && p.EndorsementId != null && !p.IsDeleted
+                && p.Amount > 0m
+                && p.Method != WellKnownPaymentMethods.CancellationRefund
+                && p.Method != WellKnownPaymentMethods.CancellationRefundReversal)
             .GroupBy(p => p.InstallmentIdHint)
             .Select(g => new { PolicyId = g.Key, Amount = g.Sum(x => x.Amount) })
             .ToDictionaryAsync(x => x.PolicyId, x => x.Amount, ct);
@@ -100,7 +105,10 @@ public sealed class EndorsementAuditController(AppDbContext dbContext) : Control
         // Collected per DOCUMENT, keyed by the stored relationship — the remaining figure the
         // receipt form caps against comes from the same sum the endpoint re-checks.
         var collectedByEndorsement = await dbContext.Payments.AsNoTracking()
-            .Where(p => p.EndorsementId != null && ids.Contains(p.InstallmentIdHint) && !p.IsDeleted)
+            .Where(p => p.EndorsementId != null && ids.Contains(p.InstallmentIdHint) && !p.IsDeleted
+                && p.Amount > 0m
+                && p.Method != WellKnownPaymentMethods.CancellationRefund
+                && p.Method != WellKnownPaymentMethods.CancellationRefundReversal)
             .GroupBy(p => p.EndorsementId!.Value)
             .Select(g => new { EndorsementId = g.Key, Amount = g.Sum(x => x.Amount) })
             .ToDictionaryAsync(x => x.EndorsementId, x => x.Amount, ct);

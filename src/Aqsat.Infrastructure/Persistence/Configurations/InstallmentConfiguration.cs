@@ -11,6 +11,7 @@ public sealed class InstallmentConfiguration : AqsatEntityConfiguration<Installm
         base.Configure(builder);
 
         builder.Property(i => i.Amount).HasPrecision(18, 0);
+        builder.Property(i => i.PreCancellationAmount).HasPrecision(18, 0);
         builder.Property(i => i.PaidAmount).HasPrecision(18, 0);
 
         builder.HasOne(i => i.Policy).WithMany().HasForeignKey(i => i.PolicyId);

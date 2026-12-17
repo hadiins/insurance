@@ -77,8 +77,11 @@ public sealed class TodayController(
         // One query covers both the 7-bar sparkline (today-6 … today) and the baseline it is
         // compared against (today-7 … today-1).
         var windowStart = today.AddDays(-SparklineDays);
+        // «وصول‌شده» is customer money only: cancellation refunds and the counter-payment that
+        // returns them to the fund are cash movements, never collections.
         var paymentRows = await dbContext.Payments.AsNoTracking()
-            .Where(p => p.PaidOn >= windowStart && p.PaidOn <= today)
+            .Where(p => p.PaidOn >= windowStart && p.PaidOn <= today
+                && p.Amount > 0m && p.Method != WellKnownPaymentMethods.CancellationRefundReversal)
             .GroupBy(p => p.PaidOn)
             .Select(g => new { Day = g.Key, Total = g.Sum(p => p.Amount) })
             .ToListAsync(ct);
@@ -135,7 +138,8 @@ public sealed class TodayController(
     {
         var trendStart = today.AddDays(-(TrendDays - 1));
         var rows = await dbContext.Payments.AsNoTracking()
-            .Where(p => p.PaidOn >= trendStart && p.PaidOn <= today)
+            .Where(p => p.PaidOn >= trendStart && p.PaidOn <= today
+                && p.Amount > 0m && p.Method != WellKnownPaymentMethods.CancellationRefundReversal)
             .GroupBy(p => p.PaidOn)
             .Select(g => new { Day = g.Key, Total = g.Sum(p => p.Amount) })
             .ToListAsync(ct);
@@ -157,7 +161,8 @@ public sealed class TodayController(
         var monthStart = TodayMath.StartOfJalaliMonth(today);
 
         var monthCollected = await dbContext.Payments.AsNoTracking()
-            .Where(p => p.PaidOn >= monthStart && p.PaidOn <= today)
+            .Where(p => p.PaidOn >= monthStart && p.PaidOn <= today
+                && p.Amount > 0m && p.Method != WellKnownPaymentMethods.CancellationRefundReversal)
             .SumAsync(p => (decimal?)p.Amount, ct) ?? 0m;
 
         return new TodayGoalDto(
@@ -187,7 +192,8 @@ public sealed class TodayController(
         var remindersFailed = await dbContext.ReminderLogs.AsNoTracking()
             .CountAsync(r => r.SentAt >= dayStartUtc && r.SentAt < dayEndUtc && r.Status == ReminderSendStatus.Failed, ct);
         var receiptsToday = await dbContext.Payments.AsNoTracking()
-            .CountAsync(p => p.PaidOn == today, ct);
+            .CountAsync(p => p.PaidOn == today
+                && p.Amount > 0m && p.Method != WellKnownPaymentMethods.CancellationRefundReversal, ct);
 
         // A bounced cheque's Payment is soft-deleted by the very reversal the bounce performs, and
         // the global soft-delete filter drops the row through the required Payment join — so this

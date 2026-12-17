@@ -186,6 +186,10 @@ public class PolicyCancellationEndpointTests
         var row = Assert.Single(aging!.Rows, r => r.CustomerId == policy.CustomerId);
         Assert.Equal(expected, row.ReceivableOpen);
         Assert.Equal(expected, row.TotalOpen);
+        // A receivable is not an installment: it never inflates the installment count or the
+        // oldest-overdue-installment date.
+        Assert.Equal(0, row.OpenCount);
+        Assert.Null(row.OldestOverdueDueDate);
 
         // Reopening undoes the cancellation and cancels the open claim.
         (await client.PutAsJsonAsync(
@@ -359,6 +363,249 @@ public class PolicyCancellationEndpointTests
         Assert.DoesNotContain(file!.Receivables, r => r.PolicyNumber == policy.PolicyNumber);
     }
 
+    [Fact]
+    public async Task Endorsement_cancel_then_reopen_restores_schedule_commissions_and_reverses_the_refund()
+    {
+        var (client, lineId, agencyId) = await SeedAsync();
+        var today = IranClock.Today();
+        var start = today.AddDays(-70);
+        var marketer = await CreateMarketerWithRateAsync(client, lineId, 10m, start.AddDays(-1));
+        var policy = await CreateInstallmentPolicyAsync(client, lineId, marketer.Id, start, agencyCommissionPercent: 5m);
+        var (firstInstallmentId, cashBoxId) = await PrepareActiveInstallmentPolicyAsync(client, agencyId, policy.PolicyId);
+
+        var before = new List<(Guid Id, int SeqNo, decimal Amount)>();
+        await using (var verify = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            AgencyContext.Current = agencyId;
+            var rows = await verify.Installments.AsNoTracking()
+                .Where(i => i.PolicyId == policy.PolicyId)
+                .OrderBy(i => i.SeqNo)
+                .Select(i => new { i.Id, i.SeqNo, i.Amount })
+                .ToListAsync();
+            before.AddRange(rows.Select(r => (r.Id, r.SeqNo, r.Amount)));
+        }
+        Assert.Equal(3, before.Count);
+        Assert.Equal(firstInstallmentId, before[0].Id);
+
+        // Fully pay the first installment so its commission slices are Payable before the cancel.
+        await RecordPaymentAsync(client, firstInstallmentId, cashBoxId, before[0].Amount, today);
+
+        const decimal refundAmount = 300_000m;
+        var cancelRequest = new CreateEndorsementRequest(
+            EndorsementTypes.CancelPolicy, today, null, 0m, 0m, 0m, true,
+            "انصراف مشتری از ادامهٔ بیمه‌نامه",
+            RefundAmount: refundAmount, RefundPaidOn: today, RefundMethodType: "Cash",
+            RefundCashBoxId: cashBoxId, RefundReferenceNo: "REF-OUT-1");
+        var saveResponse = await client.PostAsJsonAsync(
+            $"/api/policies/{policy.PolicyId}/endorsements", cancelRequest);
+        saveResponse.EnsureSuccessStatusCode();
+        var cancelEndorsement = (await saveResponse.Content.ReadFromJsonAsync<EndorsementResultDto>())!;
+
+        await using (var verify = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            AgencyContext.Current = agencyId;
+            var installments = await verify.Installments.AsNoTracking()
+                .Where(i => i.PolicyId == policy.PolicyId).OrderBy(i => i.SeqNo).ToListAsync();
+            Assert.All(installments, i => Assert.Equal(InstallmentStatus.Settled, i.Status));
+            Assert.All(installments, i => Assert.Equal(i.PaidAmount, i.Amount));
+            // Every installment keeps its pre-cancellation amount as a snapshot; the already-settled
+            // one is not closed at PaidAmount again.
+            Assert.Equal(before[0].Amount, installments[0].Amount);
+            Assert.Equal(before.Select(b => (decimal?)b.Amount),
+                installments.Select(i => i.PreCancellationAmount));
+
+            var marketerSlices = await verify.CommissionEntries.AsNoTracking()
+                .Where(c => c.PolicyId == policy.PolicyId).ToListAsync();
+            Assert.NotEmpty(marketerSlices);
+            Assert.All(marketerSlices, s => Assert.Equal(CommissionStatus.Forfeited, s.Status));
+
+            var agencySlices = await verify.AgencyCommissionEntries.AsNoTracking()
+                .Where(c => c.PolicyId == policy.PolicyId).ToListAsync();
+            Assert.Equal(3, agencySlices.Count);
+            Assert.All(agencySlices, s => Assert.Equal(CommissionStatus.Forfeited, s.Status));
+
+            var refundPayment = await verify.Payments.AsNoTracking().SingleAsync(p =>
+                p.EndorsementId == cancelEndorsement.Id && p.Method == WellKnownPaymentMethods.CancellationRefund);
+            Assert.Equal(-refundAmount, refundPayment.Amount);
+            Assert.Equal(cashBoxId, refundPayment.CashBoxId);
+        }
+
+        // Reopening after a refund requires the customer's return date — money did leave the fund.
+        var missingDate = await client.PutAsJsonAsync(
+            $"/api/policies/{policy.PolicyId}/reopen", new { reason = "ابطال اشتباه ثبت شده بود" });
+        Assert.Equal(HttpStatusCode.BadRequest, missingDate.StatusCode);
+        Assert.Contains("تاریخ دریافت", await missingDate.Content.ReadAsStringAsync());
+
+        var reopen = await client.PutAsJsonAsync(
+            $"/api/policies/{policy.PolicyId}/reopen",
+            new { reason = "ابطال اشتباه ثبت شده بود", refundReturnedOn = today, refundReturnReferenceNo = "REF-IN-1" });
+        Assert.Equal(HttpStatusCode.NoContent, reopen.StatusCode);
+
+        await using (var verify = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            AgencyContext.Current = agencyId;
+            var row = await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == policy.PolicyId);
+            Assert.Equal(PolicyStatus.Active, row.Status);
+
+            var endorsement = await verify.Endorsements.AsNoTracking().SingleAsync(e => e.Id == cancelEndorsement.Id);
+            Assert.NotNull(endorsement.ReversedAt);
+
+            var installments = await verify.Installments.AsNoTracking()
+                .Where(i => i.PolicyId == policy.PolicyId).OrderBy(i => i.SeqNo).ToListAsync();
+            for (var index = 0; index < before.Count; index++)
+            {
+                Assert.Equal(before[index].Amount, installments[index].Amount);
+                Assert.Null(installments[index].PreCancellationAmount);
+            }
+            Assert.Equal(InstallmentStatus.Settled, installments[0].Status);
+            Assert.Equal(InstallmentStatus.Unpaid, installments[1].Status);
+
+            var marketerSlices = await verify.CommissionEntries.AsNoTracking()
+                .Where(c => c.PolicyId == policy.PolicyId).ToListAsync();
+            Assert.Equal(CommissionStatus.Payable,
+                marketerSlices.Single(s => s.InstallmentId == before[0].Id).Status);
+            Assert.All(marketerSlices.Where(s => s.InstallmentId != before[0].Id),
+                s => Assert.Equal(CommissionStatus.Pending, s.Status));
+
+            var agencySlices = await verify.AgencyCommissionEntries.AsNoTracking()
+                .Where(c => c.PolicyId == policy.PolicyId).ToListAsync();
+            var settledAgency = agencySlices.Single(s => s.InstallmentId == before[0].Id);
+            Assert.Equal(CommissionStatus.Payable, settledAgency.Status);
+            Assert.Equal(settledAgency.Amount, settledAgency.ReleasedAmount);
+            Assert.All(agencySlices.Where(s => s.InstallmentId != before[0].Id), s =>
+            {
+                Assert.Equal(CommissionStatus.Pending, s.Status);
+                Assert.Equal(0m, s.ReleasedAmount);
+            });
+
+            var reversal = await verify.Payments.AsNoTracking().SingleAsync(p =>
+                p.Method == WellKnownPaymentMethods.CancellationRefundReversal
+                && p.EndorsementId == cancelEndorsement.Id);
+            Assert.Equal(refundAmount, reversal.Amount);
+            Assert.Equal(cashBoxId, reversal.CashBoxId);
+            Assert.Equal(today, reversal.PaidOn);
+            Assert.Equal("REF-IN-1", reversal.ReferenceNo);
+
+            Assert.True(await verify.AuditEntries.AsNoTracking().AnyAsync(a =>
+                a.PolicyId == policy.PolicyId && a.Description.Contains("دریافت برگشت مبلغ ابطال")));
+        }
+    }
+
+    [Fact]
+    public async Task Reopen_after_zero_refund_endorsement_cancel_needs_no_refund_date_and_restores_partial_installment()
+    {
+        var (client, lineId, agencyId) = await SeedAsync();
+        var today = IranClock.Today();
+        var start = today.AddDays(-70);
+        var policy = await CreateInstallmentPolicyAsync(client, lineId, null, start);
+        var (installmentId, cashBoxId) = await PrepareActiveInstallmentPolicyAsync(client, agencyId, policy.PolicyId);
+
+        decimal firstAmount;
+        await using (var verify = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            AgencyContext.Current = agencyId;
+            firstAmount = await verify.Installments.AsNoTracking()
+                .Where(i => i.Id == installmentId).Select(i => i.Amount).SingleAsync();
+        }
+        const decimal paid = 500_000m;
+        await RecordPaymentAsync(client, installmentId, cashBoxId, paid, today);
+
+        var cancelRequest = new CreateEndorsementRequest(
+            EndorsementTypes.CancelPolicy, today, null, 0m, 0m, 0m, true,
+            "انصراف مشتری بدون برگشت وجه",
+            RefundAmount: 0m, RefundPaidOn: today, RefundMethodType: "Cash");
+        (await client.PostAsJsonAsync($"/api/policies/{policy.PolicyId}/endorsements", cancelRequest))
+            .EnsureSuccessStatusCode();
+
+        var reopen = await client.PutAsJsonAsync(
+            $"/api/policies/{policy.PolicyId}/reopen", new { reason = "ابطال اشتباه ثبت شده بود" });
+        Assert.Equal(HttpStatusCode.NoContent, reopen.StatusCode);
+
+        await using (var verify = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            AgencyContext.Current = agencyId;
+            var installment = await verify.Installments.AsNoTracking().SingleAsync(i => i.Id == installmentId);
+            Assert.Equal(firstAmount, installment.Amount);
+            Assert.Equal(paid, installment.PaidAmount);
+            Assert.Equal(InstallmentStatus.Partial, installment.Status);
+            Assert.Null(installment.PreCancellationAmount);
+
+            Assert.False(await verify.Payments.AsNoTracking().AnyAsync(p =>
+                p.InstallmentIdHint == policy.PolicyId
+                && p.Method == WellKnownPaymentMethods.CancellationRefundReversal));
+        }
+    }
+
+    [Fact]
+    public async Task Reopen_of_an_endorsement_cancel_is_refused_once_the_receivable_has_a_receipt()
+    {
+        var (client, lineId, agencyId) = await SeedAsync();
+        var today = IranClock.Today();
+        var start = today.AddDays(-70);
+        var policy = await CreateInstallmentPolicyAsync(client, lineId, null, start);
+        var (installmentId, cashBoxId) = await PrepareActiveInstallmentPolicyAsync(client, agencyId, policy.PolicyId);
+        await RecordPaymentAsync(client, installmentId, cashBoxId, 100_000m, today);
+
+        var cancelRequest = new CreateEndorsementRequest(
+            EndorsementTypes.CancelPolicy, today, null, 0m, 0m, 0m, true,
+            "انصراف مشتری از ادامهٔ بیمه‌نامه",
+            RefundAmount: 0m, RefundPaidOn: today, RefundMethodType: "Cash");
+        (await client.PostAsJsonAsync($"/api/policies/{policy.PolicyId}/endorsements", cancelRequest))
+            .EnsureSuccessStatusCode();
+
+        Guid receivableId;
+        await using (var verify = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            AgencyContext.Current = agencyId;
+            receivableId = await verify.CustomerReceivables.AsNoTracking()
+                .Where(r => r.PolicyId == policy.PolicyId).Select(r => r.Id).SingleAsync();
+        }
+
+        (await client.PostAsJsonAsync($"/api/receivables/{receivableId}/settle",
+            new SettleReceivableRequest(10_000m, today, "نقدی", MethodType: PaymentMethod.Cash)))
+            .EnsureSuccessStatusCode();
+
+        var reopen = await client.PutAsJsonAsync(
+            $"/api/policies/{policy.PolicyId}/reopen", new { reason = "ابطال اشتباه ثبت شده بود" });
+        Assert.Equal(HttpStatusCode.BadRequest, reopen.StatusCode);
+        Assert.Contains("وصول‌شده", await reopen.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Reopen_refuses_a_cancel_endorsement_that_has_no_installment_snapshot()
+    {
+        var (client, lineId, agencyId) = await SeedAsync();
+        var today = IranClock.Today();
+        var start = today.AddDays(-70);
+        var policy = await CreateInstallmentPolicyAsync(client, lineId, null, start);
+        await PrepareActiveInstallmentPolicyAsync(client, agencyId, policy.PolicyId);
+
+        var cancelRequest = new CreateEndorsementRequest(
+            EndorsementTypes.CancelPolicy, today, null, 0m, 0m, 0m, true,
+            "انصراف مشتری بدون برگشت وجه",
+            RefundAmount: 0m, RefundPaidOn: today, RefundMethodType: "Cash");
+        (await client.PostAsJsonAsync($"/api/policies/{policy.PolicyId}/endorsements", cancelRequest))
+            .EnsureSuccessStatusCode();
+
+        // Simulate a cancellation saved before PreCancellationAmount existed.
+        await using (var legacy = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            AgencyContext.Current = agencyId;
+            var rows = await legacy.Installments.Where(i => i.PolicyId == policy.PolicyId).ToListAsync();
+            foreach (var row in rows)
+            {
+                row.PreCancellationAmount = null;
+            }
+
+            await legacy.SaveChangesAsync();
+        }
+
+        var reopen = await client.PutAsJsonAsync(
+            $"/api/policies/{policy.PolicyId}/reopen", new { reason = "ابطال اشتباه ثبت شده بود" });
+        Assert.Equal(HttpStatusCode.BadRequest, reopen.StatusCode);
+        Assert.Contains("پیش از افزودن قابلیت برگشت", await reopen.Content.ReadAsStringAsync());
+    }
+
     private async Task<(HttpClient Client, Guid LineId, Guid AgencyId)> SeedAsync()
     {
         await using var seedContext = TestDbContextFactory.Create(TestCollections.Api2);
@@ -381,7 +628,7 @@ public class PolicyCancellationEndpointTests
     }
 
     private static async Task<MarketerDto> CreateMarketerWithRateAsync(
-        HttpClient client, Guid lineId, decimal ratePercent)
+        HttpClient client, Guid lineId, decimal ratePercent, DateOnly? effectiveFrom = null)
     {
         var response = await client.PostAsJsonAsync(
             "/api/marketers", new CreateMarketerRequest("بازاریاب ابطال", "09121119999", null, "Independent", null));
@@ -390,7 +637,7 @@ public class PolicyCancellationEndpointTests
 
         (await client.PostAsJsonAsync(
             $"/api/marketers/{marketer!.Id}/rates",
-            new SetMarketerRateRequest(lineId, ratePercent, IranClock.Today().AddDays(-15))))
+            new SetMarketerRateRequest(lineId, ratePercent, effectiveFrom ?? IranClock.Today().AddDays(-15))))
             .EnsureSuccessStatusCode();
 
         return marketer;
@@ -426,14 +673,15 @@ public class PolicyCancellationEndpointTests
     }
 
     private static async Task<CreatePolicyResultDto> CreateInstallmentPolicyAsync(
-        HttpClient client, Guid lineId, Guid? marketerId, DateOnly issueDate)
+        HttpClient client, Guid lineId, Guid? marketerId, DateOnly issueDate, decimal? agencyCommissionPercent = null)
     {
         var response = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
             $"POL-CAN-{Guid.NewGuid():N}"[..16], lineId, null, "مشتری ابطال", null, null,
             Vehicle: new VehicleInput("۴۴د۴۴۴", null, null, null, null, null),
             Property: null,
             issueDate, issueDate, issueDate.AddYears(1),
-            10_000_000m, 0m, marketerId, null, false));
+            10_000_000m, 0m, marketerId, null, false,
+            AgencyCommissionPercent: agencyCommissionPercent));
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<CreatePolicyResultDto>())!;
     }

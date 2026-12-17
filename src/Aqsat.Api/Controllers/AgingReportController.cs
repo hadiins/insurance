@@ -142,11 +142,14 @@ public sealed class AgingReportController(AppDbContext dbContext, TimeProvider t
             })
             .ToListAsync(ct);
 
+        // Receivables join the money buckets but are not installments: OpenCount and
+        // OldestOverdueDueDate stay installment-only so the «تعداد قسط باز» column and the
+        // oldest-installment date keep their meaning.
         var debtItems = openInstallments
             .Select(i => new AgingDebtItem(
-                i.CustomerId, i.FullName, i.Mobile, i.DueDate, i.Balance, provisioned[i.Id], 0m))
+                i.CustomerId, i.FullName, i.Mobile, i.DueDate, i.Balance, provisioned[i.Id], 0m, IsInstallment: true))
             .Concat(openReceivables.Select(r => new AgingDebtItem(
-                r.CustomerId, r.FullName, r.Mobile, r.IssuedOn, r.Remaining, 0m, r.Remaining)))
+                r.CustomerId, r.FullName, r.Mobile, r.IssuedOn, r.Remaining, 0m, r.Remaining, IsInstallment: false)))
             .ToList();
 
         var rows = debtItems
@@ -158,13 +161,13 @@ public sealed class AgingReportController(AppDbContext dbContext, TimeProvider t
                     g.Key.CustomerId,
                     g.Key.FullName,
                     g.Key.Mobile,
-                    OpenCount: buckets.Count,
+                    OpenCount: buckets.Count(i => i.IsInstallment),
                     CurrentAmount: buckets.Where(i => i.DueDate >= today).Sum(i => i.Balance),
                     Overdue1To30: buckets.Where(i => DaysOverdue(i.DueDate, today) is >= 1 and <= 30).Sum(i => i.Balance),
                     Overdue31To60: buckets.Where(i => DaysOverdue(i.DueDate, today) is >= 31 and <= 60).Sum(i => i.Balance),
                     Overdue60Plus: buckets.Where(i => DaysOverdue(i.DueDate, today) > 60).Sum(i => i.Balance),
                     TotalOpen: buckets.Sum(i => i.Balance),
-                    OldestOverdueDueDate: buckets.Where(i => i.DueDate < today).Select(i => (DateOnly?)i.DueDate).Min(),
+                    OldestOverdueDueDate: buckets.Where(i => i.IsInstallment && i.DueDate < today).Select(i => (DateOnly?)i.DueDate).Min(),
                     ProvisionedAmount: buckets.Sum(i => i.Provisioned),
                     ReceivableOpen: buckets.Sum(i => i.ReceivableOpen));
             })
@@ -198,5 +201,5 @@ public sealed class AgingReportController(AppDbContext dbContext, TimeProvider t
 
     private sealed record AgingDebtItem(
         Guid CustomerId, string FullName, string? Mobile, DateOnly DueDate, decimal Balance,
-        decimal Provisioned, decimal ReceivableOpen);
+        decimal Provisioned, decimal ReceivableOpen, bool IsInstallment);
 }

@@ -144,9 +144,7 @@ public sealed partial class PoliciesController
         // Cancelled policy: skip re-derivation so the forfeited slice stays forfeited.
         if (!policy.IsInstallment && !isCancel)
         {
-            var collected = await dbContext.Payments.AsNoTracking()
-                .Where(p => p.InstallmentIdHint == policy.Id && !p.IsDeleted)
-                .SumAsync(p => p.Amount, ct);
+            var collected = await PolicyCollectedAsync(policy.Id, ct);
             await SyncCashPolicyCommissionAsync(policy, collected, DateTimeOffset.UtcNow, ct);
             await dbContext.SaveChangesAsync(ct);
         }
@@ -272,9 +270,7 @@ public sealed partial class PoliciesController
             return ValidationProblem("برای بیمه‌نامهٔ لغوشده یا نهایی‌نشده نمی‌توان دریافت ثبت کرد.");
         }
 
-        var policyCollected = await dbContext.Payments.AsNoTracking()
-            .Where(p => p.InstallmentIdHint == policy.Id && !p.IsDeleted)
-            .SumAsync(p => p.Amount, ct);
+        var policyCollected = await PolicyCollectedAsync(policy.Id, ct);
         var policyRemainingBefore = policy.TotalReceivable - policyCollected;
 
         if (policyRemainingBefore <= 0m)
@@ -414,13 +410,16 @@ public sealed partial class PoliciesController
     }
 
     /// <summary>Positive receipts on a policy (down payment / full payment or its installments).
-    /// Cancellation refunds are negative Payments and never count as collected money.</summary>
+    /// Cancellation refunds are negative Payments and never count as collected money; the positive
+    /// counter-payment recorded when a cancellation is reversed (برگشت وجه ابطال) is not customer
+    /// money either — it only returns the refunded cash to the fund — so it is excluded by method.</summary>
     private async Task<decimal> PolicyCollectedAsync(Guid policyId, CancellationToken ct)
     {
         var installmentIds = dbContext.Installments.AsNoTracking()
             .Where(i => i.PolicyId == policyId).Select(i => i.Id);
         return await dbContext.Payments.AsNoTracking()
             .Where(p => !p.IsDeleted && p.Amount > 0m
+                && p.Method != WellKnownPaymentMethods.CancellationRefundReversal
                 && (p.InstallmentIdHint == policyId || installmentIds.Contains(p.InstallmentIdHint)))
             .SumAsync(p => p.Amount, ct);
     }
@@ -433,7 +432,9 @@ public sealed partial class PoliciesController
             {
                 p.TotalReceivable,
                 Collected = dbContext.Payments
-                    .Where(x => x.InstallmentIdHint == policyId && !x.IsDeleted)
+                    .Where(x => x.InstallmentIdHint == policyId && !x.IsDeleted
+                        && x.Method != WellKnownPaymentMethods.CancellationRefund
+                        && x.Method != WellKnownPaymentMethods.CancellationRefundReversal)
                     .Sum(x => x.Amount),
             })
             .FirstOrDefaultAsync(ct);
@@ -449,7 +450,9 @@ public sealed partial class PoliciesController
             {
                 Collectible = e.CollectibleAmount ?? 0m,
                 Collected = dbContext.Payments
-                    .Where(x => x.EndorsementId == endorsementId && !x.IsDeleted)
+                    .Where(x => x.EndorsementId == endorsementId && !x.IsDeleted
+                        && x.Method != WellKnownPaymentMethods.CancellationRefund
+                        && x.Method != WellKnownPaymentMethods.CancellationRefundReversal)
                     .Sum(x => x.Amount),
             })
             .FirstOrDefaultAsync(ct);
@@ -683,12 +686,20 @@ public sealed partial class PoliciesController
             .ToListAsync(ct);
         foreach (var slice in agencySlices) slice.Status = CommissionStatus.Forfeited;
 
-        // Close open installments at paid amount
-        var openInstallments = await dbContext.Installments
-            .Where(i => i.PolicyId == policyId && i.Status != InstallmentStatus.Settled)
+        // Snapshot every installment's pre-cancellation amount (reopen restores the schedule from
+        // it, and its presence marks a cancellation this version can safely reverse). Open
+        // installments are then closed at what the customer actually paid.
+        var installments = await dbContext.Installments
+            .Where(i => i.PolicyId == policyId)
             .ToListAsync(ct);
-        foreach (var inst in openInstallments)
+        foreach (var inst in installments)
         {
+            inst.PreCancellationAmount = inst.Amount;
+            if (inst.Status == InstallmentStatus.Settled)
+            {
+                continue;
+            }
+
             inst.Amount = inst.PaidAmount;
             inst.Status = InstallmentStatus.Settled;
         }
@@ -889,10 +900,7 @@ public sealed partial class PoliciesController
         // schedule, so its receipts are summed here.
         if (!policy.IsInstallment)
         {
-            var collected = (downPaymentReceived ? policy.DownPayment : 0m)
-                + await dbContext.Payments.AsNoTracking()
-                    .Where(p => p.InstallmentIdHint == policy.Id && p.Method != DownPaymentMethod && !p.IsDeleted)
-                    .SumAsync(p => p.Amount, ct);
+            var collected = await PolicyCollectedAsync(policy.Id, ct);
 
             if (newTotal < collected)
             {
@@ -985,9 +993,7 @@ public sealed partial class PoliciesController
                 // The same three numbers the save path writes (SyncCashPolicyCommissionAsync): the
                 // re-derived slice, and the part of it the money collected so far releases. Without
                 // the second figure the form hid why a recorded commission was not yet payable.
-                var collectedForRelease = await dbContext.Payments.AsNoTracking()
-                    .Where(p => p.InstallmentIdHint == policy.Id && !p.IsDeleted)
-                    .SumAsync(p => p.Amount, ct);
+                var collectedForRelease = await PolicyCollectedAsync(policy.Id, ct);
                 var expectedAfter = CommissionRelease.Expected(newNetPremium, cashRatePercent);
 
                 commissionAfter = new EndorsementCommissionTotalsDto(
@@ -1112,10 +1118,14 @@ public sealed partial class PoliciesController
                 CustomerFullName = e.Policy.Customer.FullName,
                 PolicyTotal = e.Policy.TotalReceivable,
                 CollectedOnDocument = dbContext.Payments
-                    .Where(p => p.EndorsementId == e.Id && !p.IsDeleted)
+                    .Where(p => p.EndorsementId == e.Id && !p.IsDeleted
+                        && p.Method != WellKnownPaymentMethods.CancellationRefund
+                        && p.Method != WellKnownPaymentMethods.CancellationRefundReversal)
                     .Sum(p => (decimal?)p.Amount) ?? 0m,
                 CollectedOnPolicy = dbContext.Payments
-                    .Where(p => p.InstallmentIdHint == e.PolicyId && !p.IsDeleted)
+                    .Where(p => p.InstallmentIdHint == e.PolicyId && !p.IsDeleted
+                        && p.Method != WellKnownPaymentMethods.CancellationRefund
+                        && p.Method != WellKnownPaymentMethods.CancellationRefundReversal)
                     .Sum(p => (decimal?)p.Amount) ?? 0m,
             })
             .ToListAsync(ct);

@@ -1789,6 +1789,9 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<DateOnly?>("RefundPaidOn")
                         .HasColumnType("date");
 
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -2375,6 +2378,10 @@ namespace Aqsat.Infrastructure.Migrations
 
                     b.Property<Guid>("PolicyId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("PreCancellationAmount")
+                        .HasPrecision(18)
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<DateTimeOffset?>("RemittedAt")
                         .HasColumnType("datetimeoffset");

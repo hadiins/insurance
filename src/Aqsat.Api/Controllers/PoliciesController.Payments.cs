@@ -103,14 +103,14 @@ public sealed partial class PoliciesController
             System.Data.IsolationLevel.Serializable, ct);
 
         var existing = await dbContext.Payments.AsNoTracking().FirstOrDefaultAsync(
-            p => p.InstallmentIdHint == policy.Id && p.Method != DownPaymentMethod && !p.IsDeleted, ct);
+            p => p.InstallmentIdHint == policy.Id && p.Method != DownPaymentMethod && p.Method != WellKnownPaymentMethods.CancellationRefund && p.Method != WellKnownPaymentMethods.CancellationRefundReversal && !p.IsDeleted, ct);
         if (existing is not null)
         {
             return Ok(new RecordFullPaymentResultDto(existing.Id, existing.Amount));
         }
 
         var existingSameSubmission = await dbContext.Payments.AsNoTracking().FirstOrDefaultAsync(
-            p => p.InstallmentIdHint == policy.Id && p.PaidOn == request.PaidOn && p.Amount == request.Amount, ct);
+            p => p.InstallmentIdHint == policy.Id && p.PaidOn == request.PaidOn && p.Amount == request.Amount && p.Method != WellKnownPaymentMethods.CancellationRefund && p.Method != WellKnownPaymentMethods.CancellationRefundReversal, ct);
         if (existingSameSubmission is not null)
         {
             return Ok(new RecordFullPaymentResultDto(existingSameSubmission.Id, existingSameSubmission.Amount));
@@ -182,7 +182,8 @@ public sealed partial class PoliciesController
         // the slice is released in proportion to what the policy has collected, so a full payment
         // releases it whole and a later partial receipt (endorsement) releases its own share.
         var collectedAfter = await dbContext.Payments.AsNoTracking()
-            .Where(p => p.InstallmentIdHint == policy.Id && !p.IsDeleted)
+            .Where(p => p.InstallmentIdHint == policy.Id && !p.IsDeleted && p.Amount > 0m
+                && p.Method != WellKnownPaymentMethods.CancellationRefundReversal)
             .SumAsync(p => p.Amount, ct) + payment.Amount;
         await SyncCashPolicyCommissionAsync(policy, collectedAfter, occurredAt, ct);
 
@@ -198,7 +199,7 @@ public sealed partial class PoliciesController
             }
 
             var raced = await dbContext.Payments.AsNoTracking().FirstOrDefaultAsync(
-                p => p.InstallmentIdHint == policy.Id && p.PaidOn == request.PaidOn && p.Amount == request.Amount, ct);
+                p => p.InstallmentIdHint == policy.Id && p.PaidOn == request.PaidOn && p.Amount == request.Amount && p.Method != WellKnownPaymentMethods.CancellationRefund && p.Method != WellKnownPaymentMethods.CancellationRefundReversal, ct);
             if (raced is not null)
             {
                 return Ok(new RecordFullPaymentResultDto(raced.Id, raced.Amount));

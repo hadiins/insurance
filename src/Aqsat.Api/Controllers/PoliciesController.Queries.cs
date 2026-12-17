@@ -2,6 +2,7 @@ using Aqsat.Api.Contracts;
 using Aqsat.Application.Auth;
 using Aqsat.Application.Commission;
 using Aqsat.Application.Common;
+using Aqsat.Application.Endorsements;
 using Aqsat.Application.Numbering;
 using Aqsat.Application.Schedule;
 using Aqsat.Domain;
@@ -134,7 +135,10 @@ public sealed partial class PoliciesController
         // A non-installment policy's one "record-full-payment" receipt carries no Method sentinel —
         // any Payment hinting at this policy that isn't the down-payment marker is the full payment.
         var isFullyPaid = !policy.IsInstallment && await dbContext.Payments.AsNoTracking()
-            .AnyAsync(p => p.InstallmentIdHint == policy.Id && p.Method != DownPaymentMethod, ct);
+            .AnyAsync(p => p.InstallmentIdHint == policy.Id && p.Method != DownPaymentMethod
+                && p.Method != WellKnownPaymentMethods.CancellationRefund
+                && p.Method != WellKnownPaymentMethods.CancellationRefundReversal
+                && !p.IsDeleted, ct);
 
         return Ok(new PolicyReceiptStatusDto(
             policy.Id, policy.PolicyNumber, policy.Customer.FullName, policy.IsInstallment, isScheduled,
@@ -202,11 +206,56 @@ public sealed partial class PoliciesController
         var downPaymentReceived = policy.DownPayment > 0 && await dbContext.Payments.AsNoTracking()
             .AnyAsync(p => p.InstallmentIdHint == policy.Id && p.Method == DownPaymentMethod && !p.IsDeleted, ct);
 
+        // What the reopen dialog needs: the active cancellation endorsement's refund and the cash
+        // fund it left, so the operator can confirm the customer returned the money.
+        PolicyCancellationRefundDto? cancellationRefund = null;
+        if (policy.Status == PolicyStatus.Cancelled)
+        {
+            var activeCancel = await dbContext.Endorsements.AsNoTracking()
+                .Where(e => e.PolicyId == id && e.Type == EndorsementTypes.CancelPolicy
+                    && e.ReversedAt == null && e.RefundAmount > 0m)
+                .OrderByDescending(e => e.IssueDate)
+                .Select(e => new { e.Id, e.RefundAmount, e.RefundPaidOn })
+                .FirstOrDefaultAsync(ct);
+            if (activeCancel is not null)
+            {
+                var refundPayment = await dbContext.Payments.AsNoTracking()
+                    .Where(p => p.EndorsementId == activeCancel.Id
+                        && p.Method == WellKnownPaymentMethods.CancellationRefund && !p.IsDeleted)
+                    .Select(p => new { p.PaidOn, p.ReferenceNo, p.CashBoxId, p.BankAccountId })
+                    .FirstOrDefaultAsync(ct);
+
+                string? fundName = null;
+                if (refundPayment?.CashBoxId is { } boxId)
+                {
+                    fundName = await dbContext.CashBoxes.AsNoTracking()
+                        .Where(b => b.Id == boxId).Select(b => b.Name).FirstOrDefaultAsync(ct);
+                }
+                else if (refundPayment?.BankAccountId is { } accountId)
+                {
+                    var account = await dbContext.BankAccounts.AsNoTracking()
+                        .Where(a => a.Id == accountId)
+                        .Select(a => new { a.BankName, a.AccountNumber }).FirstOrDefaultAsync(ct);
+                    if (account is not null)
+                    {
+                        fundName = $"{account.BankName} — {account.AccountNumber}";
+                    }
+                }
+
+                cancellationRefund = new PolicyCancellationRefundDto(
+                    activeCancel.RefundAmount!.Value,
+                    refundPayment?.PaidOn ?? activeCancel.RefundPaidOn ?? IranClock.Today(),
+                    fundName,
+                    refundPayment?.ReferenceNo);
+            }
+        }
+
         return Ok(new PolicyFileDto(
             policy.Id, policy.PolicyNumber, policy.CustomerId, policy.Customer.FullName, policy.InsuranceLine.NameFa, policy.Status.ToString(),
             policy.NetPremium, policy.ServiceFee, policy.Levies, policy.VatAmount, policy.TotalReceivable, policy.DownPayment,
             policy.DownPaymentDueDate, downPaymentReceived, policy.Marketer?.FullName, policy.MarketerId,
             installments, endorsements, commissions, timeline,
-            policy.CancellationReason, policy.CancelledAt, Convert.ToBase64String(policy.RowVersion)));
+            policy.CancellationReason, policy.CancelledAt, Convert.ToBase64String(policy.RowVersion),
+            cancellationRefund));
     }
 }

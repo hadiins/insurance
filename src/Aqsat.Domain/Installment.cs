@@ -18,6 +18,11 @@ public class Installment : AgencyOwnedEntity, IAuditableEntity
     public DateOnly SettlementDeadline { get; set; }
 
     public decimal Amount { get; set; }
+    /// <summary>CancelPolicy endorsement only: the Amount the installment had before cancellation
+    /// closed it at PaidAmount. Reopen restores it and clears the snapshot; null on every other row
+    /// and on rows cancelled before this column existed.</summary>
+    public decimal? PreCancellationAmount { get; set; }
+
     public decimal PaidAmount { get; set; }
     public InstallmentStatus Status { get; set; } = InstallmentStatus.Unpaid;
 

@@ -104,11 +104,13 @@ public sealed class CashFlowController(AppDbContext dbContext, ICurrentUserConte
             .Where(p => !p.IsDeleted && p.PaidOn >= (from ?? DateOnly.MinValue) && p.PaidOn <= (to ?? DateOnly.MaxValue));
         paymentsQuery = cashBoxId != null ? paymentsQuery.Where(p => p.CashBoxId == cashBoxId) : paymentsQuery.Where(p => p.BankAccountId == bankAccountId);
         var payments = await paymentsQuery.Include(p => p.Customer).ToListAsync(ct);
-        rows.AddRange(payments.Select(p => p.Amount < 0 || p.Method == WellKnownPaymentMethods.CancellationRefund
-            ? new FundMovementDto(p.PaidOn, "برگشت ابطال", p.Customer.FullName, null, -p.Amount, p.ReferenceNo)
-            : p.CustomerReceivableId != null
-                ? new FundMovementDto(p.PaidOn, "تسویهٔ مطالبه", p.Customer.FullName, p.Amount, null, p.ReferenceNo)
-                : new FundMovementDto(p.PaidOn, "دریافتی مشتری", p.Customer.FullName, p.Amount, null, p.ReferenceNo)));
+        rows.AddRange(payments.Select(p => p.Method == WellKnownPaymentMethods.CancellationRefundReversal
+            ? new FundMovementDto(p.PaidOn, "برگشت وجه ابطال", p.Customer.FullName, p.Amount, null, p.ReferenceNo)
+            : p.Amount < 0 || p.Method == WellKnownPaymentMethods.CancellationRefund
+                ? new FundMovementDto(p.PaidOn, "برگشت ابطال", p.Customer.FullName, null, -p.Amount, p.ReferenceNo)
+                : p.CustomerReceivableId != null
+                    ? new FundMovementDto(p.PaidOn, "تسویهٔ مطالبه", p.Customer.FullName, p.Amount, null, p.ReferenceNo)
+                    : new FundMovementDto(p.PaidOn, "دریافتی مشتری", p.Customer.FullName, p.Amount, null, p.ReferenceNo)));
 
         var expensesQuery = dbContext.Expenses.AsNoTracking()
             .Where(e => !e.IsDeleted && e.Date >= (from ?? DateOnly.MinValue) && e.Date <= (to ?? DateOnly.MaxValue));

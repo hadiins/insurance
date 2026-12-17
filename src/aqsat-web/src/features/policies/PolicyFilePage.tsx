@@ -7,11 +7,12 @@ import { PresenceLockBar } from "../concurrency/PresenceLockBar";
 import { useLiveReload } from "../shell/useLiveReload";
 import { api, ApiError } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
-import { toJalaliDateTimeDisplay, toJalaliDisplay } from "../../lib/jalali";
+import { toJalaliDateTimeDisplay, toJalaliDisplay, todayIsoLocal } from "../../lib/jalali";
 import { StatusBadge } from "../../components/StatusBadge";
 import { EmptyState } from "../../components/EmptyState";
 import { Table, Td, Th, Tr } from "../../components/Table";
 import { MoneyInput } from "../../components/MoneyInput";
+import { JalaliDateField } from "../../components/JalaliDateField";
 import { EditInstallmentDialog, type EditInstallmentTarget } from "../installments/EditInstallmentDialog";
 import { RecordPaymentDialog } from "../today/RecordPaymentDialog";
 import { ENDORSEMENT_TYPE_LABELS, EndorsementDialog } from "./EndorsementDialog";
@@ -72,6 +73,13 @@ interface TimelineEntryDto {
   description: string;
 }
 
+interface PolicyCancellationRefundDto {
+  amount: number;
+  paidOn: string;
+  fundName: string | null;
+  referenceNo: string | null;
+}
+
 interface PolicyFileDto {
   policyId: string;
   policyNumber: string;
@@ -96,6 +104,7 @@ interface PolicyFileDto {
   cancellationReason: string | null;
   cancelledAt: string | null;
   rowVersion: string | null;
+  cancellationRefund?: PolicyCancellationRefundDto | null;
 }
 
 const INSTALLMENT_STATUS_LABEL: Record<string, string> = {
@@ -163,6 +172,8 @@ export function PolicyFilePage() {
   const [reopenOpen, setReopenOpen] = useState(false);
   const [reopening, setReopening] = useState(false);
   const [reopenReason, setReopenReason] = useState("");
+  const [refundReturnedOn, setRefundReturnedOn] = useState(todayIsoLocal());
+  const [refundReturnReferenceNo, setRefundReturnReferenceNo] = useState("");
   const [reopenError, setReopenError] = useState<string | null>(null);
   const [settleOpen, setSettleOpen] = useState(false);
   const [settlePaying, setSettlePaying] = useState(false);
@@ -344,12 +355,25 @@ export function PolicyFilePage() {
 
   async function reopenPolicy() {
     if (!payload?.policyId || !reopenReason.trim()) return;
+    const refund = file?.cancellationRefund;
+    if (refund && !refundReturnedOn) return;
     setReopening(true);
     setReopenError(null);
     try {
-      await api.put(`/policies/${payload.policyId}/reopen`, { reason: reopenReason.trim() });
+      await api.put(`/policies/${payload.policyId}/reopen`, {
+        reason: reopenReason.trim(),
+        ...(refund
+          ? {
+              refundReturnedOn,
+              refundReturnReferenceNo: refundReturnReferenceNo.trim() || null,
+            }
+          : {}),
+      });
       setReopenOpen(false);
       setReopenReason("");
+      setRefundReturnedOn(todayIsoLocal());
+      setRefundReturnReferenceNo("");
+      setNotice("بیمه‌نامه از ابطال برگشت.");
       load();
     } catch (err) {
       setReopenError(err instanceof ApiError ? err.message : "برگشت از ابطال ناموفق بود.");
@@ -464,6 +488,9 @@ export function PolicyFilePage() {
                   type="button"
                   onClick={() => {
                     setReopenError(null);
+                    setReopenReason("");
+                    setRefundReturnedOn(todayIsoLocal());
+                    setRefundReturnReferenceNo("");
                     setReopenOpen(true);
                   }}
                   disabled={busy}
@@ -741,8 +768,9 @@ export function PolicyFilePage() {
       <Dialog.Root open={moneyOpen} onOpenChange={(open) => !open && !savingMoney && setMoneyOpen(false)}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
-            <div className="w-full max-w-[440px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
+            <div className="grid min-h-full place-items-center p-5">
+              <div className="w-full max-w-[440px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
               <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">اصلاح مبلغ بیمه‌نامه</Dialog.Title>
               <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
                 حق بیمه یا کارمزد اشتباه را درست کنید. مالیات و مبلغ کل از نو حساب می‌شوند و اقساط باز
@@ -790,6 +818,7 @@ export function PolicyFilePage() {
                 </button>
               </div>
             </div>
+            </div>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -797,8 +826,9 @@ export function PolicyFilePage() {
       <Dialog.Root open={editNumberOpen} onOpenChange={(open) => !open && !savingNumber && setEditNumberOpen(false)}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
-            <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
+            <div className="grid min-h-full place-items-center p-5">
+              <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
               <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ویرایش شمارهٔ بیمه‌نامه</Dialog.Title>
               <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
                 شمارهٔ جدید و دلیل اصلاح را وارد کنید. اسناد صادر‌شده با شمارهٔ قبلی می‌مانند؛ تغییر با دلیل در
@@ -831,6 +861,7 @@ export function PolicyFilePage() {
                 </button>
               </div>
             </div>
+            </div>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -838,8 +869,9 @@ export function PolicyFilePage() {
       <Dialog.Root open={marketerOpen} onOpenChange={(open) => !open && !savingMarketer && setMarketerOpen(false)}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
-            <div className="w-full max-w-[430px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
+            <div className="grid min-h-full place-items-center p-5">
+              <div className="w-full max-w-[430px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
               <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">تخصیص بازاریاب</Dialog.Title>
               <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
                 بازاریابِ این بیمه‌نامه را انتخاب کنید. سهم‌های پورسانتِ پرداخت‌نشده با نرخ فعالِ
@@ -893,6 +925,7 @@ export function PolicyFilePage() {
                   {savingMarketer ? "در حال ذخیره…" : "ذخیره"}
                 </button>
               </div>
+            </div>
             </div>
           </Dialog.Content>
         </Dialog.Portal>
@@ -976,8 +1009,9 @@ export function PolicyFilePage() {
       <Dialog.Root open={cancelOpen} onOpenChange={(open) => !open && !cancelling && setCancelOpen(false)}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
-            <div className="w-full max-w-[460px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
+            <div className="grid min-h-full place-items-center p-5">
+              <div className="w-full max-w-[460px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
               <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ابطال بیمه‌نامه</Dialog.Title>
               <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
                 {cancelPreviewLoading
@@ -1034,6 +1068,7 @@ export function PolicyFilePage() {
                 )}
               </div>
             </div>
+            </div>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -1041,14 +1076,37 @@ export function PolicyFilePage() {
       <Dialog.Root open={reopenOpen} onOpenChange={(open) => !open && !reopening && setReopenOpen(false)}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
-            <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
+            <div className="grid min-h-full place-items-center p-5">
+              <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
               <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">برگشت از ابطال</Dialog.Title>
               <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
-                بیمه‌نامهٔ «{file ? fa(file.policyNumber) : ""}» به وضعیت پیش از ابطال برمی‌گردد و سهم‌های
-                پورسانتِ پرداخت‌نشده‌ای که هنگام لغو کسر شده بودند احیا می‌شوند. اگر پرداختی برای این
-                بیمه‌نامه ثبت شده باشد، برگشت ممکن نیست.
+                بیمه‌نامهٔ «{file ? fa(file.policyNumber) : ""}» به وضعیت پیش از ابطال برمی‌گردد، اقساط باز
+                به مبلغ پیش از ابطال و سهم‌های پورسانتِ کسرشده به وضعیت درست خود برمی‌گردند. اگر مبلغی
+                بابت مطالبهٔ این بیمه‌نامه وصول شده باشد، برگشت ممکن نیست.
               </Dialog.Description>
+              {file?.cancellationRefund && (
+                <div className="mt-3 rounded-(--r) border border-(--amber)/40 bg-(--amber)/10 p-3 text-[12px] leading-relaxed text-(--ice-2)">
+                  <div>
+                    این ابطال <b className="tabular-nums">{money(file.cancellationRefund.amount)}</b> تومان
+                    برگشت وجه به مشتری داشته است
+                    {file.cancellationRefund.fundName ? ` از «${file.cancellationRefund.fundName}»` : ""}
+                    {" "}در {toJalaliDisplay(file.cancellationRefund.paidOn)}. برگشت از ابطال فقط وقتی ثبت
+                    می‌شود که مشتری این مبلغ را برگردانده باشد.
+                  </div>
+                  <label className="mt-2 mb-1 block text-[11.5px] text-(--ice-3)">
+                    تاریخ دریافت مبلغ برگشتی از مشتری (الزامی)
+                  </label>
+                  <JalaliDateField value={refundReturnedOn} onChange={setRefundReturnedOn} />
+                  <input
+                    value={refundReturnReferenceNo}
+                    onChange={(e) => setRefundReturnReferenceNo(e.target.value)}
+                    maxLength={60}
+                    placeholder="شمارهٔ مرجع دریافت برگشتی (اختیاری)"
+                    className="mt-2 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
+                  />
+                </div>
+              )}
               <textarea
                 value={reopenReason}
                 onChange={(e) => setReopenReason(e.target.value)}
@@ -1063,12 +1121,13 @@ export function PolicyFilePage() {
                 <button
                   type="button"
                   onClick={() => void reopenPolicy()}
-                  disabled={reopening || !reopenReason.trim()}
+                  disabled={reopening || !reopenReason.trim() || (!!file?.cancellationRefund && !refundReturnedOn)}
                   className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {reopening ? "در حال برگشت…" : "برگشت از ابطال"}
                 </button>
               </div>
+            </div>
             </div>
           </Dialog.Content>
         </Dialog.Portal>
