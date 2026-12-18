@@ -28,6 +28,7 @@ interface AgencyProfileDto {
   city: string | null;
   insurerName: string | null;
   isActive: boolean;
+  baleModuleEnabled: boolean;
   agencyCode: string | null;
   userCount: number;
   policiesIssuedTotal: number;
@@ -104,6 +105,10 @@ export function AgencyProfilePage() {
   const [city, setCity] = useState("");
   const [insurerName, setInsurerName] = useState("");
   const [isActive, setIsActive] = useState(false);
+  // Owner-controlled module gate (owner decision 2026-12-18) — the agency's own بله toggle has no
+  // effect while this is false; off by default so a fresh agency never gets a module it hasn't
+  // been sold.
+  const [baleModuleEnabled, setBaleModuleEnabled] = useState(false);
   // Owner-set per-agency verification boundary (owner decision 2026-10-13). Empty string = unset
   // (every installment policy subject to verification). verificationStartDateClear is sent on save
   // only when the owner explicitly clears a previously-set date, so an untouched empty field never
@@ -147,6 +152,7 @@ export function AgencyProfilePage() {
         setCity(p.city ?? "");
         setInsurerName(p.insurerName ?? "");
         setIsActive(p.isActive);
+        setBaleModuleEnabled(p.baleModuleEnabled);
         setVerificationStartDate(p.verificationStartDate ?? "");
         setVerificationStartDateClear(false);
         setFormChanged(false);
@@ -205,6 +211,7 @@ export function AgencyProfilePage() {
         city: city.trim() || null,
         insurerName: insurerName.trim() || null,
         isActive,
+        baleModuleEnabled,
         verificationStartDate: verificationStartDate || null,
         verificationStartDateClear,
       });
@@ -345,6 +352,15 @@ export function AgencyProfilePage() {
             className="h-4 w-4 accent-(--mint)"
           />
           <span className="text-[13.5px] text-(--ice)">نمایندگی فعال است</span>
+        </label>
+        <label className="mb-4 flex cursor-pointer items-center gap-2.5">
+          <input
+            type="checkbox"
+            checked={baleModuleEnabled}
+            onChange={(e) => { setBaleModuleEnabled(e.target.checked); setFormChanged(true); }}
+            className="h-4 w-4 accent-(--mint)"
+          />
+          <span className="text-[13.5px] text-(--ice)">ماژول بله برای این نمایندگی فعال است</span>
         </label>
 
         {/* Owner-set per-agency verification boundary (owner decision 2026-10-13). Installment
