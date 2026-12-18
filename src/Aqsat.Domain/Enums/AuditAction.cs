@@ -34,4 +34,8 @@ public enum AuditAction : byte
     /// <summary>An agency revoked a customer's installment-payment link (the SMS link to the public
     /// pay page) — the description carries the customer's name and the revoked token prefix.</summary>
     PaymentLinkRevoked = 12,
+
+    /// <summary>A بله chat linked to (or re-linked to) a customer or marketer via the contact-share
+    /// flow (owner decision 2026-12-17) — the description carries which and the channel.</summary>
+    BaleLinked = 13,
 }

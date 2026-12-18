@@ -41,7 +41,10 @@ public sealed record UpdateAgencyRequest(
     DateOnly? VerificationStartDate = null,
     /// <summary>When true, clears VerificationStartDate back to null (unset = every installment
     /// policy subject to verification), ignoring VerificationStartDate.</summary>
-    bool VerificationStartDateClear = false);
+    bool VerificationStartDateClear = false,
+    /// <summary>Owner-controlled بله module gate (owner decision 2026-12-18) — always written
+    /// (no "unset" state, unlike VerificationStartDate).</summary>
+    bool BaleModuleEnabled = false);
 
 /// <summary>Lifetime totals in one list row, read from the AgencyStatsDaily rollup — this is what
 /// makes stat columns sortable across 60k agencies without touching any RLS-scoped table.</summary>
@@ -93,4 +96,7 @@ public sealed record AgencyProfileDto(
     /// <summary>Owner-set per-agency verification boundary (owner decision 2026-10-13). Null =
     /// unset (every installment policy subject to verification). Installment policies dated before
     /// BOTH IssueDate and StartDate skip verification. Gregorian; UI shows it Jalali.</summary>
-    DateOnly? VerificationStartDate = null);
+    DateOnly? VerificationStartDate = null,
+    /// <summary>Owner-controlled بله module gate (owner decision 2026-12-18) — whether this agency
+    /// is allowed to turn its own Bale integration on. False until the owner sells/enables it.</summary>
+    bool BaleModuleEnabled = false);

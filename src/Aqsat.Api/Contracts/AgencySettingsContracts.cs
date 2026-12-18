@@ -58,6 +58,17 @@ public sealed record AgencySmsPanelDto(
 
 public sealed record UpdateAgencySmsPanelRequest(string? SmsApiKey);
 
+/// <summary>«تنظیمات بله» — this agency's own bot. BotTokenMasked is only a reveal like
+/// SmsApiKeyMasked; WebhookUrl is null until Enabled has been successfully wired up at least once.
+/// ModuleEnabled is the owner-controlled module gate (owner decision 2026-12-18, read-only here) —
+/// the panel lets the agency fill in a token regardless, but UpdateBalePanel refuses Enabled=true
+/// while this is false, so the UI should show the module as locked.</summary>
+public sealed record AgencyBalePanelDto(bool HasBotToken, string? BotTokenMasked, bool Enabled, string? WebhookUrl, bool ModuleEnabled);
+
+/// <summary>Null/whitespace BotToken keeps the stored one, same shape as UpdateAgencySmsPanelRequest.
+/// Enabled=true (re)issues the webhook token on first use and calls بله's setWebhook immediately.</summary>
+public sealed record UpdateAgencyBalePanelRequest(string? BotToken, bool Enabled);
+
 public sealed record UpdateAgencySettingsRequest(
     string Name, string? City, string? InsurerName,
     int SettlementDeadlineDays, string LockScope, bool ShiftOnHoliday,

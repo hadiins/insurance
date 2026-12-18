@@ -66,6 +66,33 @@ public class OrgSettings
     /// existed. Never returned in clear by the panel — masked like ApiIrSettings.ApiKey.</summary>
     public string? SmsApiKey { get; set; }
 
+    // ---- بله (Bale) integration — owner decision 2026-12-17: per-agency bot, contact-share link
+    // (no OTP layer; Contact.phone_number comes from Bale's own server and cannot be spoofed). ----
+
+    /// <summary>Owner-controlled module gate (owner decision 2026-12-18) — the platform owner turns
+    /// the بله module on per agency, like selling any other module; the agency's own BaleEnabled
+    /// switch has no effect while this is false (UpdateBalePanel refuses to turn it on, and
+    /// BaleClient refuses to resolve a token even if one is stored). Off by default so a fresh
+    /// agency never gets a module it has not been sold. Unlike VerificationStartDate this is a
+    /// plain bool with no "unset" state, so AgenciesManagementController.Update always writes it.</summary>
+    public bool BaleModuleEnabled { get; set; }
+
+    /// <summary>This agency's own بله bot token from @botfather. Null/empty = Bale is off for this
+    /// agency; nothing falls back to a platform-level token (unlike SmsApiKey) because the webhook
+    /// and every send are scoped to one agency's own bot. Never returned in clear by the panel —
+    /// masked like SmsApiKey.</summary>
+    public string? BaleBotToken { get; set; }
+
+    /// <summary>The opaque path segment in this agency's webhook URL
+    /// (/api/bale/webhook/{BaleWebhookToken}) — resolved to AgencyId via the RLS-exempt
+    /// BaleWebhookTokenIndex, so the URL never carries the raw AgencyId. (Re)issued when the agency
+    /// first enables Bale or explicitly rotates it; null until then.</summary>
+    public string? BaleWebhookToken { get; set; }
+
+    /// <summary>Master switch — the webhook refuses processing when false even if a token exists,
+    /// same shape as CustomerPortalEnabled.</summary>
+    public bool BaleEnabled { get; set; }
+
     /// <summary>How long a portal invitation link stays valid after the agent creates it.</summary>
     public int PortalInvitationTtlHours { get; set; } = 72;
 

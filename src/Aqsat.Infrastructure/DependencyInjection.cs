@@ -100,6 +100,16 @@ public static class DependencyInjection
             http.Timeout = TimeSpan.FromSeconds(parsGreen.TimeoutSeconds);
         });
         services.AddScoped<ISmsSender, SmsSenderRouter>();
+        // بله integration — per-agency bot token (OrgSettings.BaleBotToken), no platform fallback;
+        // see BaleClient's own doc comment for why that differs from the SMS panels above.
+        services.Configure<Aqsat.Infrastructure.Bale.BaleOptions>(
+            configuration.GetSection(Aqsat.Infrastructure.Bale.BaleOptions.SectionName));
+        services.AddHttpClient<Aqsat.Application.Bale.IBaleClient, Aqsat.Infrastructure.Bale.BaleClient>((sp, http) =>
+        {
+            var baleOptions = sp.GetRequiredService<IOptions<Aqsat.Infrastructure.Bale.BaleOptions>>().Value;
+            http.BaseAddress = new Uri(baleOptions.BaseUrl);
+            http.Timeout = TimeSpan.FromSeconds(baleOptions.TimeoutSeconds);
+        });
         // Scoped, not Singleton â€” it depends on the Scoped ISmsSender, and a Singleton capturing a
         // Scoped dependency is exactly the captive-dependency bug ASP.NET Core's DI validation
         // (ValidateScopes, on by default under the Development environment every test runs under)
@@ -197,6 +207,7 @@ public static class DependencyInjection
         services.AddScoped<Aqsat.Infrastructure.Portal.PolicyVerificationService>();
         services.AddScoped<Aqsat.Infrastructure.Portal.AgencyCreditService>();
         services.AddScoped<Aqsat.Infrastructure.Portal.InstallmentPaymentLinkService>();
+        services.AddScoped<Aqsat.Infrastructure.Bale.BaleWebhookService>();
         services.AddScoped<Aqsat.Infrastructure.Customers.CustomerCreationService>();
         services.AddScoped<Aqsat.Infrastructure.Risk.RiskFeatureCalculator>();
         services.AddScoped<Aqsat.Infrastructure.Risk.RiskAssessmentService>();

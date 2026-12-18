@@ -158,11 +158,12 @@ public sealed class AgenciesManagementController(
 
         var stats = await statsService.GetLiveStatsAsync(id, TrendMonths, ct);
 
-        // Owner-set per-agency verification boundary (owner decision 2026-10-13) — read straight off
-        // OrgSettings (not RLS-scoped, so the owner session reads it directly). Null = unset.
-        var verificationStartDate = await dbContext.OrgSettings.AsNoTracking()
+        // Owner-set per-agency verification boundary (owner decision 2026-10-13) and the بله module
+        // gate (owner decision 2026-12-18) — read straight off OrgSettings (not RLS-scoped, so the
+        // owner session reads it directly) in one round trip.
+        var ownerSettings = await dbContext.OrgSettings.AsNoTracking()
             .Where(s => s.OrganizationId == id)
-            .Select(s => (DateOnly?)s.VerificationStartDate)
+            .Select(s => new { s.VerificationStartDate, s.BaleModuleEnabled })
             .FirstOrDefaultAsync(ct);
 
         return Ok(new AgencyProfileDto(
@@ -174,7 +175,8 @@ public sealed class AgenciesManagementController(
             stats.InquiryCallsTotal, stats.InquiryCallCostToman,
             stats.MonthlyTrend.Select(m => new AgencyMonthlyTrendDto(
                 m.Year, m.Month, m.PoliciesIssued, m.SmsSent, m.InquiryPayments, m.InquiryCalls, m.InquiryRevenueToman)).ToList(),
-                verificationStartDate));
+                ownerSettings?.VerificationStartDate,
+                ownerSettings?.BaleModuleEnabled ?? false));
     }
 
     [HttpPut("{id:guid}")]
@@ -203,21 +205,24 @@ public sealed class AgenciesManagementController(
         agency.InsurerName = NormalizeOptional(request.InsurerName);
         agency.IsActive = request.IsActive;
 
-        // Owner-set per-agency verification boundary (owner decision 2026-10-13). Persisted on the
-        // agency's OrgSettings row (upserted — the row need not exist yet, exactly like
-        // AgencySettingsController's PUT). Omitted value leaves it untouched; the explicit clear
-        // flag resets it to null (unset). This is the ONLY writer of this boundary: an agency must
-        // never move it itself, or it could dodge verification for its newest policies.
+        // Owner-set per-agency verification boundary (owner decision 2026-10-13) and the بله module
+        // gate (owner decision 2026-12-18). Both live on the agency's OrgSettings row (upserted — the
+        // row need not exist yet, exactly like AgencySettingsController's PUT). VerificationStartDate
+        // keeps its own omit/clear distinction (an agency must never move it itself); BaleModuleEnabled
+        // is a plain bool with no "unset" state, so it is always written, like IsActive above. This is
+        // the ONLY writer of either field: an agency can never grant itself the module or dodge
+        // verification for its newest policies.
+        var settings = await dbContext.OrgSettings.FirstOrDefaultAsync(s => s.OrganizationId == id, ct);
+        if (settings is null)
+        {
+            settings = new OrgSettings { OrganizationId = id };
+            dbContext.OrgSettings.Add(settings);
+        }
         if (request.VerificationStartDateClear || request.VerificationStartDate is not null)
         {
-            var settings = await dbContext.OrgSettings.FirstOrDefaultAsync(s => s.OrganizationId == id, ct);
-            if (settings is null)
-            {
-                settings = new OrgSettings { OrganizationId = id };
-                dbContext.OrgSettings.Add(settings);
-            }
             settings.VerificationStartDate = request.VerificationStartDateClear ? null : request.VerificationStartDate;
         }
+        settings.BaleModuleEnabled = request.BaleModuleEnabled;
         await dbContext.SaveChangesAsync(ct);
 
         var userCount = await dbContext.UserOrgRoles.AsNoTracking()

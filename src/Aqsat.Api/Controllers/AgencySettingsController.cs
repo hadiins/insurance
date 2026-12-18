@@ -27,7 +27,8 @@ namespace Aqsat.Api.Controllers;
 [Route("api/settings/agency")]
 public sealed class AgencySettingsController(
     AppDbContext dbContext, ICurrentUserContext currentUser, IAgencyOtpService agencyOtpService,
-    IOptions<SmsOptions> smsOptions) : ControllerBase
+    IOptions<SmsOptions> smsOptions,
+    Aqsat.Application.Bale.IBaleClient baleClient, IConfiguration configuration) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = Permissions.PolicyReadOrSettingsWrite)]
@@ -343,6 +344,107 @@ public sealed class AgencySettingsController(
         await dbContext.SaveChangesAsync(ct);
 
         return await GetSmsPanel(ct);
+    }
+
+    /// <summary>«تنظیمات بله» — بات اختصاصی این نمایندگی. BotToken is write-only like SmsApiKey.
+    /// Enabling (re)issues the webhook token on first use and calls بله's setWebhook immediately, so
+    /// a saved-but-not-wired-up state never happens silently (rule 15).</summary>
+    [HttpGet("bale-panel")]
+    [Authorize(Policy = Permissions.SettingsWrite)]
+    public async Task<ActionResult<AgencyBalePanelDto>> GetBalePanel(CancellationToken ct)
+    {
+        var settings = await dbContext.OrgSettings.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.OrganizationId == currentUser.ActiveOrganizationId, ct);
+
+        return Ok(new AgencyBalePanelDto(
+            !string.IsNullOrWhiteSpace(settings?.BaleBotToken),
+            Mask(settings?.BaleBotToken),
+            settings?.BaleEnabled ?? false,
+            BuildWebhookUrl(settings?.BaleWebhookToken),
+            settings?.BaleModuleEnabled ?? false));
+    }
+
+    [HttpPut("bale-panel")]
+    [Authorize(Policy = Permissions.SettingsWrite)]
+    public async Task<ActionResult<AgencyBalePanelDto>> UpdateBalePanel(UpdateAgencyBalePanelRequest request, CancellationToken ct)
+    {
+        var agencyId = currentUser.ActiveOrganizationId;
+        var settings = await dbContext.OrgSettings.FirstOrDefaultAsync(s => s.OrganizationId == agencyId, ct);
+        if (settings is null)
+        {
+            settings = new OrgSettings { OrganizationId = agencyId };
+            dbContext.OrgSettings.Add(settings);
+        }
+
+        // Owner-controlled module gate (owner decision 2026-12-18) — an agency can fill in and keep
+        // a bot token regardless, but can never turn Enabled on until the owner has sold/enabled the
+        // module for it.
+        if (request.Enabled && !settings.BaleModuleEnabled)
+        {
+            return ValidationProblem("این ماژول برای نمایندگی شما فعال نشده است؛ لطفاً با پشتیبانی تماس بگیرید.");
+        }
+
+        // Null/whitespace = keep the stored token — an ordinary save can never wipe a working bot.
+        if (!string.IsNullOrWhiteSpace(request.BotToken))
+        {
+            settings.BaleBotToken = request.BotToken.Trim();
+        }
+        settings.BaleEnabled = request.Enabled;
+
+        if (request.Enabled)
+        {
+            if (string.IsNullOrWhiteSpace(settings.BaleBotToken))
+            {
+                return ValidationProblem("ابتدا توکن بات بله را وارد کنید.");
+            }
+
+            var apiPublicBaseUrl = configuration["Bale:ApiPublicBaseUrl"];
+            if (string.IsNullOrWhiteSpace(apiPublicBaseUrl))
+            {
+                return ValidationProblem("آدرس عمومی سرور (Bale:ApiPublicBaseUrl) در تنظیمات استقرار پیکربندی نشده است.");
+            }
+
+            if (string.IsNullOrWhiteSpace(settings.BaleWebhookToken))
+            {
+                settings.BaleWebhookToken = GenerateWebhookToken();
+                dbContext.BaleWebhookTokenIndex.Add(new BaleWebhookTokenIndex
+                {
+                    AgencyId = agencyId,
+                    Token = settings.BaleWebhookToken,
+                });
+            }
+
+            await dbContext.SaveChangesAsync(ct);
+
+            var webhookUrl = BuildWebhookUrl(settings.BaleWebhookToken, apiPublicBaseUrl)!;
+            var wired = await baleClient.SetWebhookAsync(agencyId, webhookUrl, ct);
+            if (!wired)
+            {
+                return ValidationProblem("تنظیم وبهوک بله ناموفق بود؛ توکن بات را بررسی کنید.");
+            }
+        }
+        else
+        {
+            await dbContext.SaveChangesAsync(ct);
+        }
+
+        return await GetBalePanel(ct);
+    }
+
+    private string? BuildWebhookUrl(string? webhookToken, string? apiPublicBaseUrl = null)
+    {
+        if (string.IsNullOrWhiteSpace(webhookToken))
+        {
+            return null;
+        }
+        var baseUrl = (apiPublicBaseUrl ?? configuration["Bale:ApiPublicBaseUrl"])?.TrimEnd('/');
+        return string.IsNullOrWhiteSpace(baseUrl) ? null : $"{baseUrl}/api/bale/webhook/{webhookToken}";
+    }
+
+    private static string GenerateWebhookToken()
+    {
+        var bytes = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+        return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
     /// <summary>Sends the 6-digit danger-zone confirmation code to the agency manager's mobile

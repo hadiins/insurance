@@ -230,6 +230,18 @@ try
                 Window = TimeSpan.FromMinutes(1),
             }));
 
+        // بله's own servers call this from a small, stable set of IPs with normal update traffic —
+        // generous relative to "portal" (token-guessing is not the threat here; Bale already owns
+        // the token it posts back). Still bounded so a misbehaving webhook retry loop cannot hammer
+        // the endpoint unboundedly.
+        options.AddPolicy("bale", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = unlimitedRate ? int.MaxValue : 120,
+                Window = TimeSpan.FromMinutes(1),
+            }));
+
         // The owner bootstrap is the single most privileged unauthenticated write in the system.
         // A successful call is only ever needed ONCE per install, so an hourly budget tighter
         // than "login" costs nothing legitimate while making brute-forcing the shared secret

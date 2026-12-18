@@ -23,6 +23,10 @@ namespace Aqsat.UnitTests.DataModel;
 ///   RiskNetworkSettings switch plus the Risk.NetworkRead permission instead, and hold status-only
 ///   rows keyed by the keyed HMAC NationalIdHash (no amounts, no identity) written in every
 ///   assessment's own transaction.
+/// - BaleWebhookTokenIndex — بله's webhook token→agency resolver, same model as
+///   PortalInvitationTokenIndex: an anonymous webhook call (Bale's own servers, no session
+///   context) resolves token→agency before anything else runs; it carries no tenant data beyond
+///   AgencyId itself.
 /// </summary>
 [Collection(TestCollections.Base)]
 public class RlsCoverageTests
@@ -30,7 +34,7 @@ public class RlsCoverageTests
     /// <summary>Deliberately NOT under the RLS policy — see the class summary. Adding a table
     /// here requires an explicit security justification, not an oversight.</summary>
     private static readonly string[] RlsExemptTables =
-        ["PortalInvitationTokenIndex", "PaymentLinkTokenIndex", "AgencyStatsDaily", "NetworkRiskProfiles", "NetworkRiskPlateIndex", "ApiIrCallLogs"];
+        ["PortalInvitationTokenIndex", "PaymentLinkTokenIndex", "AgencyStatsDaily", "NetworkRiskProfiles", "NetworkRiskPlateIndex", "ApiIrCallLogs", "BaleWebhookTokenIndex"];
 
     [Fact]
     public async Task Every_entity_with_an_AgencyId_property_is_covered_by_the_RLS_policy()

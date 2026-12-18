@@ -33,6 +33,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     // RLS-exempt by design, same as PortalInvitationTokenIndex above: the anonymous /pay/{token}
     // entry point resolves its agency here before any scoped read.
     public DbSet<PaymentLinkTokenIndex> PaymentLinkTokenIndex => Set<PaymentLinkTokenIndex>();
+    // بله integration — BaleLinks is RLS-covered (AgencyOwnedEntity) like CustomerReceivables;
+    // BaleWebhookTokenIndex is RLS-exempt by design, same reasoning as PortalInvitationTokenIndex.
+    public DbSet<BaleLink> BaleLinks => Set<BaleLink>();
+    public DbSet<BaleWebhookTokenIndex> BaleWebhookTokenIndex => Set<BaleWebhookTokenIndex>();
     // docs/PAYMENT-GATEWAYS.md — one row per real-PSP charge attempt (request → redirect →
     // callback → verify). Agency-scoped and RLS-covered via AgencyAccessPolicy, like every other
     // money-bearing table.
