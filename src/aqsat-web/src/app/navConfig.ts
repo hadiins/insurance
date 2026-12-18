@@ -215,6 +215,7 @@ export const NAV: NavGroup[] = [
       { navType: "settings-agency", title: "مشخصات نمایندگی", kind: "singleton", page: "agency-settings", requiresPermission: "Settings.Write" },
       { navType: "settings-payment", title: "تنظیمات درگاه پرداخت", kind: "singleton", page: "agency-payment-settings", requiresPermission: "Settings.Write" },
       { navType: "settings-sms-panel", title: "تنظیمات پنل پیامکی", kind: "singleton", page: "agency-sms-settings", requiresPermission: "Settings.Write" },
+      { navType: "settings-bale-panel", title: "تنظیمات بله", kind: "singleton", page: "agency-bale-settings", requiresPermission: "Settings.Write" },
       { navType: "settings-policy-number", title: "کدهای بیمه‌نامه", kind: "singleton", page: "policy-number-settings", requiresPermission: "Settings.Write" },
       { navType: "settings-cash-and-bank", title: "صندوق و بانک‌ها", kind: "singleton", page: "cash-and-bank-settings", requiresPermission: "Settings.Write" },
       { navType: "settings-agency-commission", title: "کارمزد از بیمه‌گر", kind: "singleton", page: "agency-commission-settings", requiresPermission: "Settings.Write" },

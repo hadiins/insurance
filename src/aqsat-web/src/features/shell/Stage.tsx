@@ -51,6 +51,7 @@ const pages: Record<Exclude<import("../../app/types").PageKind, "today" | "blank
   "agency-settings": lazy(() => import("../settings/AgencySettingsPage").then((m) => ({ default: m.AgencySettingsPage }))),
   "agency-payment-settings": lazy(() => import("../settings/AgencyPaymentSettingsPage").then((m) => ({ default: m.AgencyPaymentSettingsPage }))),
   "agency-sms-settings": lazy(() => import("../settings/AgencySmsSettingsPage").then((m) => ({ default: m.AgencySmsSettingsPage }))),
+  "agency-bale-settings": lazy(() => import("../settings/AgencyBaleSettingsPage").then((m) => ({ default: m.AgencyBaleSettingsPage }))),
   "policy-number-settings": lazy(() => import("../settings/PolicyNumberSettingsPage").then((m) => ({ default: m.PolicyNumberSettingsPage }))),
   "cash-and-bank-settings": lazy(() => import("../settings/CashAndBankSettingsPage").then((m) => ({ default: m.CashAndBankSettingsPage }))),
   "agency-commission-settings": lazy(() => import("../settings/AgencyCommissionRateSettingsPage").then((m) => ({ default: m.AgencyCommissionRateSettingsPage }))),

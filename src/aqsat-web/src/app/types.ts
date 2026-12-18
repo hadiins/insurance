@@ -35,6 +35,7 @@ export type PageKind =
   | "payment-settings"
   | "agency-payment-settings"
   | "agency-sms-settings"
+  | "agency-bale-settings"
   | "agency-settings"
   | "desk-feed"
   | "policy-list"
