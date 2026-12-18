@@ -572,6 +572,100 @@ public class PolicyCancellationEndpointTests
     }
 
     [Fact]
+    public async Task Reopen_of_a_cash_policy_recomputes_the_agency_commission_release()
+    {
+        var (client, lineId, agencyId) = await SeedAsync();
+        var today = IranClock.Today();
+
+        // No schedule call: this is a cash (non-installment) policy with a 10% agency commission.
+        var policy = await CreateInstallmentPolicyAsync(
+            client, lineId, null, today, agencyCommissionPercent: 10m, paymentType: "cash");
+
+        Guid cashBoxId;
+        await using (var activate = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            AgencyContext.Current = agencyId;
+            var row = await activate.Policies.SingleAsync(p => p.Id == policy.PolicyId);
+            Assert.Equal(10_000_000m, row.NetPremium);
+            Assert.Equal(10_000_000m, row.TotalReceivable);
+            row.Status = PolicyStatus.Active;
+            await activate.SaveChangesAsync();
+            cashBoxId = await activate.CashBoxes.AsNoTracking()
+                .Where(c => c.IsActive).OrderBy(c => c.Id).Select(c => c.Id).FirstAsync();
+        }
+
+        // Collect 4 of the 10 million first: the commission follows the money (40% released).
+        (await client.PostAsJsonAsync(
+            $"/api/policies/{policy.PolicyId}/endorsement-receipts",
+            new ReceiveEndorsementPaymentRequest(4_000_000m, today, "نقدی", null,
+                MethodType: PaymentMethod.Cash, CashBoxId: cashBoxId)))
+            .EnsureSuccessStatusCode();
+
+        const decimal expectedCommission = 1_000_000m;
+        const decimal expectedReleased = 400_000m;
+        await using (var verify = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            AgencyContext.Current = agencyId;
+            var slice = await verify.AgencyCommissionEntries.AsNoTracking()
+                .SingleAsync(e => e.PolicyId == policy.PolicyId && e.IsFullPolicySlice);
+            Assert.Equal(expectedCommission, slice.Amount);
+            Assert.Equal(expectedReleased, slice.ReleasedAmount);
+            Assert.Equal(CommissionStatus.Payable, slice.Status);
+        }
+
+        // Cancel by endorsement, refunding 2 million to the customer from the cash box.
+        const decimal refundAmount = 2_000_000m;
+        var cancelRequest = new CreateEndorsementRequest(
+            EndorsementTypes.CancelPolicy, today, null, 0m, 0m, 0m, true,
+            "انصراف مشتری از ادامهٔ بیمه‌نامه",
+            RefundAmount: refundAmount, RefundPaidOn: today, RefundMethodType: "Cash",
+            RefundCashBoxId: cashBoxId);
+        (await client.PostAsJsonAsync($"/api/policies/{policy.PolicyId}/endorsements", cancelRequest))
+            .EnsureSuccessStatusCode();
+
+        // After cancel the slice is forfeited. Clear its old released figure so the test proves
+        // reopen re-derives it, not just leaves whatever was already there.
+        await using (var verify = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            AgencyContext.Current = agencyId;
+            var slice = await verify.AgencyCommissionEntries
+                .SingleAsync(e => e.PolicyId == policy.PolicyId && e.IsFullPolicySlice);
+            Assert.Equal(CommissionStatus.Forfeited, slice.Status);
+            slice.ReleasedAmount = 0m;
+            slice.EligibleAt = null;
+            await verify.SaveChangesAsync();
+        }
+
+        var reopen = await client.PutAsJsonAsync(
+            $"/api/policies/{policy.PolicyId}/reopen",
+            new { reason = "ابطال اشتباه ثبت شده بود", refundReturnedOn = today });
+        Assert.Equal(HttpStatusCode.NoContent, reopen.StatusCode);
+
+        await using (var verify = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            AgencyContext.Current = agencyId;
+            var reopened = await verify.Policies.AsNoTracking().SingleAsync(p => p.Id == policy.PolicyId);
+            Assert.Equal(PolicyStatus.Active, reopened.Status);
+
+            // Collected stays 4 million: neither the -2M refund nor the +2M counter-payment is
+            // customer money. Counting the counter-payment would release 600,000 instead.
+            var slice = await verify.AgencyCommissionEntries.AsNoTracking()
+                .SingleAsync(e => e.PolicyId == policy.PolicyId && e.IsFullPolicySlice);
+            Assert.Equal(expectedCommission, slice.Amount);
+            Assert.Equal(expectedReleased, slice.ReleasedAmount);
+            Assert.Equal(CommissionStatus.Payable, slice.Status);
+            Assert.NotNull(slice.EligibleAt);
+
+            var reversal = await verify.Payments.AsNoTracking().SingleAsync(p =>
+                p.InstallmentIdHint == policy.PolicyId
+                && p.Method == WellKnownPaymentMethods.CancellationRefundReversal);
+            Assert.Equal(refundAmount, reversal.Amount);
+            Assert.Equal(cashBoxId, reversal.CashBoxId);
+            Assert.Equal(today, reversal.PaidOn);
+        }
+    }
+
+    [Fact]
     public async Task Reopen_refuses_a_cancel_endorsement_that_has_no_installment_snapshot()
     {
         var (client, lineId, agencyId) = await SeedAsync();
@@ -673,7 +767,8 @@ public class PolicyCancellationEndpointTests
     }
 
     private static async Task<CreatePolicyResultDto> CreateInstallmentPolicyAsync(
-        HttpClient client, Guid lineId, Guid? marketerId, DateOnly issueDate, decimal? agencyCommissionPercent = null)
+        HttpClient client, Guid lineId, Guid? marketerId, DateOnly issueDate, decimal? agencyCommissionPercent = null,
+        string? paymentType = null)
     {
         var response = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
             $"POL-CAN-{Guid.NewGuid():N}"[..16], lineId, null, "مشتری ابطال", null, null,
@@ -681,7 +776,8 @@ public class PolicyCancellationEndpointTests
             Property: null,
             issueDate, issueDate, issueDate.AddYears(1),
             10_000_000m, 0m, marketerId, null, false,
-            AgencyCommissionPercent: agencyCommissionPercent));
+            AgencyCommissionPercent: agencyCommissionPercent,
+            PaymentType: paymentType));
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<CreatePolicyResultDto>())!;
     }
