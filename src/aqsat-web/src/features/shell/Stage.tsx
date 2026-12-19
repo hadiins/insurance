@@ -48,6 +48,7 @@ const pages: Record<Exclude<import("../../app/types").PageKind, "today" | "blank
   "platform-updates": lazy(() => import("../platform/PlatformUpdatesPage").then((m) => ({ default: m.PlatformUpdatesPage }))),
   "apiir-settings": lazy(() => import("../platform/ApiIrSettingsPage").then((m) => ({ default: m.ApiIrSettingsPage }))),
   "payment-settings": lazy(() => import("../platform/PaymentSettingsPage").then((m) => ({ default: m.PaymentSettingsPage }))),
+  "bale-settings": lazy(() => import("../platform/BaleSettingsPage").then((m) => ({ default: m.BaleSettingsPage }))),
   "agency-settings": lazy(() => import("../settings/AgencySettingsPage").then((m) => ({ default: m.AgencySettingsPage }))),
   "agency-payment-settings": lazy(() => import("../settings/AgencyPaymentSettingsPage").then((m) => ({ default: m.AgencyPaymentSettingsPage }))),
   "agency-sms-settings": lazy(() => import("../settings/AgencySmsSettingsPage").then((m) => ({ default: m.AgencySmsSettingsPage }))),

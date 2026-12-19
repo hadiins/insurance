@@ -125,6 +125,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<UpdateStageLog> UpdateStageLogs => Set<UpdateStageLog>();
     public DbSet<ApiIrSettings> ApiIrSettings => Set<ApiIrSettings>();
     public DbSet<PlatformPaymentSettings> PlatformPaymentSettings => Set<PlatformPaymentSettings>();
+    public DbSet<PlatformBaleSettings> PlatformBaleSettings => Set<PlatformBaleSettings>();
     public DbSet<PlatformSignupSettings> PlatformSignupSettings => Set<PlatformSignupSettings>();
 
     // Platform-owner monitoring & security dashboard — same exemption as ApiIrSettings above:

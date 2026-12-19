@@ -249,6 +249,10 @@ export const NAV: NavGroup[] = [
         navType: "payment-settings", title: "درگاه پرداخت مالک", kind: "singleton", page: "payment-settings",
         requiresPermission: "Platform.Owner",
       },
+      {
+        navType: "bale-settings", title: "تنظیمات بله (پلتفرم)", kind: "singleton", page: "bale-settings",
+        requiresPermission: "Platform.Owner",
+      },
     ],
   },
 ];

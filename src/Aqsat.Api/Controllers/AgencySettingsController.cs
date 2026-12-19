@@ -355,12 +355,13 @@ public sealed class AgencySettingsController(
     {
         var settings = await dbContext.OrgSettings.AsNoTracking()
             .FirstOrDefaultAsync(s => s.OrganizationId == currentUser.ActiveOrganizationId, ct);
+        var apiPublicBaseUrl = await ResolveApiPublicBaseUrlAsync(ct);
 
         return Ok(new AgencyBalePanelDto(
             !string.IsNullOrWhiteSpace(settings?.BaleBotToken),
             Mask(settings?.BaleBotToken),
             settings?.BaleEnabled ?? false,
-            BuildWebhookUrl(settings?.BaleWebhookToken),
+            BuildWebhookUrl(settings?.BaleWebhookToken, apiPublicBaseUrl),
             settings?.BaleModuleEnabled ?? false));
     }
 
@@ -398,10 +399,10 @@ public sealed class AgencySettingsController(
                 return ValidationProblem("ابتدا توکن بات بله را وارد کنید.");
             }
 
-            var apiPublicBaseUrl = configuration["Bale:ApiPublicBaseUrl"];
+            var apiPublicBaseUrl = await ResolveApiPublicBaseUrlAsync(ct);
             if (string.IsNullOrWhiteSpace(apiPublicBaseUrl))
             {
-                return ValidationProblem("آدرس عمومی سرور (Bale:ApiPublicBaseUrl) در تنظیمات استقرار پیکربندی نشده است.");
+                return ValidationProblem("آدرس عمومی سرور برای بله پیکربندی نشده است؛ آن را در پنل مالک (تنظیمات بله) تنظیم کنید.");
             }
 
             if (string.IsNullOrWhiteSpace(settings.BaleWebhookToken))
@@ -431,14 +432,24 @@ public sealed class AgencySettingsController(
         return await GetBalePanel(ct);
     }
 
-    private string? BuildWebhookUrl(string? webhookToken, string? apiPublicBaseUrl = null)
+    private static string? BuildWebhookUrl(string? webhookToken, string? apiPublicBaseUrl)
     {
         if (string.IsNullOrWhiteSpace(webhookToken))
         {
             return null;
         }
-        var baseUrl = (apiPublicBaseUrl ?? configuration["Bale:ApiPublicBaseUrl"])?.TrimEnd('/');
+        var baseUrl = apiPublicBaseUrl?.TrimEnd('/');
         return string.IsNullOrWhiteSpace(baseUrl) ? null : $"{baseUrl}/api/bale/webhook/{webhookToken}";
+    }
+
+    /// <summary>Owner panel (PlatformBaleSettingsController) first, appsettings.*.json
+    /// ("Bale:ApiPublicBaseUrl") as the fallback for an install that has not set the panel value
+    /// yet — same precedence as GatewayPaymentCoordinator.ResolveCallbackBaseAsync.</summary>
+    private async Task<string?> ResolveApiPublicBaseUrlAsync(CancellationToken ct)
+    {
+        var platformSettings = await dbContext.PlatformBaleSettings.AsNoTracking().SingleOrDefaultAsync(ct);
+        var fromPanel = platformSettings?.ApiPublicBaseUrl;
+        return string.IsNullOrWhiteSpace(fromPanel) ? configuration["Bale:ApiPublicBaseUrl"] : fromPanel;
     }
 
     private static string GenerateWebhookToken()

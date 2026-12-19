@@ -33,6 +33,7 @@ export type PageKind =
   | "platform-updates"
   | "apiir-settings"
   | "payment-settings"
+  | "bale-settings"
   | "agency-payment-settings"
   | "agency-sms-settings"
   | "agency-bale-settings"
