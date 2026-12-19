@@ -834,7 +834,7 @@ export function PolicyFilePage() {
           }}
           onSaved={(t) => {
             load();
-            if (t === "CancelPolicy") setNotice("ابطال بیمه‌ نامه با الحاقیه ثبت شد.");
+            if (t === "CancelPolicy") setNotice("ابطال بیمه‌نامه با الحاقیه ثبت شد.");
             else setNotice("الحاقیه ثبت شد.");
           }}
         />

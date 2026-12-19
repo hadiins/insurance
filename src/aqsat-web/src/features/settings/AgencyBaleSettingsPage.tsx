@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
-import { fa } from "../../lib/persian";
 import { ErrorBanner } from "../../components/ErrorState";
 import { LockIcon } from "@phosphor-icons/react";
 
