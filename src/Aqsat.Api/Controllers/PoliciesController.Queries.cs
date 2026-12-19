@@ -262,6 +262,24 @@ public sealed partial class PoliciesController
             policy.Vehicle?.Chassis, policy.Vehicle?.EngineNumber, policy.Vehicle?.Vin,
             policy.PropertySubject?.Address, policy.PropertySubject?.PostalCode, policy.PropertySubject?.Occupation?.Title,
             policy.CancellationReason, policy.CancelledAt, Convert.ToBase64String(policy.RowVersion),
-            cancellationRefund));
+            cancellationRefund,
+            new PolicyCustomerContactDto(
+                policy.Customer.Id, policy.Customer.FullName, policy.Customer.FirstName,
+                policy.Customer.LastName, policy.Customer.Mobile, policy.Customer.EmergencyMobile,
+                policy.Customer.Address, policy.Customer.PostalCode),
+            policy.InsuranceLineId, policy.InsuranceLine.RequiresVehicle,
+            policy.InsuranceLine.RequiresProperty, policy.InsuranceLine.RequiresOccupation,
+            policy.Vehicle is { } vehicle
+                ? new PolicyVehicleCorrectionDto(
+                    (int)vehicle.PlateType, vehicle.PlateTwoDigit, vehicle.PlateLetter,
+                    vehicle.PlateThreeDigit, vehicle.PlateIranCode, vehicle.Plate, vehicle.Vin,
+                    vehicle.Chassis, vehicle.Make, vehicle.Model, vehicle.Year, vehicle.EngineNumber,
+                    vehicle.VehicleType, vehicle.ManufactureYear)
+                : null,
+            policy.PropertySubject is { } property
+                ? new PolicyPropertyCorrectionDto(
+                    property.Address, property.PostalCode, property.Type, property.Value,
+                    property.OccupationId, property.Occupation?.Title)
+                : null));
     }
 }

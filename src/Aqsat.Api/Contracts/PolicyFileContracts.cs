@@ -60,7 +60,26 @@ public sealed record PolicyFileDto(
     /// <summary>Active CancelPolicy cancellation only: the refund the customer received at
     /// cancellation and the fund it left, so the reopen form can ask the operator to confirm the
     /// customer returned it (the server then records the counter-payment). Null otherwise.</summary>
-    PolicyCancellationRefundDto? CancellationRefund = null);
+    PolicyCancellationRefundDto? CancellationRefund = null,
+    /// <summary>Editable customer contact fields (the policy file's customer-edit dialog prefills
+    /// from these; the customer row is shared across the customer's policies).</summary>
+    PolicyCustomerContactDto? CustomerContact = null,
+    /// <summary>Current insurance line id and flags for the info-correction dialog.</summary>
+    Guid? InsuranceLineId = null, bool RequiresVehicle = false, bool RequiresProperty = false,
+    bool RequiresOccupation = false,
+    /// <summary>Structured vehicle fields for the info-correction form, so the plate edit receives
+    /// its real parts instead of a read-only normalized string.</summary>
+    PolicyVehicleCorrectionDto? VehicleDetails = null,
+    PolicyPropertyCorrectionDto? PropertyDetails = null);
+
+public sealed record PolicyVehicleCorrectionDto(
+    int PlateType, string? PlateTwoDigit, string? PlateLetter, string? PlateThreeDigit,
+    string? PlateIranCode, string? Plate, string? Vin, string? Chassis, string? Make, string? Model,
+    int? Year, string? EngineNumber, string? VehicleType, int? ManufactureYear);
+
+public sealed record PolicyPropertyCorrectionDto(
+    string? Address, string? PostalCode, string? Type, decimal? Value, Guid? OccupationId,
+    string? OccupationTitle);
 
 public sealed record PolicyCancellationRefundDto(
     decimal Amount,

@@ -16,6 +16,12 @@ import { JalaliDateField } from "../../components/JalaliDateField";
 import { EditInstallmentDialog, type EditInstallmentTarget } from "../installments/EditInstallmentDialog";
 import { RecordPaymentDialog } from "../today/RecordPaymentDialog";
 import { ENDORSEMENT_TYPE_LABELS, EndorsementDialog } from "./EndorsementDialog";
+import { PolicyCustomerEditDialog, type PolicyCustomerContact } from "./PolicyCustomerEditDialog";
+import {
+  PolicyInfoCorrectionDialog,
+  type PolicyPropertyDetails,
+  type PolicyVehicleDetails,
+} from "./PolicyInfoCorrectionDialog";
 import { SlideOver } from "../../components/SlideOver";
 import { ArrowCounterClockwiseIcon, CalendarBlankIcon, ClockIcon, CoinsIcon, PaperclipIcon, PencilSimpleIcon, ProhibitIcon } from "@phosphor-icons/react";
 import { ErrorBanner } from "../../components/ErrorState";
@@ -119,6 +125,13 @@ interface PolicyFileDto {
   cancelledAt: string | null;
   rowVersion: string | null;
   cancellationRefund?: PolicyCancellationRefundDto | null;
+  customerContact?: PolicyCustomerContact | null;
+  insuranceLineId?: string | null;
+  requiresVehicle?: boolean;
+  requiresProperty?: boolean;
+  requiresOccupation?: boolean;
+  vehicleDetails?: PolicyVehicleDetails | null;
+  propertyDetails?: PolicyPropertyDetails | null;
 }
 
 const INSTALLMENT_STATUS_LABEL: Record<string, string> = {
@@ -196,6 +209,8 @@ export function PolicyFilePage() {
   const [marketerSelection, setMarketerSelection] = useState("");
   const [marketerError, setMarketerError] = useState<string | null>(null);
   const [savingMarketer, setSavingMarketer] = useState(false);
+  const [customerEditOpen, setCustomerEditOpen] = useState(false);
+  const [infoCorrectionOpen, setInfoCorrectionOpen] = useState(false);
 
   const load = useCallback(() => {
     if (!payload?.policyId) return;
@@ -458,6 +473,17 @@ export function PolicyFilePage() {
                   تسویهٔ زودهنگام
                 </button>
               )}
+              {canWrite && (file.status === "Active" || file.status === "PendingConfirmation") && (
+                <button
+                  type="button"
+                  onClick={() => setInfoCorrectionOpen(true)}
+                  disabled={busy}
+                  title="اصلاح اطلاعات بیمه‌نامه — تاریخ‌ها، خط بیمه و مشخصات خودرو/ملک، فقط تا پیش از ثبت هر پرداخت"
+                  className="inline-flex items-center gap-1 rounded-(--r) border border-(--edge-2) bg-transparent px-2.5 py-1 text-[11.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--hov) hover:text-(--ice) disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <PencilSimpleIcon size={13} weight="bold" /> اصلاح اطلاعات
+                </button>
+              )}
               {canWrite &&
                 file.status !== "Cancelled" &&
                 !file.installments.some((i) => i.paidAmount > 0) && (
@@ -529,6 +555,16 @@ export function PolicyFilePage() {
             <button type="button" onClick={openCustomer} className="text-(--mint) underline underline-offset-2">
               {file.customerFullName}
             </button>
+            {canWrite && file.customerContact && (
+              <button
+                type="button"
+                onClick={() => setCustomerEditOpen(true)}
+                title="ویرایش اطلاعات مشتری — نام، موبایل، موبایل اضطراری، آدرس و کد پستی"
+                className="ms-2 text-[11.5px] text-(--ice-2) underline underline-offset-2 hover:text-(--ice)"
+              >
+                ویرایش اطلاعات مشتری
+              </button>
+            )}
             {" — بازاریاب: "}
             {file.marketerFullName ? (
               <span>{file.marketerFullName}</span>
@@ -845,6 +881,42 @@ export function PolicyFilePage() {
           target={editingInstallment}
           onClose={() => setEditingInstallment(null)}
           onSaved={load}
+        />
+      )}
+
+      {customerEditOpen && file?.customerContact && (
+        <PolicyCustomerEditDialog
+          policyId={file.policyId}
+          policyNumber={file.policyNumber}
+          contact={file.customerContact}
+          onClose={() => setCustomerEditOpen(false)}
+          onSaved={() => {
+            setCustomerEditOpen(false);
+            setNotice("اطلاعات مشتری ویرایش شد.");
+            load();
+          }}
+        />
+      )}
+
+      {infoCorrectionOpen && file && (
+        <PolicyInfoCorrectionDialog
+          policyId={file.policyId}
+          policyNumber={file.policyNumber}
+          issueDate={file.issueDate}
+          startDate={file.startDate}
+          endDate={file.endDate}
+          insuranceLineId={file.insuranceLineId ?? null}
+          requiresVehicle={file.requiresVehicle ?? false}
+          requiresProperty={file.requiresProperty ?? false}
+          requiresOccupation={file.requiresOccupation ?? false}
+          vehicle={file.vehicleDetails ?? null}
+          property={file.propertyDetails ?? null}
+          onClose={() => setInfoCorrectionOpen(false)}
+          onSaved={() => {
+            setInfoCorrectionOpen(false);
+            setNotice("اطلاعات بیمه‌نامه اصلاح شد.");
+            load();
+          }}
         />
       )}
 

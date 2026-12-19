@@ -180,6 +180,12 @@ public class Policy : AgencyOwnedEntity, IAuditableEntity
     [NotMapped]
     public string? StatusChangeAction { get; set; }
 
+    /// <summary>Full pre-built history sentence for data-correction saves (policy info or
+    /// customer contact), same NotMapped contract as the other reasons: it rides into the audit
+    /// row and is never persisted on the policy.</summary>
+    [NotMapped]
+    public string? HistorySummary { get; set; }
+
     Guid IAuditableEntity.PolicyId => Id;
 
     string IAuditableEntity.DescribeChange(AuditAction action) => action switch
@@ -189,11 +195,13 @@ public class Policy : AgencyOwnedEntity, IAuditableEntity
         {
             "cancel" => $"ابطال بیمه‌نامه {PolicyNumber} — دلیل: {StatusChangeReason}",
             "reopen" => $"برگشت از ابطال بیمه‌نامه {PolicyNumber} — دلیل: {StatusChangeReason}",
-            _ => MoneyCorrectionReason is { Length: > 0 } moneyReason
-                ? $"اصلاح مبلغ بیمه‌نامه {PolicyNumber} — دلیل: {moneyReason}"
-                : CorrectionReason is { Length: > 0 } reason
-                    ? $"اصلاح شماره بیمه‌نامه {PolicyNumber} — دلیل: {reason}"
-                    : $"ویرایش بیمه‌نامه {PolicyNumber}",
+            _ => HistorySummary is { Length: > 0 } summary
+                ? summary
+                : MoneyCorrectionReason is { Length: > 0 } moneyReason
+                    ? $"اصلاح مبلغ بیمه‌نامه {PolicyNumber} — دلیل: {moneyReason}"
+                    : CorrectionReason is { Length: > 0 } reason
+                        ? $"اصلاح شماره بیمه‌نامه {PolicyNumber} — دلیل: {reason}"
+                        : $"ویرایش بیمه‌نامه {PolicyNumber}",
         },
         _ => $"تغییر بیمه‌نامهٔ {PolicyNumber}",
     };
