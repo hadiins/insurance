@@ -426,6 +426,9 @@ try
                     // this, a freshly deployed production database has zero InsuranceLine rows and
                     // "ثبت بیمه‌نامه" renders with nothing selectable.
                     await Aqsat.Infrastructure.Seed.InsuranceLineSeeder.EnsureSeededAsync(migrationContext);
+                    // طبقهبندی مشاغل — global reference data for مسئولیت/حوادث/آتشسوزی issuance,
+                    // same idempotent startup-seed pattern as InsuranceLineSeeder above.
+                    await Aqsat.Infrastructure.Seed.OccupationSeeder.EnsureSeededAsync(migrationContext);
                     // The seeded "بازاریاب" system role — what an agency's manager assigns when giving
                     // a marketer panel access (MarketersController's panel-access endpoints). Idempotent
                     // get-or-create, so it lands here alongside the other startup seeding.

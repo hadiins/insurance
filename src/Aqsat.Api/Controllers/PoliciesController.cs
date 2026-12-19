@@ -139,6 +139,11 @@ public sealed partial class PoliciesController(
             return ValidationProblem("این رشتهٔ بیمه نیاز به مشخصات ملک دارد.");
         }
 
+        if (line.RequiresOccupation && request.Property?.OccupationId is null)
+        {
+            return ValidationProblem("این رشتهٔ بیمه نیاز به تعیین شغل بیمه‌شده دارد.");
+        }
+
         if (request.NetPremium <= 0)
         {
             return ValidationProblem("حق بیمه باید مثبت باشد.");
@@ -334,6 +339,7 @@ public sealed partial class PoliciesController(
                 PostalCode = request.Property.PostalCode,
                 Type = request.Property.Type,
                 Value = request.Property.Value,
+                OccupationId = request.Property.OccupationId,
             };
             dbContext.PropertySubjects.Add(property);
             await dbContext.SaveChangesAsync(ct);

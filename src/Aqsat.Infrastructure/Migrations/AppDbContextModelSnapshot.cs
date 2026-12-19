@@ -2578,6 +2578,9 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<Guid?>("ParentId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("RequiresOccupation")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("RequiresProperty")
                         .HasColumnType("bit");
 
@@ -3515,6 +3518,60 @@ namespace Aqsat.Infrastructure.Migrations
                         .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("NetworkRiskProfiles");
+                });
+
+            modelBuilder.Entity("Aqsat.Domain.Occupation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+                    b.Property<long>("BizId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("BizId"));
+
+                    b.Property<int?>("ClassTier")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id"), false);
+
+                    b.HasIndex("BizId")
+                        .IsUnique();
+
+                    SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("BizId"));
+
+                    b.HasIndex("Title")
+                        .IsUnique();
+
+                    b.ToTable("Occupations");
                 });
 
             modelBuilder.Entity("Aqsat.Domain.OrgSettings", b =>
@@ -4466,6 +4523,9 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<Guid?>("OccupationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("PostalCode")
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
@@ -4494,6 +4554,8 @@ namespace Aqsat.Infrastructure.Migrations
                         .IsUnique();
 
                     SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("BizId"));
+
+                    b.HasIndex("OccupationId");
 
                     b.ToTable("PropertySubjects");
                 });
@@ -6428,6 +6490,16 @@ namespace Aqsat.Infrastructure.Migrations
                     b.Navigation("PropertySubject");
 
                     b.Navigation("Vehicle");
+                });
+
+            modelBuilder.Entity("Aqsat.Domain.PropertySubject", b =>
+                {
+                    b.HasOne("Aqsat.Domain.Occupation", "Occupation")
+                        .WithMany()
+                        .HasForeignKey("OccupationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Occupation");
                 });
 
             modelBuilder.Entity("Aqsat.Domain.ReminderLog", b =>

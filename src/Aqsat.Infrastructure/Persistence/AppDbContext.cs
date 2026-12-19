@@ -46,6 +46,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PropertySubject> PropertySubjects => Set<PropertySubject>();
     public DbSet<InsuranceLine> InsuranceLines => Set<InsuranceLine>();
     public DbSet<InsuranceLineCode> InsuranceLineCodes => Set<InsuranceLineCode>();
+    public DbSet<Occupation> Occupations => Set<Occupation>();
     public DbSet<PolicyNumberFormat> PolicyNumberFormats => Set<PolicyNumberFormat>();
     public DbSet<ContractTemplate> ContractTemplates => Set<ContractTemplate>();
     public DbSet<Policy> Policies => Set<Policy>();

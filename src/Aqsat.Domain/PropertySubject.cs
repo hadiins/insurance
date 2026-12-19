@@ -11,4 +11,9 @@ public class PropertySubject : AgencyOwnedEntity
     public string? PostalCode { get; set; }
     public string? Type { get; set; }
     public decimal? Value { get; set; }
+
+    /// <summary>برای مسئولیت/حوادث/آتشسوزی — شغل بیمهشده، از فهرست سراسری Occupation.
+    /// Nullable: فقط وقتی InsuranceLine.RequiresOccupation است پر میشود.</summary>
+    public Guid? OccupationId { get; set; }
+    public Occupation? Occupation { get; set; }
 }

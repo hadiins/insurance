@@ -23,7 +23,7 @@ public sealed class InsuranceLinesController(AppDbContext dbContext) : Controlle
             .AsNoTracking()
             .Where(l => l.IsActive)
             .OrderBy(l => l.SortOrder)
-            .Select(l => new InsuranceLineDto(l.Id, l.ParentId, l.Code, l.NameFa, l.RequiresVehicle, l.RequiresProperty, l.SortOrder))
+            .Select(l => new InsuranceLineDto(l.Id, l.ParentId, l.Code, l.NameFa, l.RequiresVehicle, l.RequiresProperty, l.RequiresOccupation, l.SortOrder))
             .ToListAsync(ct);
 
         return Ok(lines);

@@ -234,6 +234,10 @@ export const NAV: NavGroup[] = [
         requiresPermission: "Platform.Owner",
       },
       {
+        navType: "occupation-management", title: "طبقهبندی مشاغل", kind: "singleton", page: "occupation-management",
+        requiresPermission: "Platform.Owner",
+      },
+      {
         navType: "platform-updates", title: "به‌روزرسانی سیستم", kind: "singleton", page: "platform-updates",
         requiresPermission: "Platform.Owner",
       },

@@ -24,18 +24,18 @@ public static class InsuranceLineSeeder
 
         var thirdParty = new InsuranceLine { Code = ThirdPartyCode, NameFa = "ثالث", RequiresVehicle = true, SortOrder = 1, IsActive = true };
         var body = new InsuranceLine { Code = "BADANEH", NameFa = "بدنه", RequiresVehicle = true, SortOrder = 2, IsActive = true };
-        var fire = new InsuranceLine { Code = "ATASH", NameFa = "آتش‌سوزی", RequiresProperty = true, SortOrder = 3, IsActive = true };
-        var liability = new InsuranceLine { Code = "MASOOLIYAT", NameFa = "مسئولیت", SortOrder = 4, IsActive = true };
-        var accident = new InsuranceLine { Code = "HAVADES", NameFa = "حوادث", SortOrder = 5, IsActive = true };
+        var fire = new InsuranceLine { Code = "ATASH", NameFa = "آتش‌سوزی", RequiresProperty = true, RequiresOccupation = true, SortOrder = 3, IsActive = true };
+        var liability = new InsuranceLine { Code = "MASOOLIYAT", NameFa = "مسئولیت", RequiresProperty = true, RequiresOccupation = true, SortOrder = 4, IsActive = true };
+        var accident = new InsuranceLine { Code = "HAVADES", NameFa = "حوادث", RequiresProperty = true, RequiresOccupation = true, SortOrder = 5, IsActive = true };
         var life = new InsuranceLine { Code = "OMR", NameFa = "عمر", SortOrder = 6, IsActive = true };
         var cargo = new InsuranceLine { Code = "BARBARI", NameFa = "باربری", SortOrder = 7, IsActive = true };
         var health = new InsuranceLine { Code = "DARMAN", NameFa = "درمان", SortOrder = 8, IsActive = true };
 
         context.InsuranceLines.AddRange(thirdParty, body, fire, liability, accident, life, cargo, health);
         context.InsuranceLines.AddRange(
-            new InsuranceLine { Parent = liability, Code = "MASOOLIYAT_KARFARMA", NameFa = "مسئولیت کارفرما", SortOrder = 1, IsActive = true },
-            new InsuranceLine { Parent = liability, Code = "MASOOLIYAT_HERFEI", NameFa = "مسئولیت حرفه‌ای", SortOrder = 2, IsActive = true },
-            new InsuranceLine { Parent = liability, Code = "MASOOLIYAT_OMOMI", NameFa = "مسئولیت عمومی", SortOrder = 3, IsActive = true });
+            new InsuranceLine { Parent = liability, Code = "MASOOLIYAT_KARFARMA", NameFa = "مسئولیت کارفرما", RequiresProperty = true, RequiresOccupation = true, SortOrder = 1, IsActive = true },
+            new InsuranceLine { Parent = liability, Code = "MASOOLIYAT_HERFEI", NameFa = "مسئولیت حرفه‌ای", RequiresProperty = true, RequiresOccupation = true, SortOrder = 2, IsActive = true },
+            new InsuranceLine { Parent = liability, Code = "MASOOLIYAT_OMOMI", NameFa = "مسئولیت عمومی", RequiresProperty = true, RequiresOccupation = true, SortOrder = 3, IsActive = true });
 
         try
         {

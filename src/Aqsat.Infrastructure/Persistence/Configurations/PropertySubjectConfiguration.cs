@@ -14,5 +14,7 @@ public sealed class PropertySubjectConfiguration : AqsatEntityConfiguration<Prop
         builder.Property(p => p.PostalCode).HasMaxLength(10);
         builder.Property(p => p.Type).HasMaxLength(60);
         builder.Property(p => p.Value).HasPrecision(18, 0);
+
+        builder.HasOne(p => p.Occupation).WithMany().HasForeignKey(p => p.OccupationId);
     }
 }

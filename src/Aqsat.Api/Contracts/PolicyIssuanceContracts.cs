@@ -16,7 +16,7 @@ public static class VehicleManufactureYear
 }
 
 public sealed record InsuranceLineDto(
-    Guid Id, Guid? ParentId, string Code, string NameFa, bool RequiresVehicle, bool RequiresProperty, int SortOrder);
+    Guid Id, Guid? ParentId, string Code, string NameFa, bool RequiresVehicle, bool RequiresProperty, bool RequiresOccupation, int SortOrder);
 
 /// <summary>docs/TASK-25-IDENTITY-VEHICLE.md §5 — Plate is kept for the rare free-text/legacy path,
 /// but the issuance form's plate component always sends the four structured parts, from which
@@ -36,7 +36,7 @@ public sealed record VehicleInput(
 /// <summary>Length caps mirror the PropertySubject columns (B14).</summary>
 public sealed record PropertySubjectInput(
     [MaxLength(400)] string Address, [MaxLength(10)] string? PostalCode,
-    [MaxLength(60)] string? Type, decimal? Value);
+    [MaxLength(60)] string? Type, decimal? Value, Guid? OccupationId = null);
 
 /// <summary>
 /// Deliberately excludes DownPayment/InstallmentCount — schedule generation is a separate step

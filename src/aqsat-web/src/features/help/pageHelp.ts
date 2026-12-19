@@ -490,6 +490,27 @@ export const PAGE_HELP: Partial<Record<PageKind, HelpEntry>> = {
     related: [{ page: "agencies-management", navType: "agencies-management", title: "نمایندگی‌ها" }],
   },
 
+  "occupation-management": {
+    title: "طبقهبندی مشاغل",
+    summary: "این فهرست بین تمام نمایندگیها مشترک است و طبقهٔ شغلی رسمی مشتری را برای بیمههای مسئولیت/حوادث/آتشسوزی مشخص میکند.",
+    sections: [
+      {
+        heading: "ساختن یا ویرایش شغل",
+        steps: [
+          "دکمهٔ «شغل جدید» را بزنید یا روی «ویرایش» کنار یک شغل کلیک کنید.",
+          "عنوان شغل، طبقهٔ شغلی (۱ تا ۸) و ترتیب نمایش را وارد کنید.",
+          "ذخیره کنید؛ شغل بلافاصله در فهرست بهروز میشود.",
+        ],
+      },
+      {
+        heading: "غیرفعال کردن شغل",
+        body: "برای حذف واقعی راهی وجود ندارد — به جایش دکمهٔ «غیرفعالسازی» را بزنید. شغل غیرفعال در فهرست باقی میماند اما دیگر قابل انتخاب نیست.",
+      },
+    ],
+    keywords: ["شغل", "مشاغل", "طبقهبندی", "مسئولیت", "حوادث", "آتشسوزی"],
+    related: [{ page: "role-management", navType: "role-management", title: "مدیریت نقشها" }],
+  },
+
   "platform-updates": {
     title: "به‌روزرسانی سیستم",
     summary: "از این صفحه نسخهٔ جدید نرم‌افزار را روی سرور نصب می‌کنید. هر به‌روزرسانی با کد یک‌بارمصرف انجام می‌شود تا اشتباهی شروع نشود.",
@@ -667,6 +688,7 @@ export const HELP_NAV: Partial<Record<PageKind, { navType: string; kind: "single
   "record-receipt": { navType: "record-receipt", kind: "singleton" },
   "agencies-management": { navType: "agencies-management", kind: "singleton" },
   "role-management": { navType: "role-management", kind: "singleton" },
+  "occupation-management": { navType: "occupation-management", kind: "singleton" },
   "platform-updates": { navType: "platform-updates", kind: "singleton" },
   "apiir-settings": { navType: "apiir-settings", kind: "singleton" },
   "payment-settings": { navType: "payment-settings", kind: "singleton" },

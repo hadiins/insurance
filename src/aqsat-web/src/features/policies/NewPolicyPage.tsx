@@ -37,7 +37,14 @@ interface InsuranceLineDto {
   nameFa: string;
   requiresVehicle: boolean;
   requiresProperty: boolean;
+  requiresOccupation: boolean;
   sortOrder: number;
+}
+
+interface OccupationOptionDto {
+  id: string;
+  title: string;
+  classTier: number | null;
 }
 
 interface CreatePolicyResultDto {
@@ -179,6 +186,7 @@ interface FormState {
   insurerName: string;
   propertyAddress: string;
   propertyPostalCode: string;
+  occupationId: string;
   netPremium: string;
   /** عوارض قانونی — اختیاری. از مبلغ حق بیمه جدا است و در «مبلغ کل دریافتی» جمع می‌شود،
    * ولی هرگز پایهٔ پورسانت بازاریاب نیست (Policy.Levies در بک‌اند). */
@@ -211,6 +219,7 @@ const EMPTY: FormState = {
   insurerName: "",
   propertyAddress: "",
   propertyPostalCode: "",
+  occupationId: "",
   netPremium: "",
   levies: "",
   serviceFee: "",
@@ -239,6 +248,7 @@ export function NewPolicyPage() {
   const [step, setStep] = useState<Step>(1);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [lines, setLines] = useState<InsuranceLineDto[] | null>(null);
+  const [occupations, setOccupations] = useState<OccupationOptionDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -445,6 +455,13 @@ export function NewPolicyPage() {
       .get<InsuranceLineDto[]>("/insurance-lines")
       .then(setLines)
       .catch((err) => setError(err instanceof ApiError ? err.message : "خطا در بارگذاری رشتههای بیمه"));
+  }, []);
+
+  useEffect(() => {
+    api
+      .get<OccupationOptionDto[]>("/occupations")
+      .then(setOccupations)
+      .catch((err) => setError(err instanceof ApiError ? err.message : "خطا در بارگذاری مشاغل"));
   }, []);
 
   useEffect(() => {
@@ -815,6 +832,10 @@ export function NewPolicyPage() {
       setError("شماره پلاک کامل نیست — در گام ۲ پلاک را کامل کنید.");
       return;
     }
+    if (selectedLine.requiresOccupation && !form.occupationId) {
+      setError("شغل بیمه‌شده را در گام ۲ انتخاب کنید.");
+      return;
+    }
     if (form.manufactureYear.trim()
       && Number.isNaN(normalizeVehicleManufactureYear(form.manufactureYear.trim()) ?? Number.NaN)) {
       setError("سال ساخت خودرو معتبر نیست؛ سال شمسی یا میلادی وارد کنید.");
@@ -878,7 +899,13 @@ export function NewPolicyPage() {
               }
             : null,
         property: selectedLine.requiresProperty
-          ? { address: form.propertyAddress, postalCode: form.propertyPostalCode || null, type: null, value: null }
+          ? {
+              address: form.propertyAddress,
+              postalCode: form.propertyPostalCode || null,
+              type: null,
+              value: null,
+              occupationId: selectedLine.requiresOccupation ? form.occupationId || null : null,
+            }
           : null,
         issueDate: form.issueDate,
         startDate: form.startDate,
@@ -1630,6 +1657,26 @@ export function NewPolicyPage() {
                 <Field label="نشانی ملک" value={form.propertyAddress} onChange={(v) => update("propertyAddress", v)} />
                 <Field label="کد پستی ملک" value={form.propertyPostalCode} onChange={(v) => update("propertyPostalCode", v)} />
               </>
+            )}
+            {selectedLine?.requiresOccupation && (
+              <div>
+                <label className="mb-1 block text-[12.5px] text-(--ice-2)">
+                  شغل بیمهشده
+                  <RequiredMark />
+                </label>
+                <select
+                  value={form.occupationId}
+                  onChange={(e) => update("occupationId", e.target.value)}
+                  className={INPUT_CLASS}
+                >
+                  <option value="">انتخاب کنید…</option>
+                  {occupations?.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
           </div>
 

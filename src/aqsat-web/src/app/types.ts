@@ -51,6 +51,7 @@ export type PageKind =
   | "sms-delivery-report"
   | "sms-effectiveness-report"
   | "role-management"
+  | "occupation-management"
   | "agencies-management"
   | "agency-profile"
   | "change-password"

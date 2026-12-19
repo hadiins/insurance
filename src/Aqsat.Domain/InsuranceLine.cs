@@ -19,6 +19,9 @@ public class InsuranceLine : SoftDeletableEntity
     public bool RequiresVehicle { get; set; }
     public bool RequiresProperty { get; set; }
 
+    /// <summary>مسئولیت/حوادث/آتشسوزی — فرم باید شغل بیمهشده را از فهرست Occupation بپرسد.</summary>
+    public bool RequiresOccupation { get; set; }
+
     public int SortOrder { get; set; }
     public bool IsActive { get; set; } = true;
 }

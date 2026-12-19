@@ -81,6 +81,7 @@ const pages: Record<Exclude<import("../../app/types").PageKind, "today" | "blank
   "sms-delivery-report": lazy(() => import("../sms/SmsDeliveryReportPage").then((m) => ({ default: m.SmsDeliveryReportPage }))),
   "sms-effectiveness-report": lazy(() => import("../sms/SmsEffectivenessReportPage").then((m) => ({ default: m.SmsEffectivenessReportPage }))),
   "role-management": lazy(() => import("../platform/RoleManagementPage").then((m) => ({ default: m.RoleManagementPage }))),
+  "occupation-management": lazy(() => import("../platform/OccupationManagementPage").then((m) => ({ default: m.OccupationManagementPage }))),
   "agencies-management": lazy(() => import("../platform/AgenciesManagementPage").then((m) => ({ default: m.AgenciesManagementPage }))),
   "agency-profile": lazy(() => import("../platform/AgencyProfilePage").then((m) => ({ default: m.AgencyProfilePage }))),
   "change-password": lazy(() => import("../settings/ChangePasswordPage").then((m) => ({ default: m.ChangePasswordPage }))),
