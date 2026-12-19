@@ -249,6 +249,8 @@ export function NewPolicyPage() {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [lines, setLines] = useState<InsuranceLineDto[] | null>(null);
   const [occupations, setOccupations] = useState<OccupationOptionDto[] | null>(null);
+  const [occupationQuery, setOccupationQuery] = useState("");
+  const [occupationOpen, setOccupationOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -833,7 +835,7 @@ export function NewPolicyPage() {
       return;
     }
     if (selectedLine.requiresOccupation && !form.occupationId) {
-      setError("شغل بیمه‌شده را در گام ۲ انتخاب کنید.");
+      setError("شغل بیمه شده را در گام ۲ انتخاب کنید.");
       return;
     }
     if (form.manufactureYear.trim()
@@ -1654,28 +1656,59 @@ export function NewPolicyPage() {
             )}
             {selectedLine?.requiresProperty && (
               <>
-                <Field label="نشانی ملک" value={form.propertyAddress} onChange={(v) => update("propertyAddress", v)} />
+                <Field label="نشانی محل" value={form.propertyAddress} onChange={(v) => update("propertyAddress", v)} />
                 <Field label="کد پستی ملک" value={form.propertyPostalCode} onChange={(v) => update("propertyPostalCode", v)} />
               </>
             )}
             {selectedLine?.requiresOccupation && (
-              <div>
+              <div className="relative">
                 <label className="mb-1 block text-[12.5px] text-(--ice-2)">
-                  شغل بیمهشده
+                  شغل بیمه شده
                   <RequiredMark />
                 </label>
-                <select
-                  value={form.occupationId}
-                  onChange={(e) => update("occupationId", e.target.value)}
+                <input
+                  value={
+                    occupationOpen
+                      ? occupationQuery
+                      : (occupations?.find((o) => o.id === form.occupationId)?.title ?? "")
+                  }
+                  onChange={(e) => {
+                    setOccupationQuery(e.target.value);
+                    setOccupationOpen(true);
+                    update("occupationId", "");
+                  }}
+                  onFocus={() => {
+                    setOccupationQuery("");
+                    setOccupationOpen(true);
+                  }}
+                  onBlur={() => setTimeout(() => setOccupationOpen(false), 120)}
+                  placeholder="جستجوی شغل…"
                   className={INPUT_CLASS}
-                >
-                  <option value="">انتخاب کنید…</option>
-                  {occupations?.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.title}
-                    </option>
-                  ))}
-                </select>
+                />
+                {occupationOpen && (
+                  <div className="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-(--r) border border-(--edge-2) bg-(--pane) shadow-lg">
+                    {(occupations ?? [])
+                      .filter((o) => o.title.includes(occupationQuery))
+                      .map((o) => (
+                        <button
+                          key={o.id}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            update("occupationId", o.id);
+                            setOccupationQuery(o.title);
+                            setOccupationOpen(false);
+                          }}
+                          className="block w-full px-3 py-1.5 text-right text-[12.5px] text-(--ice-2) hover:bg-(--fld)"
+                        >
+                          {o.title}
+                        </button>
+                      ))}
+                    {(occupations ?? []).filter((o) => o.title.includes(occupationQuery)).length === 0 && (
+                      <div className="px-3 py-1.5 text-[12px] text-(--ice-3)">موردی یافت نشد</div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

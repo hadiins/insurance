@@ -99,6 +99,16 @@ function renderPage(tab: OpenTab) {
       return <BlankPage title={tab.title} />;
     default: {
       const Page = pages[tab.page];
+      if (!Page) {
+        // Stale persisted tab referencing a page type that no longer exists (e.g. after a
+        // page was removed/renamed). Render a harmless placeholder instead of crashing the
+        // whole app with "Element type is invalid".
+        return (
+          <div className="grid h-full place-items-center text-(--ice-3)">
+            این صفحه دیگر در دسترس نیست. این تب را ببندید.
+          </div>
+        );
+      }
       return (
         <Suspense fallback={<div className="grid h-full place-items-center text-(--ice-3)">در حال بارگذاری…</div>}>
           <Page />
