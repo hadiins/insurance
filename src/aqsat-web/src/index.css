@@ -460,6 +460,14 @@ body {
 @keyframes aqsat-fade { from { opacity: 0; } to { opacity: 1; } }
 .aqsat-fade { animation: aqsat-fade 0.18s var(--ease) both; }
 
+/* Printable policy preview (پروندهٔ بیمهنامه → پیشنمایش) — print only the preview card, nothing
+ * else of the app shell (sidebar, tabs, buttons). */
+@media print {
+  body * { visibility: hidden; }
+  .policy-print-area, .policy-print-area * { visibility: visible; }
+  .policy-print-area { position: absolute; inset: 0; width: 100%; padding: 24px; }
+}
+
 /* Motion is an enhancement. Honour the OS setting instead of overriding it. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

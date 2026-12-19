@@ -157,6 +157,8 @@ public sealed partial class PoliciesController
             .Include(p => p.InsuranceLine)
             .Include(p => p.Customer)
             .Include(p => p.Marketer)
+            .Include(p => p.Vehicle)
+            .Include(p => p.PropertySubject!).ThenInclude(ps => ps.Occupation)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
         if (policy is null)
         {
@@ -255,6 +257,10 @@ public sealed partial class PoliciesController
             policy.NetPremium, policy.ServiceFee, policy.Levies, policy.VatAmount, policy.TotalReceivable, policy.DownPayment,
             policy.DownPaymentDueDate, downPaymentReceived, policy.Marketer?.FullName, policy.MarketerId,
             installments, endorsements, commissions, timeline,
+            policy.IssueDate, policy.StartDate, policy.EndDate, policy.InstallmentCount, policy.InsurerName,
+            policy.Vehicle?.PlateNormalized ?? policy.Vehicle?.Plate, policy.Vehicle?.VehicleType, policy.Vehicle?.ManufactureYear,
+            policy.Vehicle?.Chassis, policy.Vehicle?.EngineNumber, policy.Vehicle?.Vin,
+            policy.PropertySubject?.Address, policy.PropertySubject?.PostalCode, policy.PropertySubject?.Occupation?.Title,
             policy.CancellationReason, policy.CancelledAt, Convert.ToBase64String(policy.RowVersion),
             cancellationRefund));
     }

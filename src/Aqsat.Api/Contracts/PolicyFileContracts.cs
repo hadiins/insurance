@@ -33,6 +33,22 @@ public sealed record PolicyFileDto(
     IReadOnlyList<PolicyEndorsementDto> Endorsements,
     IReadOnlyList<PolicyCommissionRowDto> Commissions,
     IReadOnlyList<TimelineEntryDto> Timeline,
+    /// <summary>Fields for the printable policy-preview tab (owner request 2026-12-19) — what was
+    /// actually registered at issuance, read-only, nothing this DTO didn't already load elsewhere.</summary>
+    DateOnly IssueDate,
+    DateOnly StartDate,
+    DateOnly EndDate,
+    int InstallmentCount,
+    string? InsurerName,
+    string? VehiclePlate,
+    string? VehicleType,
+    int? VehicleManufactureYear,
+    string? VehicleChassis,
+    string? VehicleEngineNumber,
+    string? VehicleVin,
+    string? PropertyAddress,
+    string? PropertyPostalCode,
+    string? OccupationTitle,
     /// <summary>Whatever the operator typed as the cancellation reason, and when. Null for a
     /// policy cancelled by the credit chain's rejection (terminal) or never cancelled.</summary>
     string? CancellationReason = null,

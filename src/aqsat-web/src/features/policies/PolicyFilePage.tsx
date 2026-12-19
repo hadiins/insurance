@@ -101,6 +101,20 @@ interface PolicyFileDto {
   endorsements: PolicyEndorsementDto[];
   commissions: PolicyCommissionRowDto[];
   timeline: TimelineEntryDto[];
+  issueDate: string;
+  startDate: string;
+  endDate: string;
+  installmentCount: number;
+  insurerName: string | null;
+  vehiclePlate: string | null;
+  vehicleType: string | null;
+  vehicleManufactureYear: number | null;
+  vehicleChassis: string | null;
+  vehicleEngineNumber: string | null;
+  vehicleVin: string | null;
+  propertyAddress: string | null;
+  propertyPostalCode: string | null;
+  occupationTitle: string | null;
   cancellationReason: string | null;
   cancelledAt: string | null;
   rowVersion: string | null;
@@ -147,7 +161,7 @@ export function PolicyFilePage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editingInstallment, setEditingInstallment] = useState<EditInstallmentTarget | null>(null);
-  const [tabSection, setTabSection] = useState<"installments" | "endorsements" | "commissions" | "timeline">("installments");
+  const [tabSection, setTabSection] = useState<"installments" | "endorsements" | "commissions" | "timeline" | "preview">("installments");
   const [endorsementOpen, setEndorsementOpen] = useState(false);
   const [editNumberOpen, setEditNumberOpen] = useState(false);
   const [numberInput, setNumberInput] = useState("");
@@ -558,6 +572,7 @@ export function PolicyFilePage() {
                 ["endorsements", `الحاقیه‌ها (${fa(file.endorsements.length)})`],
                 ["commissions", `پورسانت (${fa(file.commissions.length)})`],
                 ["timeline", `تاریخچه (${fa(file.timeline.length)})`],
+                ["preview", "پیش نمایش"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -733,6 +748,74 @@ export function PolicyFilePage() {
                 ))}
               </div>
             ))}
+
+          {tabSection === "preview" && (
+            <div>
+              <div className="mb-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="rounded-(--r) border border-(--edge-2) bg-transparent px-2.5 py-1 text-[11.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--hov) hover:text-(--ice)"
+                >
+                  چاپ
+                </button>
+              </div>
+              <div className="policy-print-area rounded-(--r-lg) border border-(--edge) bg-(--pane) p-5 text-[13px] text-(--ice-2)">
+                <div className="mb-4 flex items-center justify-between border-b border-(--edge) pb-3">
+                  <div>
+                    <div className="text-lg font-extrabold text-(--ice)">بیمه نامهٔ {fa(file.policyNumber)}</div>
+                    <div className="text-(--ice-3)">{file.insuranceLineNameFa}</div>
+                  </div>
+                  <StatusBadge tone={STATUS_TONE[file.status] ?? "neutral"}>{STATUS_LABEL[file.status] ?? file.status}</StatusBadge>
+                </div>
+
+                <div className="mb-4 grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-3">
+                  <PreviewRow label="بیمه گذار" value={file.customerFullName} />
+                  <PreviewRow label="تاریخ صدور" value={toJalaliDisplay(file.issueDate)} />
+                  <PreviewRow label="تاریخ شروع" value={toJalaliDisplay(file.startDate)} />
+                  <PreviewRow label="تاریخ پایان" value={toJalaliDisplay(file.endDate)} />
+                  <PreviewRow label="بیمه گر" value={file.insurerName ?? "—"} />
+                  <PreviewRow label="بازاریاب" value={file.marketerFullName ?? "—"} />
+                </div>
+
+                {(file.vehiclePlate || file.vehicleType || file.vehicleChassis) && (
+                  <div className="mb-4">
+                    <div className="mb-1.5 text-[11.5px] font-semibold text-(--ice-3)">مشخصات خودرو</div>
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-3">
+                      <PreviewRow label="پلاک" value={file.vehiclePlate ?? "—"} />
+                      <PreviewRow label="نوع خودرو" value={file.vehicleType ?? "—"} />
+                      <PreviewRow label="سال ساخت" value={file.vehicleManufactureYear ? fa(file.vehicleManufactureYear) : "—"} />
+                      <PreviewRow label="شماره شاسی" value={file.vehicleChassis ?? "—"} />
+                      <PreviewRow label="شماره موتور" value={file.vehicleEngineNumber ?? "—"} />
+                      <PreviewRow label="VIN" value={file.vehicleVin ?? "—"} />
+                    </div>
+                  </div>
+                )}
+
+                {(file.propertyAddress || file.occupationTitle) && (
+                  <div className="mb-4">
+                    <div className="mb-1.5 text-[11.5px] font-semibold text-(--ice-3)">مشخصات ملک / شغل</div>
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-3">
+                      {file.propertyAddress && <PreviewRow label="نشانی محل" value={file.propertyAddress} />}
+                      {file.propertyPostalCode && <PreviewRow label="کد پستی" value={file.propertyPostalCode} />}
+                      {file.occupationTitle && <PreviewRow label="شغل بیمه شده" value={file.occupationTitle} />}
+                    </div>
+                  </div>
+                )}
+
+                <div className="mb-1.5 text-[11.5px] font-semibold text-(--ice-3)">مبالغ</div>
+                <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-3">
+                  <PreviewRow label="حق بیمهٔ خالص" value={money(file.netPremium)} />
+                  <PreviewRow label="عوارض قانونی" value={money(file.levies)} />
+                  <PreviewRow label="کارمزد خدمات" value={money(file.serviceFee)} />
+                  <PreviewRow label="مالیات بر ارزش افزوده" value={money(file.vatAmount)} />
+                  <PreviewRow label="جمع قابل دریافت" value={money(file.totalReceivable)} />
+                  <PreviewRow label="پیش پرداخت" value={money(file.downPayment)} />
+                  <PreviewRow label="تعداد اقساط" value={fa(file.installmentCount)} />
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -751,7 +834,7 @@ export function PolicyFilePage() {
           }}
           onSaved={(t) => {
             load();
-            if (t === "CancelPolicy") setNotice("ابطال بیمه‌نامه با الحاقیه ثبت شد.");
+            if (t === "CancelPolicy") setNotice("ابطال بیمه‌ نامه با الحاقیه ثبت شد.");
             else setNotice("الحاقیه ثبت شد.");
           }}
         />
@@ -1132,6 +1215,15 @@ export function PolicyFilePage() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+    </div>
+  );
+}
+
+function PreviewRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-[11px] text-(--ice-3)">{label}</div>
+      <div className="font-semibold text-(--ice)">{value}</div>
     </div>
   );
 }
