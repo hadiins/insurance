@@ -86,8 +86,9 @@ export function LogContactDialog({
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-        <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
-          <div className="w-full max-w-[360px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+        <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
+          <div className="grid min-h-full place-items-center p-5">
+            <div className="w-full max-w-[360px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
             <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ثبت تماس</Dialog.Title>
             <Dialog.Description className="mb-4.5 text-[13.5px] text-(--ice-2)">{customerFullName}</Dialog.Description>
 
@@ -138,6 +139,7 @@ export function LogContactDialog({
                 انصراف
               </button>
             </div>
+          </div>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

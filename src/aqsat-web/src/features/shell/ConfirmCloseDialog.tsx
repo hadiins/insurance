@@ -10,8 +10,9 @@ export function ConfirmCloseDialog() {
     <Dialog.Root open={pendingCloseKey !== null} onOpenChange={(open) => !open && cancelClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-        <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
-          <div className="max-w-[400px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+        <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
+          <div className="grid min-h-full place-items-center p-5">
+            <div className="max-w-[400px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
             <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">
               کار ذخیره‌نشده دارید
             </Dialog.Title>
@@ -34,6 +35,7 @@ export function ConfirmCloseDialog() {
                 بستن بدون ذخیره
               </button>
             </div>
+          </div>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

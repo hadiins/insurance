@@ -102,13 +102,14 @@ export function RecordPaymentDialog({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
         <Dialog.Content
-          className="fixed inset-0 z-[60] grid place-items-center p-5"
+          className="fixed inset-0 z-[60] overflow-y-auto"
           onOpenAutoFocus={(event) => {
             // اولین Enter باید در فیلد مبلغ کار کند، نه روی دکمهٔ بستن/انصراف.
             if (focusFirstField(event.currentTarget as HTMLElement)) event.preventDefault();
           }}
         >
-          <div className="w-full max-w-[380px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+          <div className="grid min-h-full place-items-center p-5">
+            <div className="w-full max-w-[380px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
             <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ثبت پرداخت</Dialog.Title>
             <Dialog.Description className="mb-4.5 text-[13.5px] text-(--ice-2)">{customerFullName}</Dialog.Description>
             <PaymentForm
@@ -118,6 +119,7 @@ export function RecordPaymentDialog({
               onClose={onClose}
               onRecorded={onRecorded}
             />
+          </div>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

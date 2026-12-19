@@ -403,8 +403,9 @@ export function CustomersListPage() {
       <Dialog.Root open={pendingDelete !== null} onOpenChange={(open) => !open && !deleting && setPendingDelete(null)}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
-            <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
+            <div className="grid min-h-full place-items-center p-5">
+              <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
               <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">حذف فیزیکی مشتری</Dialog.Title>
               <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
                 آیا از حذف دائمی «{pendingDelete?.fullName}» مطمئن هستید؟ این عملیات برگشت‌پذیر نیست و فقط چون مشتری هنوز هیچ سابقه‌ای ندارد مجاز است.
@@ -416,6 +417,7 @@ export function CustomersListPage() {
                   {deleting ? "در حال حذف…" : "حذف دائمی"}
                 </button>
               </div>
+            </div>
             </div>
           </Dialog.Content>
         </Dialog.Portal>

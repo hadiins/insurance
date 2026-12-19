@@ -456,7 +456,13 @@ export function CustomerFilePage() {
                     <Tr key={p.policyId} onClick={() => openPolicy(p.policyId, p.policyNumber)}>
                       <Td className="py-2.75 font-semibold">{fa(p.policyNumber)}</Td>
                       <Td className="py-2.75 text-(--ice-3)">{p.insuranceLineNameFa}</Td>
-                      <Td className="py-2.75 text-(--ice-3)">{p.status}</Td>
+                      <Td className="py-2.75">
+                        <StatusBadge
+                          tone={p.status === "Settled" ? "moss" : p.status === "Cancelled" ? "ember" : p.status === "PendingConfirmation" ? "amber" : "mint"}
+                        >
+                          {p.status === "Settled" ? "تسویه‌شده" : p.status === "Cancelled" ? "رد" : p.status === "PendingConfirmation" ? "در انتظار تأیید" : "فعال"}
+                        </StatusBadge>
+                      </Td>
                       <Td className="py-2.75">{money(p.totalReceivable)}</Td>
                       <Td className={`py-2.75 font-bold ${p.balance > 0 ? "text-(--ember)" : "text-(--moss)"}`}>
                         {money(p.balance)}

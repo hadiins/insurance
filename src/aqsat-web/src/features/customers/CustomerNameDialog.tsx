@@ -78,8 +78,9 @@ export function CustomerNameDialog({
     <Dialog.Root open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/55" />
-        <Dialog.Content className="fixed inset-0 z-[80] grid place-items-center p-5">
-          <div className="w-full max-w-[430px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+        <Dialog.Content className="fixed inset-0 z-[80] overflow-y-auto">
+          <div className="grid min-h-full place-items-center p-5">
+            <div className="w-full max-w-[430px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
             <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ویرایش نام مشتری</Dialog.Title>
             <Dialog.Description className="text-[12.5px] leading-relaxed text-(--ice-3)">
               نام جدید در پرونده، صورت‌حساب، لیست مشتریان و پیامک‌های بعدی نمایش داده می‌شود.
@@ -130,6 +131,7 @@ export function CustomerNameDialog({
                 {saving ? "در حال ذخیره…" : "ذخیره"}
               </button>
             </div>
+          </div>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

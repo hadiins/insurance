@@ -110,8 +110,9 @@ export function NetworkRiskWizardSummary({ results }: { results: NetworkRiskResu
         </Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] grid place-items-center p-5">
-            <div className="flex max-h-[85vh] w-full max-w-[640px] flex-col rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
+          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
+            <div className="grid min-h-full place-items-center p-5">
+              <div className="flex max-h-[85vh] w-full max-w-[640px] flex-col rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
               <Dialog.Title className="mb-3 text-[14.5px] font-bold text-(--ice)">
                 سابقهٔ شبکه‌ای این مشتری
               </Dialog.Title>
@@ -133,6 +134,7 @@ export function NetworkRiskWizardSummary({ results }: { results: NetworkRiskResu
                   بستن
                 </button>
               </Dialog.Close>
+            </div>
             </div>
           </Dialog.Content>
         </Dialog.Portal>
