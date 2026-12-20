@@ -1,4 +1,3 @@
-import * as Dialog from "@radix-ui/react-dialog";
 import { useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS } from "../../components/form";
@@ -6,6 +5,7 @@ import { ErrorBanner } from "../../components/ErrorState";
 import { todayIsoLocal } from "../../lib/jalali";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { MoneyInput } from "../../components/MoneyInput";
+import { FormDialog } from "../../components/FormDialog";
 
 type Channel = "Call" | "Sms" | "InPerson" | "Portal";
 type Outcome = "NoAnswer" | "Promised" | "Paid" | "Refused" | "WrongNumber";
@@ -83,66 +83,61 @@ export function LogContactDialog({
   }
 
   return (
-    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-        <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
-          <div className="grid min-h-full place-items-center p-5">
-            <div className="w-full max-w-[360px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
-            <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ثبت تماس</Dialog.Title>
-            <Dialog.Description className="mb-4.5 text-[13.5px] text-(--ice-2)">{customerFullName}</Dialog.Description>
+    <FormDialog
+      onOpenChange={(open) => !open && onClose()}
+      title="ثبت تماس"
+      description={customerFullName}
+      size="sm"
+      busy={submitting}
+      footer={
+        <>
+          <button type="button" onClick={submit} disabled={submitting} className={BTN_PRIMARY}>
+            {submitting ? "در حال ثبت…" : "ثبت تماس"}
+          </button>
+          <button type="button" onClick={onClose} className={BTN_SECONDARY}>
+            انصراف
+          </button>
+        </>
+      }
+    >
+      <ErrorBanner message={error} className="mb-3 text-[12.5px]" />
 
-            <ErrorBanner message={error} className="mb-3 text-[12.5px]" />
+      <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">روش تماس</label>
+      <select
+        value={channel}
+        onChange={(e) => setChannel(e.target.value as Channel)}
+        className={`mb-3.5 ${INPUT_CLASS}`}
+      >
+        {(Object.keys(CHANNEL_LABELS) as Channel[]).map((key) => (
+          <option key={key} value={key}>
+            {CHANNEL_LABELS[key]}
+          </option>
+        ))}
+      </select>
 
-            <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">روش تماس</label>
-            <select
-              value={channel}
-              onChange={(e) => setChannel(e.target.value as Channel)}
-              className={`mb-3.5 ${INPUT_CLASS}`}
-            >
-              {(Object.keys(CHANNEL_LABELS) as Channel[]).map((key) => (
-                <option key={key} value={key}>
-                  {CHANNEL_LABELS[key]}
-                </option>
-              ))}
-            </select>
+      <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">نتیجه</label>
+      <select
+        value={outcome}
+        onChange={(e) => setOutcome(e.target.value as Outcome)}
+        className={`mb-3.5 ${INPUT_CLASS}`}
+      >
+        {(Object.keys(OUTCOME_LABELS) as Outcome[]).map((key) => (
+          <option key={key} value={key}>
+            {OUTCOME_LABELS[key]}
+          </option>
+        ))}
+      </select>
 
-            <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">نتیجه</label>
-            <select
-              value={outcome}
-              onChange={(e) => setOutcome(e.target.value as Outcome)}
-              className={`mb-3.5 ${INPUT_CLASS}`}
-            >
-              {(Object.keys(OUTCOME_LABELS) as Outcome[]).map((key) => (
-                <option key={key} value={key}>
-                  {OUTCOME_LABELS[key]}
-                </option>
-              ))}
-            </select>
-
-            {outcome === "Promised" && (
-              <div className="mb-3.5 rounded-(--r) border border-(--edge-2) bg-(--fld)/50 p-2.5">
-                <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">تاریخ قول</label>
-                <div className="mb-2.5">
-                  <JalaliDateField value={promisedOn} onChange={setPromisedOn} className={`${INPUT_CLASS} tabular-nums`} />
-                </div>
-                <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">مبلغ قول (تومان)</label>
-                <MoneyInput value={promisedAmount} onChange={setPromisedAmount} className={`${INPUT_CLASS} tabular-nums`} />
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              <button type="button" onClick={submit} disabled={submitting} className={BTN_PRIMARY}>
-                {submitting ? "در حال ثبت…" : "ثبت تماس"}
-              </button>
-              <button type="button" onClick={onClose} className={BTN_SECONDARY}>
-                انصراف
-              </button>
-            </div>
+      {outcome === "Promised" && (
+        <div className="mb-3.5 rounded-(--r) border border-(--edge-2) bg-(--fld)/50 p-2.5">
+          <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">تاریخ قول</label>
+          <div className="mb-2.5">
+            <JalaliDateField value={promisedOn} onChange={setPromisedOn} className={`${INPUT_CLASS} tabular-nums`} />
           </div>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          <label className="mb-1.5 block text-[11.5px] tracking-wider text-(--ice-3)">مبلغ قول (تومان)</label>
+          <MoneyInput value={promisedAmount} onChange={setPromisedAmount} className={`${INPUT_CLASS} tabular-nums`} />
+        </div>
+      )}
+    </FormDialog>
   );
 }

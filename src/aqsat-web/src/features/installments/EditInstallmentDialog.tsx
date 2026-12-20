@@ -3,6 +3,7 @@ import { api, ApiError } from "../../lib/api";
 import { JalaliDateField } from "../../components/JalaliDateField";
 import { MoneyInput } from "../../components/MoneyInput";
 import { ErrorBanner } from "../../components/ErrorState";
+import { FormDialog } from "../../components/FormDialog";
 
 export interface EditInstallmentTarget {
   installmentId: string;
@@ -63,52 +64,16 @@ export function EditInstallmentDialog({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
-      onClick={settled ? onClose : undefined}
-    >
-      <div
-        className="w-full max-w-md rounded-(--r-lg) border border-(--edge-2) bg-(--pane) p-5"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="mb-1 text-[15px] font-extrabold text-(--ice)">
-          ویرایش قسط {new Intl.NumberFormat("fa-IR").format(target.seqNo)}
-        </h3>
-        <div className="mb-4 text-[11.5px] text-(--ice-3)">
-          با تغییر سررسید، مهلت تسویه با احتساب تعطیلات رسمی بازمحاسبه می‌شود.
-        </div>
-
-        {settled && (
-          <div className="mb-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
-            قسط تسویه‌شده قابل ویرایش نیست.
-          </div>
-        )}
-
-        {!settled && (
-          <>
-            <label className="mb-1.5 block text-[11.5px] text-(--ice-3)">سررسید</label>
-            <div className="mb-3.5">
-              <JalaliDateField value={dueDate} onChange={setDueDate} />
-            </div>
-
-            <label className="mb-1.5 block text-[11.5px] text-(--ice-3)">مبلغ (تومان)</label>
-            <MoneyInput value={amount} onChange={setAmount} className="mb-3.5" />
-
-            <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-(--ice-2)">
-              <input
-                type="checkbox"
-                checked={shiftFollowing}
-                onChange={(e) => setShiftFollowing(e.target.checked)}
-                className="h-3.5 w-3.5 accent-(--mint)"
-              />
-              اقساط بعدی نیز بر اساس این تاریخ بازچین شوند (فاصلهٔ ماهانهٔ شمسی حفظ می‌شود)
-            </label>
-          </>
-        )}
-
-        <ErrorBanner message={error} className="mb-3 text-[12.5px]" />
-
-        <div className="flex justify-end gap-2">
+    <FormDialog
+      // Mirrors the previous backdrop-click behavior: closing without an explicit button only
+      // happens when there is nothing editable to lose (settled installment).
+      onOpenChange={(open) => !open && settled && onClose()}
+      title={`ویرایش قسط ${new Intl.NumberFormat("fa-IR").format(target.seqNo)}`}
+      description="با تغییر سررسید، مهلت تسویه با احتساب تعطیلات رسمی بازمحاسبه میشود."
+      size="md"
+      busy={busy}
+      footer={
+        <>
           <button
             type="button"
             onClick={onClose}
@@ -124,8 +89,38 @@ export function EditInstallmentDialog({
           >
             {busy ? "در حال ذخیره…" : "ذخیره"}
           </button>
+        </>
+      }
+    >
+      {settled && (
+        <div className="mb-3 rounded-(--r) border border-(--ember)/30 bg-(--ember)/10 px-3 py-2 text-[12.5px] text-(--ember)">
+          قسط تسویهشده قابل ویرایش نیست.
         </div>
-      </div>
-    </div>
+      )}
+
+      {!settled && (
+        <>
+          <label className="mb-1.5 block text-[11.5px] text-(--ice-3)">سررسید</label>
+          <div className="mb-3.5">
+            <JalaliDateField value={dueDate} onChange={setDueDate} />
+          </div>
+
+          <label className="mb-1.5 block text-[11.5px] text-(--ice-3)">مبلغ (تومان)</label>
+          <MoneyInput value={amount} onChange={setAmount} className="mb-3.5" />
+
+          <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-(--ice-2)">
+            <input
+              type="checkbox"
+              checked={shiftFollowing}
+              onChange={(e) => setShiftFollowing(e.target.checked)}
+              className="h-3.5 w-3.5 accent-(--mint)"
+            />
+            اقساط بعدی نیز بر اساس این تاریخ بازچین شوند (فاصلهٔ ماهانهٔ شمسی حفظ میشود)
+          </label>
+        </>
+      )}
+
+      <ErrorBanner message={error} className="mb-3 mt-3 text-[12.5px]" />
+    </FormDialog>
   );
 }
