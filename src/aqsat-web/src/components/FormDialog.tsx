@@ -16,6 +16,8 @@ export function FormDialog({
   footer,
   onSubmit,
   busy = false,
+  stacked = false,
+  onOpenAutoFocus,
   children,
 }: {
   open?: boolean;
@@ -27,6 +29,12 @@ export function FormDialog({
   onSubmit?: () => void;
   /** While true the dialog ignores close requests (ESC, overlay click). */
   busy?: boolean;
+  /** True when this dialog can open on top of a SlideOver (z-[70]): renders at z-[80]
+   * instead of the default z-[60]. */
+  stacked?: boolean;
+  /** Passed through to Radix's Dialog.Content, e.g. to focus a specific field instead of the
+   * first focusable element. */
+  onOpenAutoFocus?: (event: Event) => void;
   children: ReactNode;
 }) {
   const body = (
@@ -43,15 +51,17 @@ export function FormDialog({
   );
 
   const panel = `w-full ${DIALOG_WIDTH[size]} rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]`;
+  const z = stacked ? "z-[80]" : "z-[60]";
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !busy && onOpenChange?.(next)}>
       <Dialog.Portal>
-        <Dialog.Overlay className="aqsat-fade fixed inset-0 z-[60] bg-black/55" />
+        <Dialog.Overlay className={`aqsat-fade fixed inset-0 ${z} bg-black/55`} />
         {/* Without a description Radix warns in dev; an explicit undefined suppresses it. */}
         <Dialog.Content
           {...(description ? {} : { "aria-describedby": undefined })}
-          className="fixed inset-0 z-[60] overflow-y-auto"
+          onOpenAutoFocus={onOpenAutoFocus}
+          className={`fixed inset-0 ${z} overflow-y-auto`}
         >
           <div className="grid min-h-full place-items-center p-5">
             {onSubmit ? (
