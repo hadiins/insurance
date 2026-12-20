@@ -1,4 +1,3 @@
-import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError, createRequestId, errorMessage } from "../../lib/api";
 import { fa, money } from "../../lib/persian";
@@ -9,6 +8,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS, RequiredMark } from "../../com
 import { ErrorBanner } from "../../components/ErrorState";
 import { KeyboardHint } from "../../components/KeyboardHint";
 import { focusFirstField, useEnterNavigation } from "../../lib/enterNavigation";
+import { FormDialog } from "../../components/FormDialog";
 
 interface CashBoxDto {
   id: string;
@@ -98,32 +98,24 @@ export function RecordPaymentDialog({
   }
 
   return (
-    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-        <Dialog.Content
-          className="fixed inset-0 z-[60] overflow-y-auto"
-          onOpenAutoFocus={(event) => {
-            // اولین Enter باید در فیلد مبلغ کار کند، نه روی دکمهٔ بستن/انصراف.
-            if (focusFirstField(event.currentTarget as HTMLElement)) event.preventDefault();
-          }}
-        >
-          <div className="grid min-h-full place-items-center p-5">
-            <div className="w-full max-w-[380px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
-            <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ثبت پرداخت</Dialog.Title>
-            <Dialog.Description className="mb-4.5 text-[13.5px] text-(--ice-2)">{customerFullName}</Dialog.Description>
-            <PaymentForm
-              installmentId={installmentId}
-              suggestedAmount={suggestedAmount}
-              allocations={allocations}
-              onClose={onClose}
-              onRecorded={onRecorded}
-            />
-          </div>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <FormDialog
+      onOpenChange={(open) => !open && onClose()}
+      title="ثبت پرداخت"
+      description={customerFullName}
+      size="sm"
+      onOpenAutoFocus={(event) => {
+        // اولین Enter باید در فیلد مبلغ کار کند، نه روی دکمهٔ بستن/انصراف.
+        if (focusFirstField(event.currentTarget as HTMLElement)) event.preventDefault();
+      }}
+    >
+      <PaymentForm
+        installmentId={installmentId}
+        suggestedAmount={suggestedAmount}
+        allocations={allocations}
+        onClose={onClose}
+        onRecorded={onRecorded}
+      />
+    </FormDialog>
   );
 }
 
