@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import { FormDialog } from "../../components/FormDialog";
 import { useTabsStore } from "../../app/store/tabsStore";
 import { useDraftState } from "../shell/useDraftState";
 import { useLiveReload } from "../shell/useLiveReload";
@@ -400,28 +400,24 @@ export function CustomersListPage() {
         />
       )}
 
-      <Dialog.Root open={pendingDelete !== null} onOpenChange={(open) => !open && !deleting && setPendingDelete(null)}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
-            <div className="grid min-h-full place-items-center p-5">
-              <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
-              <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">حذف فیزیکی مشتری</Dialog.Title>
-              <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
-                آیا از حذف دائمی «{pendingDelete?.fullName}» مطمئن هستید؟ این عملیات برگشت‌پذیر نیست و فقط چون مشتری هنوز هیچ سابقه‌ای ندارد مجاز است.
-              </Dialog.Description>
-              <ErrorBanner message={error} className="mt-3 text-[12px]" />
-              <div className="mt-5 flex justify-end gap-2">
-                <button type="button" onClick={() => setPendingDelete(null)} disabled={deleting} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
-                <button type="button" onClick={() => void confirmDelete()} disabled={deleting} className="rounded-(--r) border border-(--ember) bg-(--ember) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:opacity-50">
-                  {deleting ? "در حال حذف…" : "حذف دائمی"}
-                </button>
-              </div>
-            </div>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <FormDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => !open && setPendingDelete(null)}
+        busy={deleting}
+        size="md"
+        title={<>حذف فیزیکی مشتری</>}
+        description={<>آیا از حذف دائمی «{pendingDelete?.fullName}» مطمئن هستید؟ این عملیات برگشت‌پذیر نیست و فقط چون مشتری هنوز هیچ سابقه‌ای ندارد مجاز است.</>}
+        footer={
+          <>
+          <button type="button" onClick={() => setPendingDelete(null)} disabled={deleting} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
+          <button type="button" onClick={() => void confirmDelete()} disabled={deleting} className="rounded-(--r) border border-(--ember) bg-(--ember) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:opacity-50">
+            {deleting ? "در حال حذف…" : "حذف دائمی"}
+          </button>
+          </>
+        }
+      >
+        <ErrorBanner message={error} className="mt-3 text-[12px]" />
+      </FormDialog>
     </div>
   );
 }

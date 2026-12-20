@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import { FormDialog } from "../../components/FormDialog";
 import { useTabsStore } from "../../app/store/tabsStore";
 import { useAuthStore } from "../../app/store/authStore";
 import { useTabKey } from "../shell/TabContext";
@@ -920,171 +920,159 @@ export function PolicyFilePage() {
         />
       )}
 
-      <Dialog.Root open={moneyOpen} onOpenChange={(open) => !open && !savingMoney && setMoneyOpen(false)}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
-            <div className="grid min-h-full place-items-center p-5">
-              <div className="w-full max-w-[440px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
-              <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">اصلاح مبلغ بیمه‌نامه</Dialog.Title>
-              <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
-                حق بیمه یا کارمزد اشتباه را درست کنید. مالیات و مبلغ کل از نو حساب می‌شوند و اقساط باز
+      <FormDialog
+        open={moneyOpen}
+        onOpenChange={(open) => !open && setMoneyOpen(false)}
+        busy={savingMoney}
+        size="md"
+        title={<>اصلاح مبلغ بیمه‌نامه</>}
+        description={<>حق بیمه یا کارمزد اشتباه را درست کنید. مالیات و مبلغ کل از نو حساب می‌شوند و اقساط باز
                 — اگر ساخته شده باشند — به نسبت مبلغ جدید بازمی‌گردند. این اصلاح فقط تا پیش از ثبت هر
-                پرداختی ممکن است و با دلیل در تاریخچهٔ پرونده می‌ماند.
-              </Dialog.Description>
-              <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
-                <label className="block">
-                  <span className="mb-1.5 block text-[11.5px] text-(--ice-3)">حق بیمه (تومان)</span>
-                  <MoneyInput value={moneyNet} onChange={setMoneyNet} placeholder="۰" />
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[11.5px] text-(--ice-3)">کارمزد (تومان)</span>
-                  <MoneyInput value={moneyFee} onChange={setMoneyFee} placeholder="۰" />
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[11.5px] text-(--ice-3)">عوارض (تومان)</span>
-                  <MoneyInput value={moneyLevies} onChange={setMoneyLevies} placeholder="۰" />
-                </label>
-                <div className="block">
-                  <span className="mb-1.5 block text-[11.5px] text-(--ice-3)">مبلغ کل فعلی</span>
-                  <div className="rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13.5px] tabular-nums text-(--ice-3)">
-                    {money(file?.totalReceivable ?? 0)} تومان
-                  </div>
-                </div>
-              </div>
-              <textarea
-                value={moneyReason}
-                onChange={(e) => setMoneyReason(e.target.value)}
-                rows={2}
-                maxLength={200}
-                placeholder="دلیل اصلاح (الزامی) — مثلاً: اشتباه در ورود مبلغ حق بیمه"
-                className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
-              />
-              <ErrorBanner message={moneyError} className="mt-3 text-[12px]" />
-              <div className="mt-5 flex justify-end gap-2">
-                <button type="button" onClick={() => setMoneyOpen(false)} disabled={savingMoney} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
-                <button
-                  type="button"
-                  onClick={() => void saveMoney()}
-                  disabled={savingMoney || !moneyReason.trim() || !moneyNet}
-                  className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {savingMoney ? "در حال ذخیره…" : "ذخیره"}
-                </button>
-              </div>
+                پرداختی ممکن است و با دلیل در تاریخچهٔ پرونده می‌ماند.</>}
+        footer={
+          <>
+          <button type="button" onClick={() => setMoneyOpen(false)} disabled={savingMoney} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
+          <button
+            type="button"
+            onClick={() => void saveMoney()}
+            disabled={savingMoney || !moneyReason.trim() || !moneyNet}
+            className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {savingMoney ? "در حال ذخیره…" : "ذخیره"}
+          </button>
+          </>
+        }
+      >
+        <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1.5 block text-[11.5px] text-(--ice-3)">حق بیمه (تومان)</span>
+            <MoneyInput value={moneyNet} onChange={setMoneyNet} placeholder="۰" />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[11.5px] text-(--ice-3)">کارمزد (تومان)</span>
+            <MoneyInput value={moneyFee} onChange={setMoneyFee} placeholder="۰" />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[11.5px] text-(--ice-3)">عوارض (تومان)</span>
+            <MoneyInput value={moneyLevies} onChange={setMoneyLevies} placeholder="۰" />
+          </label>
+          <div className="block">
+            <span className="mb-1.5 block text-[11.5px] text-(--ice-3)">مبلغ کل فعلی</span>
+            <div className="rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13.5px] tabular-nums text-(--ice-3)">
+              {money(file?.totalReceivable ?? 0)} تومان
             </div>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+          </div>
+        </div>
+        <textarea
+          value={moneyReason}
+          onChange={(e) => setMoneyReason(e.target.value)}
+          rows={2}
+          maxLength={200}
+          placeholder="دلیل اصلاح (الزامی) — مثلاً: اشتباه در ورود مبلغ حق بیمه"
+          className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
+        />
+        <ErrorBanner message={moneyError} className="mt-3 text-[12px]" />
+      </FormDialog>
 
-      <Dialog.Root open={editNumberOpen} onOpenChange={(open) => !open && !savingNumber && setEditNumberOpen(false)}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
-            <div className="grid min-h-full place-items-center p-5">
-              <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
-              <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ویرایش شمارهٔ بیمه‌نامه</Dialog.Title>
-              <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
-                شمارهٔ جدید و دلیل اصلاح را وارد کنید. اسناد صادر‌شده با شمارهٔ قبلی می‌مانند؛ تغییر با دلیل در
-                تاریخچهٔ پرونده ثبت می‌شود و شمارهٔ تکراری پذیرفته نمی‌شود.
-              </Dialog.Description>
-              <input
-                value={numberInput}
-                onChange={(e) => setNumberInput(e.target.value)}
-                placeholder="شمارهٔ بیمه‌نامه"
-                className="mt-3.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
-              />
-              <textarea
-                value={numberReason}
-                onChange={(e) => setNumberReason(e.target.value)}
-                rows={2}
-                maxLength={200}
-                placeholder="دلیل اصلاح (الزامی) — مثلاً: اشتباه تایپی در صدور"
-                className="mt-2.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
-              />
-              <ErrorBanner message={numberError} className="mt-3 text-[12px]" />
-              <div className="mt-5 flex justify-end gap-2">
-                <button type="button" onClick={() => setEditNumberOpen(false)} disabled={savingNumber} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
-                <button
-                  type="button"
-                  onClick={() => void saveNumber()}
-                  disabled={savingNumber || !numberInput.trim() || !numberReason.trim()}
-                  className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {savingNumber ? "در حال ذخیره…" : "ذخیره"}
-                </button>
-              </div>
-            </div>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <FormDialog
+        open={editNumberOpen}
+        onOpenChange={(open) => !open && setEditNumberOpen(false)}
+        busy={savingNumber}
+        size="md"
+        title={<>ویرایش شمارهٔ بیمه‌نامه</>}
+        description={<>شمارهٔ جدید و دلیل اصلاح را وارد کنید. اسناد صادر‌شده با شمارهٔ قبلی می‌مانند؛ تغییر با دلیل در
+                تاریخچهٔ پرونده ثبت می‌شود و شمارهٔ تکراری پذیرفته نمی‌شود.</>}
+        footer={
+          <>
+          <button type="button" onClick={() => setEditNumberOpen(false)} disabled={savingNumber} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
+          <button
+            type="button"
+            onClick={() => void saveNumber()}
+            disabled={savingNumber || !numberInput.trim() || !numberReason.trim()}
+            className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {savingNumber ? "در حال ذخیره…" : "ذخیره"}
+          </button>
+          </>
+        }
+      >
+        <input
+          value={numberInput}
+          onChange={(e) => setNumberInput(e.target.value)}
+          placeholder="شمارهٔ بیمه‌نامه"
+          className="mt-3.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
+        />
+        <textarea
+          value={numberReason}
+          onChange={(e) => setNumberReason(e.target.value)}
+          rows={2}
+          maxLength={200}
+          placeholder="دلیل اصلاح (الزامی) — مثلاً: اشتباه تایپی در صدور"
+          className="mt-2.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
+        />
+        <ErrorBanner message={numberError} className="mt-3 text-[12px]" />
+      </FormDialog>
 
-      <Dialog.Root open={marketerOpen} onOpenChange={(open) => !open && !savingMarketer && setMarketerOpen(false)}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
-            <div className="grid min-h-full place-items-center p-5">
-              <div className="w-full max-w-[430px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
-              <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">تخصیص بازاریاب</Dialog.Title>
-              <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
-                بازاریابِ این بیمه‌نامه را انتخاب کنید. سهم‌های پورسانتِ پرداخت‌نشده با نرخ فعالِ
-                بازاریاب جدید بازمحاسبه می‌شوند؛ پس از پرداخت پورسانت، تغییر تخصیص ممکن نیست.
-              </Dialog.Description>
-              <select
-                value={marketerSelection}
-                onChange={(e) => setMarketerSelection(e.target.value)}
-                disabled={marketerOptions === null || savingMarketer}
-                className="mt-3.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30 disabled:opacity-60"
-              >
-                <option value="">بدون بازاریاب</option>
-                {marketerOptions?.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.fullName}
-                    {m.ratePercent === null ? " — بدون نرخ برای این رشته" : ` — ${fa(m.ratePercent)}٪`}
-                  </option>
-                ))}
-              </select>
-              {marketerOptions === null && !marketerError && (
-                <div className="mt-2 text-[11.5px] text-(--ice-3)">در حال بارگذاری…</div>
-              )}
-              {marketerSelection !== "" &&
-                marketerOptions?.find((m) => m.id === marketerSelection)?.ratePercent === null && (
-                  <p className="mt-2 text-[11.5px] text-(--amber)">
-                    برای این بازاریاب در این رشته نرخ پورسانت تعریف نشده است؛ ابتدا نرخ را در
-                    «بازاریاب‌ها و پورسانت» ثبت کنید.
-                  </p>
-                )}
-              <ErrorBanner message={marketerError} className="mt-3 text-[12px]" />
-              <div className="mt-5 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setMarketerOpen(false)}
-                  disabled={savingMarketer}
-                  className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50"
-                >
-                  انصراف
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void saveMarketer()}
-                  disabled={
-                    savingMarketer ||
-                    marketerOptions === null ||
-                    (marketerSelection !== "" &&
-                      marketerOptions.find((m) => m.id === marketerSelection)?.ratePercent === null)
-                  }
-                  className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {savingMarketer ? "در حال ذخیره…" : "ذخیره"}
-                </button>
-              </div>
-            </div>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <FormDialog
+        open={marketerOpen}
+        onOpenChange={(open) => !open && setMarketerOpen(false)}
+        busy={savingMarketer}
+        size="md"
+        title={<>تخصیص بازاریاب</>}
+        description={<>بازاریابِ این بیمه‌نامه را انتخاب کنید. سهم‌های پورسانتِ پرداخت‌نشده با نرخ فعالِ
+                بازاریاب جدید بازمحاسبه می‌شوند؛ پس از پرداخت پورسانت، تغییر تخصیص ممکن نیست.</>}
+        footer={
+          <>
+          <button
+            type="button"
+            onClick={() => setMarketerOpen(false)}
+            disabled={savingMarketer}
+            className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50"
+          >
+            انصراف
+          </button>
+          <button
+            type="button"
+            onClick={() => void saveMarketer()}
+            disabled={
+              savingMarketer ||
+              marketerOptions === null ||
+              (marketerSelection !== "" &&
+                marketerOptions.find((m) => m.id === marketerSelection)?.ratePercent === null)
+            }
+            className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {savingMarketer ? "در حال ذخیره…" : "ذخیره"}
+          </button>
+          </>
+        }
+      >
+        <select
+          value={marketerSelection}
+          onChange={(e) => setMarketerSelection(e.target.value)}
+          disabled={marketerOptions === null || savingMarketer}
+          className="mt-3.5 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30 disabled:opacity-60"
+        >
+          <option value="">بدون بازاریاب</option>
+          {marketerOptions?.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.fullName}
+              {m.ratePercent === null ? " — بدون نرخ برای این رشته" : ` — ${fa(m.ratePercent)}٪`}
+            </option>
+          ))}
+        </select>
+        {marketerOptions === null && !marketerError && (
+          <div className="mt-2 text-[11.5px] text-(--ice-3)">در حال بارگذاری…</div>
+        )}
+        {marketerSelection !== "" &&
+          marketerOptions?.find((m) => m.id === marketerSelection)?.ratePercent === null && (
+            <p className="mt-2 text-[11.5px] text-(--amber)">
+              برای این بازاریاب در این رشته نرخ پورسانت تعریف نشده است؛ ابتدا نرخ را در
+              «بازاریاب‌ها و پورسانت» ثبت کنید.
+            </p>
+          )}
+        <ErrorBanner message={marketerError} className="mt-3 text-[12px]" />
+      </FormDialog>
 
       <SlideOver
         open={settleOpen}
@@ -1161,132 +1149,123 @@ export function PolicyFilePage() {
         />
       )}
 
-      <Dialog.Root open={cancelOpen} onOpenChange={(open) => !open && !cancelling && setCancelOpen(false)}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
-            <div className="grid min-h-full place-items-center p-5">
-              <div className="w-full max-w-[460px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
-              <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">ابطال بیمه‌نامه</Dialog.Title>
-              <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
-                {cancelPreviewLoading
+      <FormDialog
+        open={cancelOpen}
+        onOpenChange={(open) => !open && setCancelOpen(false)}
+        busy={cancelling}
+        size="md"
+        title={<>ابطال بیمه‌نامه</>}
+        description={<>{cancelPreviewLoading
                   ? "در حال بررسی امکان ابطال…"
                   : cancelPreview && !cancelPreview.canCancelDirectly
                     ? cancelPreview.blocker ?? "این بیمه‌نامه پرداخت دارد؛ ابطال از طریق الحاقیه انجام می‌شود."
-                    : `آیا از ابطال بیمه‌نامهٔ «${file ? fa(file.policyNumber) : ""}» مطمئن هستید؟`}
-              </Dialog.Description>
+                    : `آیا از ابطال بیمه‌نامهٔ «${file ? fa(file.policyNumber) : ""}» مطمئن هستید؟`}</>}
+        footer={
+          <>
+          <button type="button" onClick={() => setCancelOpen(false)} disabled={cancelling} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
+          {cancelPreview?.canCancelDirectly ? (
+            <button
+              type="button"
+              onClick={() => void cancelPolicy()}
+              disabled={cancelling || !cancelReason.trim() || cancelPreviewLoading}
+              className="rounded-(--r) border border-(--ember) bg-(--ember) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {cancelling ? "در حال ابطال…" : "ابطال بیمه‌نامه"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setCancelOpen(false);
+                setEndorsementInitialType("CancelPolicy");
+                setEndorsementOpen(true);
+              }}
+              disabled={cancelPreviewLoading}
+              className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              ابطال با ثبت الحاقیه
+            </button>
+          )}
+          </>
+        }
+      >
+        {cancelPreview && (
+          <div className="mt-3 rounded-(--r) border border-(--edge) bg-(--pane) p-3 text-[12px] tabular-nums text-(--ice-2)">
+            <div>وصول‌شده از مشتری: {money(cancelPreview.collected)} تومان</div>
+            <div>مدت سپری‌شده: {fa(cancelPreview.elapsedMonths)} از {fa(cancelPreview.totalMonths)} ماه</div>
+            <div>سهم مدت سپری‌شده: {money(cancelPreview.elapsedPremium)} تومان</div>
+            <div className="font-semibold text-(--ember)">بدهی مشتری پس از ابطال: {money(cancelPreview.receivableDebt)} تومان</div>
+          </div>
+        )}
 
-              {cancelPreview && (
-                <div className="mt-3 rounded-(--r) border border-(--edge) bg-(--pane) p-3 text-[12px] tabular-nums text-(--ice-2)">
-                  <div>وصول‌شده از مشتری: {money(cancelPreview.collected)} تومان</div>
-                  <div>مدت سپری‌شده: {fa(cancelPreview.elapsedMonths)} از {fa(cancelPreview.totalMonths)} ماه</div>
-                  <div>سهم مدت سپری‌شده: {money(cancelPreview.elapsedPremium)} تومان</div>
-                  <div className="font-semibold text-(--ember)">بدهی مشتری پس از ابطال: {money(cancelPreview.receivableDebt)} تومان</div>
-                </div>
-              )}
+        {cancelPreview?.canCancelDirectly && (
+          <textarea
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            rows={2}
+            maxLength={300}
+            placeholder="دلیل ابطال (الزامی) — مثلاً: انصراف مشتری پیش از پرداخت"
+            className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus-visible:ring-2 focus-visible:ring-(--ember)/30 focus:border-(--ember)"
+          />
+        )}
+        <ErrorBanner message={cancelError} className="mt-3 text-[12px]" />
+      </FormDialog>
 
-              {cancelPreview?.canCancelDirectly && (
-                <textarea
-                  value={cancelReason}
-                  onChange={(e) => setCancelReason(e.target.value)}
-                  rows={2}
-                  maxLength={300}
-                  placeholder="دلیل ابطال (الزامی) — مثلاً: انصراف مشتری پیش از پرداخت"
-                  className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus-visible:ring-2 focus-visible:ring-(--ember)/30 focus:border-(--ember)"
-                />
-              )}
-              <ErrorBanner message={cancelError} className="mt-3 text-[12px]" />
-              <div className="mt-5 flex justify-end gap-2">
-                <button type="button" onClick={() => setCancelOpen(false)} disabled={cancelling} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
-                {cancelPreview?.canCancelDirectly ? (
-                  <button
-                    type="button"
-                    onClick={() => void cancelPolicy()}
-                    disabled={cancelling || !cancelReason.trim() || cancelPreviewLoading}
-                    className="rounded-(--r) border border-(--ember) bg-(--ember) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {cancelling ? "در حال ابطال…" : "ابطال بیمه‌نامه"}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCancelOpen(false);
-                      setEndorsementInitialType("CancelPolicy");
-                      setEndorsementOpen(true);
-                    }}
-                    disabled={cancelPreviewLoading}
-                    className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    ابطال با ثبت الحاقیه
-                  </button>
-                )}
-              </div>
-            </div>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-
-      <Dialog.Root open={reopenOpen} onOpenChange={(open) => !open && !reopening && setReopenOpen(false)}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
-            <div className="grid min-h-full place-items-center p-5">
-              <div className="w-full max-w-[410px] rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
-              <Dialog.Title className="mb-1.5 text-[15px] font-bold text-(--ice)">برگشت از ابطال</Dialog.Title>
-              <Dialog.Description className="text-[13px] leading-relaxed text-(--ice-2)">
-                بیمه‌نامهٔ «{file ? fa(file.policyNumber) : ""}» به وضعیت پیش از ابطال برمی‌گردد، اقساط باز
+      <FormDialog
+        open={reopenOpen}
+        onOpenChange={(open) => !open && setReopenOpen(false)}
+        busy={reopening}
+        size="md"
+        title={<>برگشت از ابطال</>}
+        description={<>بیمه‌نامهٔ «{file ? fa(file.policyNumber) : ""}» به وضعیت پیش از ابطال برمی‌گردد، اقساط باز
                 به مبلغ پیش از ابطال و سهم‌های پورسانتِ کسرشده به وضعیت درست خود برمی‌گردند. اگر مبلغی
-                بابت مطالبهٔ این بیمه‌نامه وصول شده باشد، برگشت ممکن نیست.
-              </Dialog.Description>
-              {file?.cancellationRefund && (
-                <div className="mt-3 rounded-(--r) border border-(--amber)/40 bg-(--amber)/10 p-3 text-[12px] leading-relaxed text-(--ice-2)">
-                  <div>
-                    این ابطال <b className="tabular-nums">{money(file.cancellationRefund.amount)}</b> تومان
-                    برگشت وجه به مشتری داشته است
-                    {file.cancellationRefund.fundName ? ` از «${file.cancellationRefund.fundName}»` : ""}
-                    {" "}در {toJalaliDisplay(file.cancellationRefund.paidOn)}. برگشت از ابطال فقط وقتی ثبت
-                    می‌شود که مشتری این مبلغ را برگردانده باشد.
-                  </div>
-                  <label className="mt-2 mb-1 block text-[11.5px] text-(--ice-3)">
-                    تاریخ دریافت مبلغ برگشتی از مشتری (الزامی)
-                  </label>
-                  <JalaliDateField value={refundReturnedOn} onChange={setRefundReturnedOn} />
-                  <input
-                    value={refundReturnReferenceNo}
-                    onChange={(e) => setRefundReturnReferenceNo(e.target.value)}
-                    maxLength={60}
-                    placeholder="شمارهٔ مرجع دریافت برگشتی (اختیاری)"
-                    className="mt-2 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
-                  />
-                </div>
-              )}
-              <textarea
-                value={reopenReason}
-                onChange={(e) => setReopenReason(e.target.value)}
-                rows={2}
-                maxLength={300}
-                placeholder="دلیل برگشت از ابطال (الزامی)"
-                className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
-              />
-              <ErrorBanner message={reopenError} className="mt-3 text-[12px]" />
-              <div className="mt-5 flex justify-end gap-2">
-                <button type="button" onClick={() => setReopenOpen(false)} disabled={reopening} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
-                <button
-                  type="button"
-                  onClick={() => void reopenPolicy()}
-                  disabled={reopening || !reopenReason.trim() || (!!file?.cancellationRefund && !refundReturnedOn)}
-                  className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {reopening ? "در حال برگشت…" : "برگشت از ابطال"}
-                </button>
-              </div>
+                بابت مطالبهٔ این بیمه‌نامه وصول شده باشد، برگشت ممکن نیست.</>}
+        footer={
+          <>
+          <button type="button" onClick={() => setReopenOpen(false)} disabled={reopening} className="rounded-(--r) border border-(--edge-2) px-4 py-2 text-[12.5px] font-semibold text-(--ice-2) disabled:opacity-50">انصراف</button>
+          <button
+            type="button"
+            onClick={() => void reopenPolicy()}
+            disabled={reopening || !reopenReason.trim() || (!!file?.cancellationRefund && !refundReturnedOn)}
+            className="rounded-(--r) border border-(--mint) bg-(--mint) px-4 py-2 text-[12.5px] font-semibold text-(--on-mint) disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {reopening ? "در حال برگشت…" : "برگشت از ابطال"}
+          </button>
+          </>
+        }
+      >
+        {file?.cancellationRefund && (
+          <div className="mt-3 rounded-(--r) border border-(--amber)/40 bg-(--amber)/10 p-3 text-[12px] leading-relaxed text-(--ice-2)">
+            <div>
+              این ابطال <b className="tabular-nums">{money(file.cancellationRefund.amount)}</b> تومان
+              برگشت وجه به مشتری داشته است
+              {file.cancellationRefund.fundName ? ` از «${file.cancellationRefund.fundName}»` : ""}
+              {" "}در {toJalaliDisplay(file.cancellationRefund.paidOn)}. برگشت از ابطال فقط وقتی ثبت
+              می‌شود که مشتری این مبلغ را برگردانده باشد.
             </div>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+            <label className="mt-2 mb-1 block text-[11.5px] text-(--ice-3)">
+              تاریخ دریافت مبلغ برگشتی از مشتری (الزامی)
+            </label>
+            <JalaliDateField value={refundReturnedOn} onChange={setRefundReturnedOn} />
+            <input
+              value={refundReturnReferenceNo}
+              onChange={(e) => setRefundReturnReferenceNo(e.target.value)}
+              maxLength={60}
+              placeholder="شمارهٔ مرجع دریافت برگشتی (اختیاری)"
+              className="mt-2 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
+            />
+          </div>
+        )}
+        <textarea
+          value={reopenReason}
+          onChange={(e) => setReopenReason(e.target.value)}
+          rows={2}
+          maxLength={300}
+          placeholder="دلیل برگشت از ابطال (الزامی)"
+          className="mt-3 w-full rounded-(--r) border border-(--edge-2) bg-(--pane) px-3 py-2 text-[13px] text-(--ice) outline-none focus:border-(--mint) focus-visible:ring-2 focus-visible:ring-(--mint)/30"
+        />
+        <ErrorBanner message={reopenError} className="mt-3 text-[12px]" />
+      </FormDialog>
     </div>
   );
 }

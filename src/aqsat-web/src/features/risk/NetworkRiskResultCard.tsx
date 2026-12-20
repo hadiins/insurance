@@ -1,5 +1,5 @@
 import { useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import { FormDialog } from "../../components/FormDialog";
 import { fa } from "../../lib/persian";
 import { toJalaliDateTimeDisplay } from "../../lib/jalali";
 import { RISK_DECISION_STYLES, RISK_LEVEL_STYLES, type NetworkRiskResultDto, type RiskLevelKey } from "./riskTypes";
@@ -99,46 +99,38 @@ export function NetworkRiskWizardSummary({ results }: { results: NetworkRiskResu
           </span>
         )}
       </div>
-      <Dialog.Root open={open} onOpenChange={setOpen}>
-        <Dialog.Trigger asChild>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="rounded-(--r) border border-(--edge-2) bg-(--btn-bg) px-3 py-1 text-[11.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--btn-hov) hover:text-(--ice)"
+      >
+        نمایش جزئیات
+      </button>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        size="lg"
+        title={<>سابقهٔ شبکه‌ای این مشتری</>}
+        footer={
           <button
             type="button"
-            className="rounded-(--r) border border-(--edge-2) bg-(--btn-bg) px-3 py-1 text-[11.5px] font-semibold text-(--ice-2) transition-colors hover:bg-(--btn-hov) hover:text-(--ice)"
+            onClick={() => setOpen(false)}
+            className="mt-3 self-start rounded-(--r) border border-(--edge-2) bg-(--btn-bg) px-4 py-1.5 text-[12px] font-semibold text-(--ice-2) transition-colors hover:bg-(--btn-hov) hover:text-(--ice)"
           >
-            نمایش جزئیات
+            بستن
           </button>
-        </Dialog.Trigger>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[60] bg-black/55" />
-          <Dialog.Content className="fixed inset-0 z-[60] overflow-y-auto">
-            <div className="grid min-h-full place-items-center p-5">
-              <div className="flex max-h-[85vh] w-full max-w-[640px] flex-col rounded-(--r-lg) border border-(--edge-2) bg-(--slate) p-5.5 shadow-[var(--sh)]">
-              <Dialog.Title className="mb-3 text-[14.5px] font-bold text-(--ice)">
-                سابقهٔ شبکه‌ای این مشتری
-              </Dialog.Title>
-              <Dialog.Description className="sr-only">سابقهٔ این مشتری در نمایندگی‌های دیگر، بدون مبلغ یا اطلاعات هویتی.</Dialog.Description>
-              <div className="flex-1 space-y-2.5 overflow-y-auto pe-1">
-                {results.map((r) => (
-                  <NetworkRiskResultCard key={`${r.agencyName}-${r.calculatedAtUtc}`} result={r} />
-                ))}
-                <div className="text-[11px] text-(--ice-3)">
-                  بر اساس تصمیم مالک پلتفرم، در استعلام شبکه‌ای فقط وضعیت (امتیاز، معوقات و سابقهٔ پرداخت)
-                  نمایش داده می‌شود؛ هیچ مبلغ یا اطلاعات هویتی با نمایندگی‌های دیگر به اشتراک گذاشته نمی‌شود.
-                </div>
-              </div>
-              <Dialog.Close asChild>
-                <button
-                  type="button"
-                  className="mt-3 self-start rounded-(--r) border border-(--edge-2) bg-(--btn-bg) px-4 py-1.5 text-[12px] font-semibold text-(--ice-2) transition-colors hover:bg-(--btn-hov) hover:text-(--ice)"
-                >
-                  بستن
-                </button>
-              </Dialog.Close>
-            </div>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+        }
+      >
+        <div className="space-y-2.5">
+        {results.map((r) => (
+          <NetworkRiskResultCard key={`${r.agencyName}-${r.calculatedAtUtc}`} result={r} />
+        ))}
+        <div className="text-[11px] text-(--ice-3)">
+          بر اساس تصمیم مالک پلتفرم، در استعلام شبکه‌ای فقط وضعیت (امتیاز، معوقات و سابقهٔ پرداخت)
+          نمایش داده می‌شود؛ هیچ مبلغ یا اطلاعات هویتی با نمایندگی‌های دیگر به اشتراک گذاشته نمی‌شود.
+        </div>
+        </div>
+      </FormDialog>
     </div>
   );
 }
