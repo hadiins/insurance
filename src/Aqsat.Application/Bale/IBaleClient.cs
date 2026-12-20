@@ -17,6 +17,18 @@ public interface IBaleClient
     Task<bool> SendContactRequestAsync(Guid agencyId, long chatId, string promptText, CancellationToken ct = default);
 
     /// <summary>Points this agency's bot at our webhook URL. Called when the agency saves its bot
-    /// token in settings, and again whenever the webhook token is rotated.</summary>
-    Task<bool> SetWebhookAsync(Guid agencyId, string webhookUrl, CancellationToken ct = default);
+    /// token in settings, and again whenever the webhook token is rotated. Returns a result that
+    /// separates a network/connection failure (Bale unreachable from this server) from a rejection
+    /// by Bale itself (invalid token, invalid URL), so the UI can show the right message.</summary>
+    Task<BaleWebhookResult> SetWebhookAsync(Guid agencyId, string webhookUrl, CancellationToken ct = default);
+}
+
+public enum BaleWebhookResult
+{
+    /// <summary>setWebhook succeeded.</summary>
+    Ok,
+    /// <summary>Bale rejected the call or the token/webhook URL was invalid.</summary>
+    Rejected,
+    /// <summary>The HTTP request to Bale failed before a response arrived (DNS, TLS, timeout, …).</summary>
+    NetworkFailure,
 }

@@ -405,6 +405,11 @@ public sealed class AgencySettingsController(
                 return ValidationProblem("آدرس عمومی سرور برای بله پیکربندی نشده است؛ آن را در پنل مالک (تنظیمات بله) تنظیم کنید.");
             }
 
+            if (!IsHttpsPublicBaseUrl(apiPublicBaseUrl))
+            {
+                return ValidationProblem("آدرس عمومی سرور برای وبهوک بله باید با https شروع شود؛ آن را در پنل مالک (تنظیمات بله) اصلاح کنید.");
+            }
+
             if (string.IsNullOrWhiteSpace(settings.BaleWebhookToken))
             {
                 settings.BaleWebhookToken = GenerateWebhookToken();
@@ -419,7 +424,11 @@ public sealed class AgencySettingsController(
 
             var webhookUrl = BuildWebhookUrl(settings.BaleWebhookToken, apiPublicBaseUrl)!;
             var wired = await baleClient.SetWebhookAsync(agencyId, webhookUrl, ct);
-            if (!wired)
+            if (wired == Aqsat.Application.Bale.BaleWebhookResult.NetworkFailure)
+            {
+                return ValidationProblem("اتصال به سرور بله برقرار نشد؛ دسترسی شبکهٔ سرور به بله را بررسی کنید.");
+            }
+            if (wired != Aqsat.Application.Bale.BaleWebhookResult.Ok)
             {
                 return ValidationProblem("تنظیم وبهوک بله ناموفق بود؛ توکن بات را بررسی کنید.");
             }
@@ -451,6 +460,11 @@ public sealed class AgencySettingsController(
         var fromPanel = platformSettings?.ApiPublicBaseUrl;
         return string.IsNullOrWhiteSpace(fromPanel) ? configuration["Bale:ApiPublicBaseUrl"] : fromPanel;
     }
+
+    private static bool IsHttpsPublicBaseUrl(string value) =>
+        Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && !string.IsNullOrWhiteSpace(uri.Host);
 
     private static string GenerateWebhookToken()
     {

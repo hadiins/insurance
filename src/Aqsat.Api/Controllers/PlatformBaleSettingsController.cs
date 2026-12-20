@@ -38,10 +38,16 @@ public sealed class PlatformBaleSettingsController(
     [HttpPut("settings")]
     public async Task<ActionResult<PlatformBaleSettingsDto>> UpdateSettings(UpdatePlatformBaleSettingsRequest request, CancellationToken ct)
     {
+        var rawBaseUrl = request.ApiPublicBaseUrl?.Trim();
+        if (!string.IsNullOrWhiteSpace(rawBaseUrl) && !IsHttpsPublicBaseUrl(rawBaseUrl))
+        {
+            return ValidationProblem("آدرس عمومی سرور برای وبهوک بله باید یک آدرس کامل با https باشد (مثال: https://ins2.runasp.net).");
+        }
+
         var settings = await GetOrCreateAsync(ct);
-        settings.ApiPublicBaseUrl = string.IsNullOrWhiteSpace(request.ApiPublicBaseUrl)
+        settings.ApiPublicBaseUrl = string.IsNullOrWhiteSpace(rawBaseUrl)
             ? null
-            : request.ApiPublicBaseUrl.Trim().TrimEnd('/');
+            : rawBaseUrl.TrimEnd('/');
         settings.UpdatedAt = DateTimeOffset.UtcNow;
         settings.UpdatedByUserId = currentUser.UserId;
         await dbContext.SaveChangesAsync(ct);
@@ -55,6 +61,19 @@ public sealed class PlatformBaleSettingsController(
 
         return Ok(new PlatformBaleSettingsDto(settings.ApiPublicBaseUrl, settings.UpdatedAt));
     }
+
+    /// <summary>Bale's setWebhook rejects any URL that is not HTTPS. Requiring it here prevents a
+    /// saved http:// base URL from failing only later, when an agency tries to enable its bot.</summary>
+    private static bool IsHttpsPublicBaseUrl(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && !string.IsNullOrWhiteSpace(uri.Host);
+
+    private ActionResult ValidationProblem(string message) => BadRequest(new ProblemDetails
+    {
+        Status = StatusCodes.Status400BadRequest,
+        Title = message,
+    });
 
     private async Task<PlatformBaleSettings> GetOrCreateAsync(CancellationToken ct)
     {

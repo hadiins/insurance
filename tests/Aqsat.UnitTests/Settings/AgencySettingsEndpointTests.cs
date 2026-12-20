@@ -2,10 +2,13 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Aqsat.Api.Contracts;
+using Aqsat.Domain;
+using Aqsat.Infrastructure.Persistence;
 using Aqsat.Infrastructure.Seed;
 using Aqsat.UnitTests.DataModel;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 
 namespace Aqsat.UnitTests.Settings;
 
@@ -123,6 +126,61 @@ public class AgencySettingsEndpointTests
         var kept = await keepResponse.Content.ReadFromJsonAsync<AgencySmsPanelDto>();
         Assert.True(kept!.HasSmsApiKey);
         Assert.Equal("AGEN••••3456", kept.SmsApiKeyMasked);
+    }
+
+    [Fact]
+    public async Task Enabling_bale_with_an_http_public_base_url_is_rejected_before_calling_bale()
+    {
+        await using var seedContext = TestDbContextFactory.Create(TestCollections.Api1);
+        var fixture = await DevSeeder.SeedAuthFixtureAsync(seedContext);
+        AgencyContext.Current = fixture.AgencyAId;
+        try
+        {
+            await seedContext.Database.ExecuteSqlRawAsync("DELETE FROM PlatformBaleSettings");
+            seedContext.PlatformBaleSettings.Add(new PlatformBaleSettings
+            {
+                ApiPublicBaseUrl = "http://ins2.runasp.net",
+            });
+
+            var settings = await seedContext.OrgSettings
+                .FirstOrDefaultAsync(s => s.OrganizationId == fixture.AgencyAId);
+            if (settings is null)
+            {
+                settings = new OrgSettings { OrganizationId = fixture.AgencyAId };
+                seedContext.OrgSettings.Add(settings);
+            }
+            settings.BaleModuleEnabled = true;
+            settings.BaleBotToken = "59522770:TESTTOKEN";
+            settings.BaleEnabled = false;
+            settings.BaleWebhookToken = null;
+            await seedContext.SaveChangesAsync();
+
+            var client = _factory.CreateClient();
+            var loginResponse = await client.PostAsJsonAsync(
+                "/api/auth/login", new LoginRequest(fixture.DualAgencyManagerMobile, DevSeeder.SeededUserPassword));
+            loginResponse.EnsureSuccessStatusCode();
+            var jwt = (await loginResponse.Content.ReadFromJsonAsync<LoginResponse>())!.Token;
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
+            client.DefaultRequestHeaders.Add("X-Organization-Id", fixture.AgencyAId.ToString());
+            var response = await client.PutAsJsonAsync(
+                "/api/settings/agency/bale-panel", new UpdateAgencyBalePanelRequest(null, true));
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Contains("https", await response.Content.ReadAsStringAsync());
+
+            seedContext.ChangeTracker.Clear();
+            var after = await seedContext.OrgSettings.AsNoTracking()
+                .SingleAsync(s => s.OrganizationId == fixture.AgencyAId);
+            Assert.Null(after.BaleWebhookToken);
+            Assert.False(after.BaleEnabled);
+        }
+        finally
+        {
+            await seedContext.Database.ExecuteSqlRawAsync("DELETE FROM PlatformBaleSettings");
+            await seedContext.Database.ExecuteSqlRawAsync(
+                "UPDATE OrgSettings SET BaleEnabled = 0, BaleModuleEnabled = 0, BaleBotToken = NULL, BaleWebhookToken = NULL WHERE OrganizationId = {0}",
+                fixture.AgencyAId);
+        }
     }
 
     [Fact]

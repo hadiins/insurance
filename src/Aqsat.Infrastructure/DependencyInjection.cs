@@ -109,7 +109,11 @@ public static class DependencyInjection
             var baleOptions = sp.GetRequiredService<IOptions<Aqsat.Infrastructure.Bale.BaleOptions>>().Value;
             http.BaseAddress = new Uri(baleOptions.BaseUrl);
             http.Timeout = TimeSpan.FromSeconds(baleOptions.TimeoutSeconds);
-        });
+        })
+        // Bale puts the bot token in the request URL path; the default HttpClient logger would
+        // write that URL (and the token) to the server log at Information level on every call.
+        // BaleClient logs its own sanitized failures via ReadOkAsync instead.
+        .RemoveAllLoggers();
         // Scoped, not Singleton â€” it depends on the Scoped ISmsSender, and a Singleton capturing a
         // Scoped dependency is exactly the captive-dependency bug ASP.NET Core's DI validation
         // (ValidateScopes, on by default under the Development environment every test runs under)
