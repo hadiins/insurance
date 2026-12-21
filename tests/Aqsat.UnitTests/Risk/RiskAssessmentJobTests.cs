@@ -156,6 +156,31 @@ public class RiskAssessmentJobTests
             .AnyAsync(a => a.AgencyId == fixture.AgencyAId));
     }
 
+    [Fact]
+    public async Task A_second_run_on_the_same_day_does_not_duplicate_assessments()
+    {
+        await using var context = TestDbContextFactory.Create(TestCollections.Api2);
+        var (agencyId, _) = await SeedAgencyWithCustomerAsync(context);
+
+        var job = new RiskAssessmentJob(
+            context,
+            new RiskAssessmentService(context, new RiskFeatureCalculator(context), BuildFieldEncryptor(), TimeProvider.System),
+            NullLogger<RiskAssessmentJob>.Instance);
+        await job.RunAsync();
+
+        AgencyContext.Current = agencyId;
+        var firstCount = await context.RiskAssessments.AsNoTracking()
+            .CountAsync(a => a.Source == RiskAssessmentSource.Scheduled);
+        Assert.True(firstCount >= 1);
+
+        await job.RunAsync();
+
+        AgencyContext.Current = agencyId;
+        var secondCount = await context.RiskAssessments.AsNoTracking()
+            .CountAsync(a => a.Source == RiskAssessmentSource.Scheduled);
+        Assert.Equal(firstCount, secondCount);
+    }
+
     /// <summary>Phase 2B-1 — the nightly run also syncs the plate index: the assessed customer's
     /// vehicle plate lands in NetworkRiskPlateIndex keyed by their national-ID hash, which is what
     /// the cross-agency plate lookup searches.</summary>

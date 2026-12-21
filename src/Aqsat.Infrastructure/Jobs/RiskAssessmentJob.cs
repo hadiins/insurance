@@ -1,3 +1,4 @@
+using Aqsat.Application.Common;
 using Aqsat.Domain;
 using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Persistence;
@@ -17,10 +18,18 @@ namespace Aqsat.Infrastructure.Jobs;
 public sealed class RiskAssessmentJob(
     AppDbContext dbContext,
     RiskAssessmentService assessmentService,
-    ILogger<RiskAssessmentJob> logger)
+    ILogger<RiskAssessmentJob> logger,
+    TimeProvider? timeProvider = null)
 {
     public async Task RunAsync(CancellationToken ct = default)
     {
+        // Idempotent per Iranian civil day: an interrupted/restarted run must not write a second
+        // assessment for a customer already assessed today (it caused the table to grow by tens
+        // of thousands of duplicate rows a day).
+        var todayStart = new DateTimeOffset(
+            IranClock.Today(timeProvider ?? TimeProvider.System).ToDateTime(TimeOnly.MinValue),
+            IranClock.Offset).ToUniversalTime();
+
         var agencyIds = await dbContext.Organizations
             .AsNoTracking()
             .Where(o => o.Level == OrganizationLevel.Agency)
@@ -38,8 +47,21 @@ public sealed class RiskAssessmentJob(
                 .Distinct()
                 .ToListAsync(ct);
 
+            var assessedToday = (await dbContext.RiskAssessments
+                    .AsNoTracking()
+                    .Where(a => a.CalculatedAt >= todayStart)
+                    .Select(a => a.CustomerId)
+                    .Distinct()
+                    .ToListAsync(ct))
+                .ToHashSet();
+
             foreach (var customerId in customerIds)
             {
+                if (assessedToday.Contains(customerId))
+                {
+                    continue;
+                }
+
                 // One bad customer must not kill the run for everyone after it — the catch is
                 // deliberately broad: a transient DB error on customer N would otherwise abort the
                 // rest of this agency AND every agency after it, and the failure is logged, never
