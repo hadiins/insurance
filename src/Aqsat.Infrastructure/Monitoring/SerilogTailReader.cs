@@ -3,20 +3,22 @@ using System.Text.RegularExpressions;
 
 namespace Aqsat.Infrastructure.Monitoring;
 
-public sealed record LogLine(DateTimeOffset TimestampUtc, string Level, string Message);
+public sealed record LogLine(
+    DateTimeOffset TimestampUtc, string Level, string Message, string? Detail = null);
 
 /// <summary>
 /// Reads Serilog's rolling daily files (logs/aqsat-api-YYYYMMDD.log) BACKWARDS — newest entries
 /// first, stopping as soon as the requested page is full, so a 30-day-old log never gets scanned
 /// to answer "show me the last 100 errors". Shared-open with FileShare.ReadWrite because Serilog
 /// holds the file open for writing. Lines that fail the parse (stack-trace continuations, a line
-/// mid-write) are skipped, not fatal. Total scan is capped so a pathological file can't pin a
-/// request.
+/// mid-write) are skipped as entries and attached to the entry above them as Detail. Total scan is
+/// capped so a pathological file can't pin a request.
 /// </summary>
 public sealed partial class SerilogTailReader
 {
     private const int ChunkSize = 8192;
     private const long MaxScanBytes = 64L * 1024 * 1024;
+    private const int MaxDetailLines = 40;
 
     /// <summary>Serilog's default [{Level:u3}] token → full name and an orderable rank.</summary>
     private static readonly Dictionary<string, (string Name, int Rank)> Levels = new()
@@ -79,7 +81,8 @@ public sealed partial class SerilogTailReader
                 break;
             }
 
-            if (notOlderThan.UtcDateTime.Date > FileNameDate(file).AddDays(1))
+            var fileDate = FileNameDate(file);
+            if (fileDate != DateTime.MaxValue && notOlderThan.UtcDateTime.Date > fileDate.AddDays(1))
             {
                 // Every entry in this file is older than the range — and so are all later files.
                 break;
@@ -87,6 +90,7 @@ public sealed partial class SerilogTailReader
 
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             var position = stream.Length;
+            var continuation = new List<string>();
 
             while (position > 0 && results.Count <= limit && scanned < MaxScanBytes)
             {
@@ -105,11 +109,11 @@ public sealed partial class SerilogTailReader
                 // fails the parse and is skipped). Both carry paths can end in the \r of a \r\n
                 // pair, which the regex's (.*) would otherwise swallow into the message.
                 Consider(results, limit, (lines[^1] + carrySuffix).TrimEnd('\r'),
-                    before, notOlderThan, search, minimumRank);
+                    before, notOlderThan, search, minimumRank, continuation);
 
                 for (var i = lines.Length - 2; i >= 1; i--)
                 {
-                    Consider(results, limit, lines[i].TrimEnd('\r'), before, notOlderThan, search, minimumRank);
+                    Consider(results, limit, lines[i].TrimEnd('\r'), before, notOlderThan, search, minimumRank, continuation);
                 }
 
                 // lines[0] lacks its prefix — it arrives with the next (older) chunk. At the true
@@ -117,7 +121,7 @@ public sealed partial class SerilogTailReader
                 carrySuffix = lines[0];
                 if (position == 0)
                 {
-                    Consider(results, limit, carrySuffix.TrimEnd('\r'), before, notOlderThan, search, minimumRank);
+                    Consider(results, limit, carrySuffix.TrimEnd('\r'), before, notOlderThan, search, minimumRank, continuation);
                     carrySuffix = string.Empty;
                 }
             }
@@ -139,7 +143,7 @@ public sealed partial class SerilogTailReader
 
     private static void Consider(
         List<LogLine> results, int limit, string line, DateTimeOffset? before,
-        DateTimeOffset notOlderThan, string? search, int minimumRank)
+        DateTimeOffset notOlderThan, string? search, int minimumRank, List<string> continuation)
     {
         if (results.Count > limit)
         {
@@ -149,7 +153,24 @@ public sealed partial class SerilogTailReader
         var match = LineFormat().Match(line);
         if (!match.Success)
         {
+            // A stack frame, an exception type or a SQL continuation line belongs to the
+            // timestamped entry above it (which the backwards scan reaches next).
+            if (!string.IsNullOrWhiteSpace(line) && continuation.Count < 300)
+            {
+                continuation.Add(line);
+            }
+
             return;
+        }
+
+        // Collected bottom-up while scanning backwards; the first lines written are the event's
+        // own exception and top stack frames, so keep the first MaxDetailLines in file order.
+        string? detail = null;
+        if (continuation.Count > 0)
+        {
+            continuation.Reverse();
+            detail = string.Join('\n', continuation.Take(MaxDetailLines));
+            continuation.Clear();
         }
 
         if (!Levels.TryGetValue(match.Groups[2].Value, out var level) || level.Rank < minimumRank)
@@ -174,15 +195,17 @@ public sealed partial class SerilogTailReader
             return;
         }
 
-        results.Add(new LogLine(timestamp, level.Name, message));
+        results.Add(new LogLine(timestamp, level.Name, message, detail));
     }
 
-    /// <summary>aqsat-api-20260908.log → 2026-09-08 (local midnight). Unparseable name → DateTime.MaxValue,
-    /// so the file is never skipped on a naming surprise.</summary>
+    /// <summary>aqsat-api-20260908.log or aqsat-api-20260908_032.log (a same-day Serilog sequence
+    /// roll) → 2026-09-08 (local midnight). Unparseable name → DateTime.MaxValue, so the file is
+    /// never skipped on a naming surprise.</summary>
     private static DateTime FileNameDate(string file)
     {
         var stem = Path.GetFileNameWithoutExtension(file)["aqsat-api-".Length..];
-        return DateTime.TryParseExact(stem, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.None, out var date) ? date : DateTime.MaxValue;
+        return stem.Length >= 8 && DateTime.TryParseExact(stem[..8], "yyyyMMdd",
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None,
+            out var date) ? date : DateTime.MaxValue;
     }
 }

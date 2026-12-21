@@ -82,6 +82,10 @@ export interface LogEntryDto {
   timestampUtc: string;
   level: string;
   message: string;
+  titleFa?: string | null;
+  categoryFa?: string | null;
+  whereFa?: string | null;
+  detail?: string | null;
 }
 
 export interface LogPageDto {

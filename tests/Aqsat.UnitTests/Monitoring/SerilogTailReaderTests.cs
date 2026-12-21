@@ -71,6 +71,26 @@ public class SerilogTailReaderTests : IDisposable
         Assert.Equal("Error", lines[0].Level);
         Assert.Equal("Warning", lines[1].Level);
         Assert.Equal("Information", lines[3].Level);
+        Assert.Null(lines[2].Detail);
+        Assert.Contains("SomeFile.cs:line 42", lines[3].Detail);
+    }
+
+    [Fact]
+    public void Stack_trace_lines_attach_to_the_entry_above_them_in_file_order()
+    {
+        WriteTodayLog(
+            Line(TimeSpan.FromMinutes(0), "ERR", "An unhandled exception has occurred while executing the request."),
+            "System.ArgumentOutOfRangeException: bad value",
+            "   at Aqsat.Infrastructure.Monitoring.SerilogTailReader.Tail() in /src/SerilogTailReader.cs:line 82",
+            "   at Aqsat.Api.Controllers.MonitoringController.Logs() in /src/MonitoringController.cs:line 210");
+
+        var (lines, _) = Tail(10);
+
+        var entry = Assert.Single(lines);
+        Assert.NotNull(entry.Detail);
+        var detailLines = entry.Detail!.Split('\n');
+        Assert.Equal("System.ArgumentOutOfRangeException: bad value", detailLines[0]);
+        Assert.EndsWith("SerilogTailReader.cs:line 82", detailLines[1].TrimEnd());
     }
 
     [Fact]
@@ -134,6 +154,23 @@ public class SerilogTailReaderTests : IDisposable
         Assert.Equal(2, lines.Count);
         Assert.Equal("امروز", lines[0].Message);
         Assert.Equal("دیروز", lines[1].Message);
+    }
+
+    [Fact]
+    public void Same_day_sequence_files_are_read_and_unparseable_names_do_not_throw()
+    {
+        var today = DateTime.UtcNow.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+        File.WriteAllLines(Path.Combine(_directory, $"aqsat-api-{today}_001.log"),
+            [Line(TimeSpan.FromMinutes(0), "INF", "اول")]);
+        File.WriteAllLines(Path.Combine(_directory, $"aqsat-api-{today}_002.log"),
+            [Line(TimeSpan.FromMinutes(1), "INF", "دوم")]);
+        File.WriteAllLines(Path.Combine(_directory, "aqsat-api-00000000.log"),
+            [Line(TimeSpan.FromMinutes(2), "INF", "نام غیرعادی")]);
+
+        var (lines, hasMore) = Tail(10);
+
+        Assert.False(hasMore);
+        Assert.Equal(new[] { "دوم", "اول", "نام غیرعادی" }, lines.Select(l => l.Message).ToArray());
     }
 
     [Fact]

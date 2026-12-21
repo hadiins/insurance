@@ -81,7 +81,11 @@ public sealed record HangfireStatsDto(
 public sealed record LogEntryDto(
     DateTimeOffset TimestampUtc,
     string Level,
-    string Message);
+    string Message,
+    string? TitleFa = null,
+    string? CategoryFa = null,
+    string? WhereFa = null,
+    string? Detail = null);
 
 /// <summary>Page of parsed Serilog lines plus the cursor the next page needs (the timestamp of the
 /// oldest entry returned — pass back as `before`).</summary>

@@ -161,23 +161,48 @@ export function MonitoringLogsPage() {
               <tr>
                 <Th>زمان</Th>
                 <Th>سطح</Th>
-                <Th>پیام</Th>
+                <Th>شرح و محل</Th>
               </tr>
             </thead>
             <tbody>
-              {page.entries.map((entry, i) => (
-                <Tr key={`${entry.timestampUtc}-${i}`}>
-                  <Td className="whitespace-nowrap text-(--ice-3)">{toJalaliDateTimeDisplay(entry.timestampUtc)}</Td>
-                  <Td>
-                    <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${levelTone(entry.level)}`}>
-                      {LEVEL_LABELS[entry.level] ?? entry.level}
-                    </span>
-                  </Td>
-                  <Td ltr className="max-w-[720px] break-words text-left text-[11.5px] leading-relaxed text-(--ice-2)">
-                    {entry.message}
-                  </Td>
-                </Tr>
-              ))}
+              {page.entries.map((entry, i) => {
+                const raw = entry.detail ? `${entry.message}\n${entry.detail}` : entry.message;
+                return (
+                  <Tr key={`${entry.timestampUtc}-${i}`}>
+                    <Td className="whitespace-nowrap text-(--ice-3)">{toJalaliDateTimeDisplay(entry.timestampUtc)}</Td>
+                    <Td>
+                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${levelTone(entry.level)}`}>
+                        {LEVEL_LABELS[entry.level] ?? entry.level}
+                      </span>
+                    </Td>
+                    <Td className="max-w-[820px]">
+                      {(entry.categoryFa || entry.whereFa) && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {entry.categoryFa && (
+                            <span className="rounded-full bg-(--fld) px-2 py-0.5 text-[10.5px] font-medium text-(--ice-2)">
+                              {entry.categoryFa}
+                            </span>
+                          )}
+                          {entry.whereFa && (
+                            <span className="text-[10.5px] text-(--ice-3)">{entry.whereFa}</span>
+                          )}
+                        </div>
+                      )}
+                      <div className="mt-1 break-words text-[12px] leading-relaxed text-(--ice)">
+                        {entry.titleFa ?? entry.message}
+                      </div>
+                      {entry.titleFa && (
+                        <details className="mt-1">
+                          <summary className="cursor-pointer text-[10.5px] text-(--ice-3)">متن اصلی لاگ</summary>
+                          <pre dir="ltr" className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-(--r) bg-(--fld) p-2 text-left text-[10.5px] leading-relaxed text-(--ice-2)">
+                            {raw}
+                          </pre>
+                        </details>
+                      )}
+                    </Td>
+                  </Tr>
+                );
+              })}
             </tbody>
           </Table>
           {page.hasMore && page.nextBefore && (

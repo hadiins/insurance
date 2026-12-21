@@ -213,7 +213,13 @@ public sealed class MonitoringController(
             search, level);
 
         var entries = lines
-            .Select(l => new LogEntryDto(l.TimestampUtc, l.Level, l.Message))
+            .Select(l =>
+            {
+                var translated = LogMessageTranslator.Translate(l.Message, l.Detail);
+                return new LogEntryDto(
+                    l.TimestampUtc, l.Level, l.Message,
+                    translated.TitleFa, translated.CategoryFa, translated.WhereFa, l.Detail);
+            })
             .ToList();
 
         return Ok(new LogPageDto(
