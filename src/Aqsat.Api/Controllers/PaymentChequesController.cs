@@ -5,6 +5,7 @@ using Aqsat.Domain;
 using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Payments;
 using Aqsat.Infrastructure.Persistence;
+using Aqsat.Infrastructure.Risk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,8 @@ namespace Aqsat.Api.Controllers;
 [ApiController]
 [Route("api/payment-cheques")]
 public sealed class PaymentChequesController(
-    AppDbContext dbContext, ICurrentUserContext currentUser, PaymentReversalService reversalService) : ControllerBase
+    AppDbContext dbContext, ICurrentUserContext currentUser, PaymentReversalService reversalService,
+    RiskAssessmentTrigger riskTrigger) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = Permissions.PolicyRead)]
@@ -86,6 +88,8 @@ public sealed class PaymentChequesController(
             return NotFound();
         }
 
+        var customerId = cheque.Payment.CustomerId;
+
         // A bounced or returned cheque already unwound its payment (soft-deleted, installments
         // re-opened, commission back to Pending). Any later status change here would show a healthy
         // cheque on top of a reversed ledger with no path to un-reverse it — both are terminal, and
@@ -109,6 +113,14 @@ public sealed class PaymentChequesController(
         }
 
         await dbContext.SaveChangesAsync(ct);
+
+        // A bounced/returned cheque re-opens installments and adds a bounced-cheque feature —
+        // refresh the risk snapshot right now instead of waiting for the monthly run.
+        if (status is CollateralStatus.Bounced or CollateralStatus.Returned)
+        {
+            await riskTrigger.TryAssessAsync(
+                customerId, currentUser.UserId, currentUser.DisplayName, "چک برگشتی یا عودت‌شده", ct);
+        }
 
         return Ok(new PaymentChequeDto(
             cheque.Id, cheque.PolicyId, cheque.Policy.PolicyNumber, cheque.Payment.Customer.FullName,

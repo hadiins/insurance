@@ -510,6 +510,12 @@ try
                 "risk-assessment-nightly",
                 job => job.RunAsync(CancellationToken.None),
                 Cron.Daily(1));
+            // Housekeeping — prune old assessment snapshots (keeps the latest per customer and any
+            // row still referenced by warnings/reviews) so the table cannot fill the database again.
+            RecurringJob.AddOrUpdate<RiskAssessmentRetentionJob>(
+                "risk-assessment-retention",
+                job => job.RunAsync(CancellationToken.None),
+                Cron.Daily(2));
             RecurringJob.AddOrUpdate<DatabaseBackupJob>(
                 "database-backup",
                 job => job.RunAsync(CancellationToken.None),

@@ -1,6 +1,7 @@
 ﻿using Aqsat.Application.Common;
 using Aqsat.Domain;
 using Aqsat.Domain.Enums;
+using Aqsat.Infrastructure;
 using Aqsat.Infrastructure.Jobs;
 using Aqsat.Infrastructure.Persistence;
 using Aqsat.Infrastructure.Risk;
@@ -48,7 +49,8 @@ public class RiskAssessmentJobTests
     private static string UniquePlate() =>
         $"{Random.Shared.Next(10, 99)}د{Random.Shared.Next(100, 999)}-{Random.Shared.Next(10, 99)}";
 
-    private static async Task<(Guid AgencyId, string PlateNormalized)> SeedAgencyWithCustomerAsync(AppDbContext context)
+    private static async Task<(Guid AgencyId, Guid CustomerId, string PlateNormalized)> SeedAgencyWithCustomerAsync(
+        AppDbContext context, bool withOpenInstallment = true)
     {
         var fixture = await DevSeeder.SeedAuthFixtureAsync(context);
         await InsuranceLineSeeder.EnsureSeededAsync(context);
@@ -101,26 +103,29 @@ public class RiskAssessmentJobTests
         context.Policies.Add(policy);
         await context.SaveChangesAsync();
 
-        context.Installments.Add(new Installment
+        if (withOpenInstallment)
         {
-            AgencyId = fixture.AgencyAId,
-            PolicyId = policy.Id,
-            SeqNo = 1,
-            DueDate = IranClock.Today().AddMonths(1),
-            SettlementDeadline = IranClock.Today().AddMonths(1).AddDays(3),
-            Amount = 3_000_000,
-            Status = InstallmentStatus.Unpaid,
-        });
-        await context.SaveChangesAsync();
+            context.Installments.Add(new Installment
+            {
+                AgencyId = fixture.AgencyAId,
+                PolicyId = policy.Id,
+                SeqNo = 1,
+                DueDate = IranClock.Today().AddMonths(1),
+                SettlementDeadline = IranClock.Today().AddMonths(1).AddDays(3),
+                Amount = 3_000_000,
+                Status = InstallmentStatus.Unpaid,
+            });
+            await context.SaveChangesAsync();
+        }
 
-        return (fixture.AgencyAId, plateNormalized);
+        return (fixture.AgencyAId, customer.Id, plateNormalized);
     }
 
     [Fact]
     public async Task The_nightly_run_assesses_every_policy_holder_as_scheduled()
     {
         await using var context = TestDbContextFactory.Create(TestCollections.Api2);
-        var (agencyId, _) = await SeedAgencyWithCustomerAsync(context);
+        var (agencyId, _, _) = await SeedAgencyWithCustomerAsync(context);
 
         var job = new RiskAssessmentJob(
             context,
@@ -157,10 +162,27 @@ public class RiskAssessmentJobTests
     }
 
     [Fact]
+    public async Task A_cash_customer_with_no_open_installment_is_not_assessed_by_the_monthly_run()
+    {
+        await using var context = TestDbContextFactory.Create(TestCollections.Api2);
+        var (agencyId, customerId, _) = await SeedAgencyWithCustomerAsync(context, withOpenInstallment: false);
+
+        var job = new RiskAssessmentJob(
+            context,
+            new RiskAssessmentService(context, new RiskFeatureCalculator(context), BuildFieldEncryptor(), TimeProvider.System),
+            NullLogger<RiskAssessmentJob>.Instance);
+        await job.RunAsync();
+
+        AgencyContext.Current = agencyId;
+        Assert.False(await context.RiskAssessments.AsNoTracking()
+            .AnyAsync(a => a.CustomerId == customerId));
+    }
+
+    [Fact]
     public async Task A_second_run_on_the_same_day_does_not_duplicate_assessments()
     {
         await using var context = TestDbContextFactory.Create(TestCollections.Api2);
-        var (agencyId, _) = await SeedAgencyWithCustomerAsync(context);
+        var (agencyId, _, _) = await SeedAgencyWithCustomerAsync(context);
 
         var job = new RiskAssessmentJob(
             context,
@@ -181,6 +203,89 @@ public class RiskAssessmentJobTests
         Assert.Equal(firstCount, secondCount);
     }
 
+    [Fact]
+    public async Task Retention_deletes_old_unreferenced_assessments_but_keeps_warned_and_newest()
+    {
+        await using var context = TestDbContextFactory.Create(TestCollections.Api2);
+        var (agencyId, customerId, _) = await SeedAgencyWithCustomerAsync(context);
+        AgencyContext.Current = agencyId;
+
+        var oldPlain = OldAssessment(agencyId, customerId, DateTimeOffset.UtcNow.AddDays(-400));
+        var oldWarned = OldAssessment(agencyId, customerId, DateTimeOffset.UtcNow.AddDays(-390));
+        context.RiskAssessments.AddRange(oldPlain, oldWarned);
+        await context.SaveChangesAsync();
+
+        context.RiskWarnings.Add(new RiskWarning
+        {
+            Id = SequentialGuidGenerator.Next(),
+            AgencyId = agencyId,
+            CustomerId = customerId,
+            AssessmentId = oldWarned.Id,
+            Type = RiskWarningType.ScoreDrop,
+            Message = "هشدار قدیمی",
+            CreatedAt = oldWarned.CalculatedAt,
+        });
+        await context.SaveChangesAsync();
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [RiskAssessmentRetentionJob.RetentionDaysKey] = "365",
+            })
+            .Build();
+        var job = new RiskAssessmentRetentionJob(
+            context, configuration, TimeProvider.System, NullLogger<RiskAssessmentRetentionJob>.Instance);
+        await job.RunAsync();
+
+        AgencyContext.Current = agencyId;
+        var remaining = await context.RiskAssessments.AsNoTracking()
+            .Where(a => a.CustomerId == customerId)
+            .Select(a => a.Id)
+            .ToListAsync();
+        Assert.DoesNotContain(oldPlain.Id, remaining);
+        Assert.Contains(oldWarned.Id, remaining);
+    }
+
+    [Fact]
+    public async Task A_new_assessment_deletes_the_previous_unreferenced_one()
+    {
+        await using var context = TestDbContextFactory.Create(TestCollections.Api2);
+        var (agencyId, customerId, _) = await SeedAgencyWithCustomerAsync(context);
+        AgencyContext.Current = agencyId;
+
+        var old = OldAssessment(agencyId, customerId, DateTimeOffset.UtcNow.AddDays(-1));
+        context.RiskAssessments.Add(old);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        var service = new RiskAssessmentService(
+            context, new RiskFeatureCalculator(context), BuildFieldEncryptor(), TimeProvider.System);
+        var result = await service.AssessAsync(
+            customerId, RiskAssessmentSource.Scheduled, Guid.Empty, "زمان‌بندی شبانهٔ سیستم");
+        Assert.False(result.InsufficientData);
+
+        AgencyContext.Current = agencyId;
+        var ids = await context.RiskAssessments.AsNoTracking()
+            .Where(a => a.CustomerId == customerId)
+            .Select(a => a.Id)
+            .ToListAsync();
+        Assert.DoesNotContain(old.Id, ids);
+        Assert.Contains(result.Assessment.Id, ids);
+    }
+
+    private static RiskAssessment OldAssessment(Guid agencyId, Guid customerId, DateTimeOffset calculatedAt) =>
+        new()
+        {
+            Id = SequentialGuidGenerator.Next(),
+            AgencyId = agencyId,
+            CustomerId = customerId,
+            Score = 500,
+            RiskLevel = RiskLevel.Medium,
+            Decision = RiskDecision.Approve,
+            Source = RiskAssessmentSource.Scheduled,
+            CalculatedAt = calculatedAt,
+        };
+
     /// <summary>Phase 2B-1 — the nightly run also syncs the plate index: the assessed customer's
     /// vehicle plate lands in NetworkRiskPlateIndex keyed by their national-ID hash, which is what
     /// the cross-agency plate lookup searches.</summary>
@@ -188,7 +293,7 @@ public class RiskAssessmentJobTests
     public async Task The_nightly_run_indexes_the_plates_of_assessed_customers()
     {
         await using var context = TestDbContextFactory.Create(TestCollections.Api2);
-        var (agencyId, plateNormalized) = await SeedAgencyWithCustomerAsync(context);
+        var (agencyId, _, plateNormalized) = await SeedAgencyWithCustomerAsync(context);
 
         var job = new RiskAssessmentJob(
             context,

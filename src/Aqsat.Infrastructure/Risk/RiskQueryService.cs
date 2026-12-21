@@ -86,7 +86,9 @@ public sealed record ManualReviewListItemDto(
 /// </summary>
 public sealed class RiskQueryService(AppDbContext dbContext, TimeProvider timeProvider)
 {
-    private const int TrendWindowDays = 180;
+    // 60 days — matches the RiskAssessmentRetentionJob default, so the trend never promises
+    // history that retention has already pruned.
+    private const int TrendWindowDays = 60;
 
     public async Task<RiskDashboardDto> GetDashboardAsync(CancellationToken ct = default)
     {

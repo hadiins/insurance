@@ -30,7 +30,8 @@ public sealed partial class PoliciesController(
     AppDbContext dbContext, IHolidayChecker holidayChecker, ICurrentUserContext currentUser,
     PolicyNumberSuggestionService numberSuggestionService,
     Aqsat.Infrastructure.Customers.CustomerCreationService customerCreationService,
-    RiskIssuanceGateService issuanceGate)
+    RiskIssuanceGateService issuanceGate,
+    RiskAssessmentTrigger riskTrigger)
     : ControllerBase
 {
     /// <summary>The marker ReportsController's cash-basis P&amp;L filters on to recognize a
@@ -577,6 +578,12 @@ public sealed partial class PoliciesController(
 
         policy.Status = PolicyStatus.Active;
         await dbContext.SaveChangesAsync(ct);
+
+        // New active policy (cash or installment): refresh the risk snapshot now; the monthly
+        // scheduled run picks up only open-installment customers afterwards.
+        await riskTrigger.TryAssessAsync(
+            policy.CustomerId, currentUser.UserId, currentUser.DisplayName, "نهایی‌سازی بیمه‌نامه", ct);
+
         return NoContent();
     }
 

@@ -159,6 +159,8 @@ public static class DependencyInjection
         });
         services.AddScoped<AgencyStatsRollupJob>();
         services.AddScoped<RiskAssessmentJob>();
+        services.AddScoped<Aqsat.Infrastructure.Risk.RiskAssessmentTrigger>();
+        services.AddScoped<RiskAssessmentRetentionJob>();
         services.AddScoped<Aqsat.Infrastructure.Stats.AgencyStatsService>();
         services.AddScoped<AgencyCommissionBackfillJob>();
         services.AddScoped<NationalIdHashBackfillJob>();

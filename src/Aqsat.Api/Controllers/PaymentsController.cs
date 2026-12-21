@@ -7,6 +7,7 @@ using Aqsat.Domain.Enums;
 using Aqsat.Infrastructure.Auth;
 using Aqsat.Infrastructure.Payments;
 using Aqsat.Infrastructure.Persistence;
+using Aqsat.Infrastructure.Risk;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
@@ -25,7 +26,9 @@ namespace Aqsat.Api.Controllers;
 [ApiController]
 [Route("api/payments")]
 [Authorize(Policy = Permissions.PaymentWrite)]
-public sealed class PaymentsController(AppDbContext dbContext, ICurrentUserContext currentUser, PaymentReversalService reversalService) : ControllerBase
+public sealed class PaymentsController(
+    AppDbContext dbContext, ICurrentUserContext currentUser, PaymentReversalService reversalService,
+    RiskAssessmentTrigger riskTrigger) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<PaymentResultDto>> Record(RecordPaymentRequest request, CancellationToken ct)
@@ -58,6 +61,11 @@ public sealed class PaymentsController(AppDbContext dbContext, ICurrentUserConte
     [HttpPost("{id:guid}/reverse")]
     public async Task<ActionResult> Reverse(Guid id, CancellationToken ct)
     {
+        var customerId = await dbContext.Payments.AsNoTracking()
+            .Where(p => p.Id == id)
+            .Select(p => (Guid?)p.CustomerId)
+            .FirstOrDefaultAsync(ct);
+
         var found = await reversalService.ReverseAsync(id, currentUser.UserId, currentUser.DisplayName, ct);
         if (!found)
         {
@@ -65,6 +73,14 @@ public sealed class PaymentsController(AppDbContext dbContext, ICurrentUserConte
         }
 
         await dbContext.SaveChangesAsync(ct);
+
+        // Reversing re-opens installments, so the debt picture changed right now.
+        if (customerId is { } reversedCustomerId)
+        {
+            await riskTrigger.TryAssessAsync(
+                reversedCustomerId, currentUser.UserId, currentUser.DisplayName, "برگشت پرداخت", ct);
+        }
+
         return NoContent();
     }
 
@@ -305,6 +321,11 @@ public sealed class PaymentsController(AppDbContext dbContext, ICurrentUserConte
 
             return (null, "خطای پایگاه‌داده هنگام ثبت پرداخت.");
         }
+
+        // A settled/partial installment changes the risk features immediately; refresh the
+        // snapshot now instead of waiting for the monthly scheduled run.
+        await riskTrigger.TryAssessAsync(
+            customerId, currentUser.UserId, currentUser.DisplayName, "ثبت پرداخت قسط", ct);
 
         return (new PaymentResultDto(payment.Id, payment.Amount, lines, unallocated), null);
     }

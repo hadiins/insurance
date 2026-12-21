@@ -252,6 +252,18 @@ public sealed class RiskAssessmentService(
         });
 
         await dbContext.SaveChangesAsync(ct);
+
+        // Keep only the newest assessment per customer: once the new snapshot is saved, older ones
+        // are deleted unless a warning or manual-review case still references them (their FK is
+        // Restrict; those rows are kept and the retention job handles them later). The dashboard,
+        // high-risk view and customer risk tab all read the latest row; the trend chart keeps a
+        // point per day from the current day forward.
+        await dbContext.RiskAssessments
+            .Where(a => a.CustomerId == customerId && a.Id != assessment.Id)
+            .Where(a => !dbContext.RiskWarnings.Any(w => w.AssessmentId == a.Id))
+            .Where(a => !dbContext.ManualReviews.Any(r => r.AssessmentId == a.Id))
+            .ExecuteDeleteAsync(ct);
+
         return new RiskAssessmentResult(assessment, features, factors, rules, InsufficientData: false);
     }
 

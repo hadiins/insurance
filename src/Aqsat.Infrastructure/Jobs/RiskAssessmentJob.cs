@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aqsat.Application.Common;
 using Aqsat.Domain;
 using Aqsat.Domain.Enums;
@@ -9,11 +10,13 @@ using Microsoft.Extensions.Logging;
 namespace Aqsat.Infrastructure.Jobs;
 
 /// <summary>
-/// docs Phase 2A — the nightly assessment (owner decision 2026-09-03: manual + nightly). Every
-/// agency's customers with at least one policy are re-assessed with Source = Scheduled, so risk
-/// warnings, the dashboard trends, and the high-risk view stay current without anyone pressing
-/// the button. Customers without evidence are skipped by AssessAsync's InsufficientData path —
-/// it writes nothing, so filtering to policy-holders keeps the snapshot table clean.
+/// docs Phase 2A — the scheduled assessment (owner decision 2026-09-03: manual + periodic).
+/// Cash customers (no open installment) do not change day to day, so only customers with at
+/// least one open installment on a non-cancelled policy are scanned, and each is assessed at
+/// most once per Iranian calendar month (Source = Scheduled). Payment, bounced-cheque and
+/// finalize events call RiskAssessmentTrigger immediately, so the monthly run is the fallback
+/// that catches aging overdue days, not the only update path. Customers already assessed this
+/// month are skipped, so a restart cannot write a second row.
 /// </summary>
 public sealed class RiskAssessmentJob(
     AppDbContext dbContext,
@@ -23,12 +26,9 @@ public sealed class RiskAssessmentJob(
 {
     public async Task RunAsync(CancellationToken ct = default)
     {
-        // Idempotent per Iranian civil day: an interrupted/restarted run must not write a second
-        // assessment for a customer already assessed today (it caused the table to grow by tens
-        // of thousands of duplicate rows a day).
-        var todayStart = new DateTimeOffset(
-            IranClock.Today(timeProvider ?? TimeProvider.System).ToDateTime(TimeOnly.MinValue),
-            IranClock.Offset).ToUniversalTime();
+        // Idempotent per Iranian calendar month: an interrupted/restarted run must not write a
+        // second assessment for a customer already assessed this month.
+        var monthStart = IranMonthStartUtc(timeProvider ?? TimeProvider.System);
 
         var agencyIds = await dbContext.Organizations
             .AsNoTracking()
@@ -41,15 +41,19 @@ public sealed class RiskAssessmentJob(
             // RLS: each agency's customers are only visible once the scope matches.
             using var _ = AgencyContext.BeginScope(agencyId);
 
-            var customerIds = await dbContext.Policies
+            // Only installment customers whose debt can still age; a cash customer with no open
+            // installment is assessed on policy finalize (and on demand) instead of every month.
+            var customerIds = await dbContext.Installments
                 .AsNoTracking()
-                .Select(p => p.CustomerId)
+                .Where(i => i.Status != InstallmentStatus.Settled
+                    && i.Policy.Status != PolicyStatus.Cancelled)
+                .Select(i => i.Policy.CustomerId)
                 .Distinct()
                 .ToListAsync(ct);
 
-            var assessedToday = (await dbContext.RiskAssessments
+            var assessedThisMonth = (await dbContext.RiskAssessments
                     .AsNoTracking()
-                    .Where(a => a.CalculatedAt >= todayStart)
+                    .Where(a => a.CalculatedAt >= monthStart)
                     .Select(a => a.CustomerId)
                     .Distinct()
                     .ToListAsync(ct))
@@ -57,7 +61,7 @@ public sealed class RiskAssessmentJob(
 
             foreach (var customerId in customerIds)
             {
-                if (assessedToday.Contains(customerId))
+                if (assessedThisMonth.Contains(customerId))
                 {
                     continue;
                 }
@@ -99,6 +103,17 @@ public sealed class RiskAssessmentJob(
 
             dbContext.ChangeTracker.Clear();
         }
+    }
+
+    /// <summary>The UTC instant of 00:00 on the first day of the current Iranian calendar month.</summary>
+    private static DateTimeOffset IranMonthStartUtc(TimeProvider timeProvider)
+    {
+        var today = IranClock.Today(timeProvider);
+        var calendar = new PersianCalendar();
+        var asDate = today.ToDateTime(TimeOnly.MinValue);
+        var firstDay = DateOnly.FromDateTime(
+            calendar.ToDateTime(calendar.GetYear(asDate), calendar.GetMonth(asDate), 1, 0, 0, 0, 0));
+        return new DateTimeOffset(firstDay.ToDateTime(TimeOnly.MinValue), IranClock.Offset).ToUniversalTime();
     }
 
     /// <summary>
