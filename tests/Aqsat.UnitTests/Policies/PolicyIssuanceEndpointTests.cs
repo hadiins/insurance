@@ -52,10 +52,21 @@ public class PolicyIssuanceEndpointTests
     {
         var (client, _, atashLineId) = await SeedAsync();
 
+        Guid occupationId;
+        await using (var seedContext = TestDbContextFactory.Create(TestCollections.Api2))
+        {
+            await OccupationSeeder.EnsureSeededAsync(seedContext);
+            occupationId = await seedContext.Occupations.AsNoTracking()
+                .Where(o => o.IsActive && !o.IsDeleted)
+                .OrderBy(o => o.SortOrder)
+                .Select(o => o.Id)
+                .FirstAsync();
+        }
+
         var response = await client.PostAsJsonAsync("/api/policies", new CreatePolicyRequest(
             $"POL-{Guid.NewGuid():N}"[..16], atashLineId, null, "مشتری آتش‌سوزی", "09120000001", null,
             Vehicle: null,
-            Property: new PropertySubjectInput("تهران، خیابان آزادی", "1234567890", "مسکونی", 2_000_000_000m),
+            Property: new PropertySubjectInput("تهران، خیابان آزادی", "1234567890", "مسکونی", 2_000_000_000m, occupationId),
             new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 1), new DateOnly(2027, 1, 1),
             50_000_000m, 1_000_000m, null, null, false));
 

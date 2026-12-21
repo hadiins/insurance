@@ -55,7 +55,7 @@ public sealed class RiskAssessmentRetentionJob(
                 .Where(a => a.CalculatedAt < cutoff)
                 .Where(a => !dbContext.RiskWarnings.Any(w => w.AssessmentId == a.Id))
                 .Where(a => !dbContext.ManualReviews.Any(r => r.AssessmentId == a.Id))
-                .Where(a => !dbContext.RiskAssessments.Any(b =>
+                .Where(a => dbContext.RiskAssessments.Any(b =>
                     b.CustomerId == a.CustomerId && b.CalculatedAt > a.CalculatedAt))
                 .ExecuteDeleteAsync(ct);
 
