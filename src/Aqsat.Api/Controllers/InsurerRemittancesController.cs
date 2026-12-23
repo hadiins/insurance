@@ -23,53 +23,39 @@ public sealed class InsurerRemittancesController(AppDbContext dbContext, ICurren
     [HttpGet("pending")]
     public async Task<ActionResult<IReadOnlyList<PendingRemittanceRow>>> Pending(CancellationToken ct)
     {
-        var settledInstallments = await dbContext.Installments
+        // One projected query instead of loading every settled installment with its policy,
+        // customer and line as tracked entities plus a second query with a huge IN list of ids.
+        // The correlated MAX runs inside SQL Server and the response time no longer grows with
+        // the number of settled installments (this endpoint was the slowest in the APM panel).
+        var settledRows = await dbContext.Installments
             .AsNoTracking()
             .Where(i => i.Status == Domain.Enums.InstallmentStatus.Settled)
             .Where(i => !dbContext.InsurerRemittanceLines.Any(l => l.InstallmentId == i.Id))
-            .Include(i => i.Policy).ThenInclude(p => p.InsuranceLine)
-            .Include(i => i.Policy).ThenInclude(p => p.Customer)
+            .Select(i => new
+            {
+                i.PolicyId, i.Policy.PolicyNumber, CustomerName = i.Policy.Customer.FullName,
+                LineName = i.Policy.InsuranceLine.NameFa, i.Id, i.SeqNo, i.Amount,
+                LastPaidOn = dbContext.PaymentAllocations
+                    .Where(a => a.InstallmentId == i.Id)
+                    .Max(a => (DateOnly?)a.Payment.PaidOn),
+            })
             .ToListAsync(ct);
-
-        var lastPaymentByInstallment = await dbContext.PaymentAllocations
-            .AsNoTracking()
-            .Where(a => settledInstallments.Select(i => i.Id).Contains(a.InstallmentId))
-            .GroupBy(a => a.InstallmentId)
-            .Select(g => new { InstallmentId = g.Key, LastPaidOn = g.Max(a => a.Payment.PaidOn) })
-            .ToDictionaryAsync(g => g.InstallmentId, g => g.LastPaidOn, ct);
-
-        var rows = settledInstallments.Select(i => new PendingRemittanceRow(
-            i.PolicyId, i.Policy.PolicyNumber, i.Policy.Customer.FullName, i.Policy.InsuranceLine.NameFa,
-            i.Id, i.SeqNo, i.Amount, lastPaymentByInstallment.GetValueOrDefault(i.Id))).ToList();
+        var rows = settledRows.Select(i => new PendingRemittanceRow(
+            i.PolicyId, i.PolicyNumber, i.CustomerName, i.LineName,
+            i.Id, i.SeqNo, i.Amount, i.LastPaidOn ?? default)).ToList();
 
         // Down-payment and non-installment full-payment receipts have no PaymentAllocation rows —
         // InstallmentIdHint holds the policy's own Id in both cases (no real FK, PaymentConfiguration.cs).
-        var barePayments = await dbContext.Payments
+        // Joined and projected in SQL, same shape as the installment rows above.
+        rows.AddRange(await dbContext.Payments
             .AsNoTracking()
             .Where(p => !p.Allocations.Any())
             .Where(p => !dbContext.InsurerRemittanceLines.Any(l => l.InstallmentId == null && l.PolicyId == p.InstallmentIdHint))
-            .ToListAsync(ct);
-
-        if (barePayments.Count > 0)
-        {
-            var policyIds = barePayments.Select(p => p.InstallmentIdHint).Distinct().ToList();
-            var policiesById = await dbContext.Policies
-                .AsNoTracking()
-                .Where(p => policyIds.Contains(p.Id))
-                .Include(p => p.InsuranceLine)
-                .Include(p => p.Customer)
-                .ToDictionaryAsync(p => p.Id, ct);
-
-            rows.AddRange(barePayments
-                .Where(p => policiesById.ContainsKey(p.InstallmentIdHint))
-                .Select(p =>
-                {
-                    var policy = policiesById[p.InstallmentIdHint];
-                    return new PendingRemittanceRow(
-                        policy.Id, policy.PolicyNumber, policy.Customer.FullName, policy.InsuranceLine.NameFa,
-                        null, null, p.Amount, p.PaidOn);
-                }));
-        }
+            .Join(dbContext.Policies.AsNoTracking(), p => p.InstallmentIdHint, pol => pol.Id,
+                (p, pol) => new PendingRemittanceRow(
+                    pol.Id, pol.PolicyNumber, pol.Customer.FullName, pol.InsuranceLine.NameFa,
+                    null, null, p.Amount, p.PaidOn))
+            .ToListAsync(ct));
 
         return Ok(rows.OrderBy(r => r.CollectedOn).ToList());
     }

@@ -19,6 +19,8 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.Net.Http.Headers;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -110,6 +112,22 @@ try
 
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
+
+    // MonsterASP's outbound link is slow (~190 KB/s measured): the 620 KB SPA bundle took >3 s
+    // uncompressed, which made every asset request look like a multi-second response. Brotli/gzip
+    // cuts the JS/CSS/JSON payload by roughly 70-80% and is applied before static files and
+    // controllers, so both the SPA shell and API JSON benefit.
+    builder.Services.AddResponseCompression(options =>
+    {
+        options.EnableForHttps = true;
+        options.Providers.Add<BrotliCompressionProvider>();
+        options.Providers.Add<GzipCompressionProvider>();
+        options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+        [
+            "application/json", "application/javascript", "text/javascript", "text/css",
+            "image/svg+xml", "font/woff2", "application/wasm", "text/plain",
+        ]);
+    });
 
     builder.Services.AddInfrastructure(builder.Configuration, enableHangfireServer: !isTestHost);
 
@@ -354,13 +372,26 @@ try
     }
 
     app.UseHttpsRedirection();
+    app.UseResponseCompression();
 
     // docs/TASKS.md Task 20 — the production image builds the Vite frontend into this API's
     // wwwroot (see src/Aqsat.Api/Dockerfile), so one container serves both. In local dev wwwroot
     // doesn't exist (Vite's own dev server on :5173 serves the frontend instead) — both calls are
     // no-ops against a missing folder, never an error.
     app.UseDefaultFiles();
-    app.UseStaticFiles();
+    // Vite's /assets/* filenames include a content hash, so they can be cached forever; without
+    // this header every navigation re-downloaded the bundle. Other files keep the default
+    // ETag/Last-Modified revalidation so a new deploy is picked up at once.
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        OnPrepareResponse = ctx =>
+        {
+            if (ctx.Context.Request.Path.StartsWithSegments("/assets", StringComparison.OrdinalIgnoreCase))
+            {
+                ctx.Context.Response.Headers[HeaderNames.CacheControl] = "public,max-age=31536000,immutable";
+            }
+        },
+    });
 
     // CORS exists for the Vite dev server (localhost:5173) calling this API cross-origin. The
     // production topology serves the built SPA from this same origin's wwwroot, where no CORS
