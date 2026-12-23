@@ -60,8 +60,8 @@ export function RiskDashboardPage() {
         <Kpi label="بحرانی" value={fa(d.criticalCount)} tone="ember" />
         <Kpi label="بدهی جاری" value={money(d.currentDebtToman)} />
         <Kpi label="کل معوقات" value={money(d.totalOverdueToman)} tone={d.totalOverdueToman > 0 ? "ember" : undefined} />
-        <Kpi label="نرخ پرداخت به‌موقع" value={d.onTimeRatePercent === null ? "—" : `${fa(d.onTimeRatePercent)}٪`} />
-        <Kpi label="نرخ نکول" value={`${fa(d.defaultRatePercent)}٪`} tone={d.defaultRatePercent > 0 ? "ember" : undefined} />
+        <Kpi label="نرخ پرداخت به‌موقع" value={d.onTimeRatePercent === null ? "—" : pct(d.onTimeRatePercent)} />
+        <Kpi label="نرخ نکول" value={pct(d.defaultRatePercent)} tone={d.defaultRatePercent > 0 ? "ember" : undefined} />
         <Kpi
           label="نیازمند بررسی"
           value={fa(d.openReviewsCount)}
@@ -92,7 +92,7 @@ export function RiskDashboardPage() {
         </ChartCard>
 
         <ChartCard title="روند پرداخت به‌موقع (میانگین روزانه)" empty={d.onTimeTrend.length < 2}>
-          <TrendChart points={d.onTimeTrend} domain={[0, 100]} format={(v) => `${fa(v)}٪`} />
+          <TrendChart points={d.onTimeTrend} domain={[0, 100]} format={(v) => pct(Number(v))} />
         </ChartCard>
 
         <ChartCard title="ورود مشتریان به ریسک بالا" empty={d.highRiskTrend.length < 2}>
@@ -111,6 +111,11 @@ export function RiskDashboardPage() {
       </div>
     </div>
   );
+}
+
+/** درصد با حداکثر دو رقم اعشار. */
+function pct(n: number): string {
+  return `${fa(Math.round(n * 100) / 100)}٪`;
 }
 
 function Kpi({ label, value, tone, hint }: { label: string; value: string; tone?: "mint" | "amber" | "ember"; hint?: string }) {
