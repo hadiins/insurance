@@ -14,11 +14,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Aqsat.UnitTests.Payments;
 
 /// <summary>
-/// The server's default allocation walks every unsettled installment of the CUSTOMER, oldest due
-/// date first — not just the policy the caller hinted. The early-settlement panel and the bulk
-/// receipt dialog both show one policy's total, so they must send explicit allocations; otherwise
-/// an older policy of the same customer absorbs part of the money. These tests pin both halves:
-/// the spill that happens without allocations, and the exact allocation that prevents it.
+/// The server's default allocation walks the unsettled installments of the hinted installment's
+/// OWN policy, oldest due date first. It must never spill into an older policy of the same
+/// customer; explicit allocations remain the way to split a single receipt across policies.
+/// These tests pin the policy-scoped default and the exact allocation override.
 /// </summary>
 [Collection(TestCollections.Api1)]
 public class ExplicitAllocationTests
@@ -31,7 +30,7 @@ public class ExplicitAllocationTests
     }
 
     [Fact]
-    public async Task Default_allocation_spills_into_an_older_policy_of_the_same_customer()
+    public async Task Default_allocation_stays_within_the_selected_policy()
     {
         var (fixture, seedContext, client) = await SeedAsync();
         var older = await SeedPolicyAsync(seedContext, fixture.AgencyAId, "POL-OLDER", [500_000m], monthsFromToday: -2);
@@ -44,12 +43,53 @@ public class ExplicitAllocationTests
         var result = await response.Content.ReadFromJsonAsync<PaymentResultDto>();
 
         Assert.NotNull(result);
-        // The older policy took the first 500k: the money the operator meant for TARGET paid it.
-        Assert.Contains(result!.Allocations, a => a.InstallmentId == older.Installments[0].Id && a.Amount == 500_000m);
+        Assert.Equal(0m, result!.UnallocatedAmount);
+        Assert.Equal(2, result.Allocations.Count);
+        Assert.All(result.Allocations, a => Assert.Contains(a.InstallmentId, target.Installments.Select(i => i.Id)));
+        Assert.DoesNotContain(result.Allocations, a => a.InstallmentId == older.Installments[0].Id);
 
         AgencyContext.Current = fixture.AgencyAId;
-        var secondTarget = await seedContext.Installments.AsNoTracking().SingleAsync(i => i.Id == target.Installments[1].Id);
-        Assert.NotEqual(InstallmentStatus.Settled, secondTarget.Status);
+        var seeded = await seedContext.Installments.AsNoTracking()
+            .Where(i => target.Installments.Select(t => t.Id).Contains(i.Id) || older.Installments.Select(o => o.Id).Contains(i.Id))
+            .ToListAsync();
+        Assert.All(target.Installments, t =>
+            Assert.Equal(InstallmentStatus.Settled, seeded.Single(i => i.Id == t.Id).Status));
+        Assert.Equal(InstallmentStatus.Unpaid, seeded.Single(i => i.Id == older.Installments[0].Id).Status);
+    }
+
+    [Fact]
+    public async Task Default_partial_allocation_orders_oldest_due_first_within_the_selected_policy()
+    {
+        var (fixture, seedContext, client) = await SeedAsync();
+        var older = await SeedPolicyAsync(seedContext, fixture.AgencyAId, "POL-OLDER-PART", [500_000m], monthsFromToday: -2);
+        var target = await SeedPolicyAsync(seedContext, fixture.AgencyAId, "POL-TARGET-PART", [1_000_000m, 1_000_000m], monthsFromToday: 1, customerId: older.CustomerId);
+
+        var response = await client.PostAsJsonAsync("/api/payments", new RecordPaymentRequest(
+            target.Installments[1].Id, 1_200_000m, IranClock.Today(), "نقدی", null));
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<PaymentResultDto>();
+
+        Assert.NotNull(result);
+        Assert.Equal(0m, result!.UnallocatedAmount);
+        Assert.Collection(result.Allocations,
+            first =>
+            {
+                Assert.Equal(target.Installments[0].Id, first.InstallmentId);
+                Assert.Equal(1_000_000m, first.Amount);
+            },
+            second =>
+            {
+                Assert.Equal(target.Installments[1].Id, second.InstallmentId);
+                Assert.Equal(200_000m, second.Amount);
+            });
+
+        AgencyContext.Current = fixture.AgencyAId;
+        var seeded = await seedContext.Installments.AsNoTracking()
+            .Where(i => target.Installments.Select(t => t.Id).Contains(i.Id) || older.Installments.Select(o => o.Id).Contains(i.Id))
+            .ToListAsync();
+        Assert.Equal(InstallmentStatus.Settled, seeded.Single(i => i.Id == target.Installments[0].Id).Status);
+        Assert.Equal(InstallmentStatus.Partial, seeded.Single(i => i.Id == target.Installments[1].Id).Status);
+        Assert.Equal(InstallmentStatus.Unpaid, seeded.Single(i => i.Id == older.Installments[0].Id).Status);
     }
 
     [Fact]

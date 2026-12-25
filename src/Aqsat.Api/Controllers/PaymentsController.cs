@@ -149,11 +149,13 @@ public sealed class PaymentsController(
 
         var customerId = hint.Policy.CustomerId;
 
-        // "unsettled installments of this customer" (§3.4) — a customer's installments can span
-        // more than one policy, so this is not scoped to hint.PolicyId. Cancelled policies are
-        // excluded: their pending commission slices were forfeited on rejection and nothing on them
-        // is collectible, so allocating a new receipt onto one would take money for a policy the
-        // agency refused and flip its commission Payable (CLAUDE.md money rules).
+        // Explicit allocations may still split across a customer's policies, so the candidate set
+        // stays customer-wide for validation; the default walk below is pinned to the hinted
+        // installment's own policy so a receipt never silently pays a sibling policy.
+        // Cancelled policies are excluded: their pending commission slices were forfeited on
+        // rejection and nothing on them is collectible, so allocating a new receipt onto one would
+        // take money for a policy the agency refused and flip its commission Payable (CLAUDE.md
+        // money rules).
         var unsettled = await dbContext.Installments
             .Include(i => i.Policy)
             .Where(i => i.Policy.CustomerId == customerId
@@ -179,7 +181,11 @@ public sealed class PaymentsController(
         }
         else
         {
-            var balances = unsettled.Select(i => new InstallmentBalance(i.Id, i.Balance)).ToList();
+            var balances = unsettled
+                .Where(i => i.PolicyId == hint.PolicyId)
+                .OrderBy(i => i.DueDate)
+                .Select(i => new InstallmentBalance(i.Id, i.Balance))
+                .ToList();
             var plan = PaymentAllocator.Allocate(request.Amount, balances);
             allocationPlan = plan.Allocations.ToList();
             unallocated = plan.UnallocatedAmount;
